@@ -11,7 +11,8 @@ info:
 
     Documentación completa con ejemplos: `docs/API.md` en el repositorio.
   contact:
-    name: Grupo 4 · Ingeniería Web
+    name: Mario Cano (grupo 4)
+    email: mca119@alu.ua.es
   version: v1
 servers:
 - url: http://localhost:8080
@@ -26,11 +27,11 @@ tags:
 - name: Salas
   description: "Salas de conferencias con su aforo, equipamiento, servicios, tarifas\
     \ y fotos."
-- name: Fotos
-  description: "Fotos de habitaciones, salas e instalaciones (O-1). Se guarda la URL\
-    \ de la imagen."
 - name: Instalaciones
   description: Instalaciones que se muestran en el escaparate (RF-29).
+- name: Fotos
+  description: "Fotos de habitaciones, salas e instalaciones (O-1). Se suben como\
+    \ fichero (JPEG, PNG o WebP, máximo 5 MB) y se sirven en /api/v1/fotos/{id}/imagen."
 - name: Tipos de habitación
   description: "Lo que reserva el cliente: el número concreto se asigna al reservar."
 - name: Disponibilidad
@@ -749,8 +750,9 @@ paths:
     put:
       tags:
       - Fotos
-      summary: Modificar una foto
-      description: "Cambia su URL, su orden o si es la principal."
+      summary: Cambiar el orden de una foto o si es la principal
+      description: "La imagen no se cambia: para sustituirla, borrar la foto y subir\
+        \ otra."
       operationId: actualizar_6
       parameters:
       - name: id
@@ -796,6 +798,7 @@ paths:
       tags:
       - Fotos
       summary: Borrar una foto
+      description: Borra también su imagen.
       operationId: borrar_4
       parameters:
       - name: id
@@ -1285,8 +1288,11 @@ paths:
     post:
       tags:
       - Fotos
-      summary: Añadir una foto a una instalación
-      operationId: agregarAInstalacion
+      summary: Subir una foto de una instalación
+      description: "Petición multipart/form-data con el fichero en el campo «fichero»\
+        . Fichero de imagen JPEG, PNG o WebP de hasta 5 MB. El tipo se comprueba por\
+        \ el contenido del fichero, no por su extensión."
+      operationId: subirAInstalacion
       parameters:
       - name: instalacionId
         in: path
@@ -1294,21 +1300,55 @@ paths:
         schema:
           type: integer
           format: int64
+      - name: orden
+        in: query
+        description: Posición en la galería; por defecto 0
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      - name: principal
+        in: query
+        description: Si es la foto principal; las demás dejan de serlo
+        required: false
+        schema:
+          type: boolean
       requestBody:
         content:
-          application/json:
+          multipart/form-data:
             schema:
-              $ref: "#/components/schemas/FotoPeticion"
-        required: true
+              type: object
+              properties:
+                fichero:
+                  type: string
+                  format: binary
+                  description: "Fichero de imagen JPEG, PNG o WebP de hasta 5 MB.\
+                    \ El tipo se comprueba por el contenido del fichero, no por su\
+                    \ extensión."
+              required:
+              - fichero
       responses:
         "201":
-          description: Añadida; la cabecera Location tiene su URL
+          description: Subida; la cabecera Location tiene la URL de la foto
           content:
             '*/*':
               schema:
                 $ref: "#/components/schemas/FotoDto"
         "404":
           description: La instalación no existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "413":
+          description: El fichero supera los 5 MB
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "415":
+          description: "El fichero no es una imagen JPEG, PNG o WebP, o está vacío"
           content:
             application/problem+json:
               schema:
@@ -1462,8 +1502,11 @@ paths:
     post:
       tags:
       - Fotos
-      summary: Añadir una foto a una habitación o sala
-      operationId: agregarAEspacio
+      summary: Subir una foto de una habitación o sala
+      description: "Petición multipart/form-data con el fichero en el campo «fichero»\
+        . Fichero de imagen JPEG, PNG o WebP de hasta 5 MB. El tipo se comprueba por\
+        \ el contenido del fichero, no por su extensión."
+      operationId: subirAEspacio
       parameters:
       - name: espacioId
         in: path
@@ -1471,21 +1514,55 @@ paths:
         schema:
           type: integer
           format: int64
+      - name: orden
+        in: query
+        description: Posición en la galería; por defecto 0
+        required: false
+        schema:
+          type: integer
+          format: int32
+          minimum: 0
+      - name: principal
+        in: query
+        description: Si es la foto principal; las demás dejan de serlo
+        required: false
+        schema:
+          type: boolean
       requestBody:
         content:
-          application/json:
+          multipart/form-data:
             schema:
-              $ref: "#/components/schemas/FotoPeticion"
-        required: true
+              type: object
+              properties:
+                fichero:
+                  type: string
+                  format: binary
+                  description: "Fichero de imagen JPEG, PNG o WebP de hasta 5 MB.\
+                    \ El tipo se comprueba por el contenido del fichero, no por su\
+                    \ extensión."
+              required:
+              - fichero
       responses:
         "201":
-          description: Añadida; la cabecera Location tiene su URL
+          description: Subida; la cabecera Location tiene la URL de la foto
           content:
             '*/*':
               schema:
                 $ref: "#/components/schemas/FotoDto"
         "404":
           description: El espacio no existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "413":
+          description: El fichero supera los 5 MB
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "415":
+          description: "El fichero no es una imagen JPEG, PNG o WebP, o está vacío"
           content:
             application/problem+json:
               schema:
@@ -1540,6 +1617,36 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
         "401":
           description: Correo o contraseña incorrectos
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/fotos/{id}/imagen:
+    get:
+      tags:
+      - Fotos
+      summary: Imagen de una foto
+      description: "Devuelve el fichero de una foto subida, con su tipo (image/jpeg,\
+        \ image/png o image/webp). Es la URL que aparece en el campo «url» de las\
+        \ fotos. Se puede usar directamente en <img src>."
+      operationId: imagen
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: La imagen
+          content:
+            image/*:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: La foto no existe o no es un fichero subido
           content:
             application/problem+json:
               schema:
@@ -1944,7 +2051,18 @@ components:
           example: 12
         url:
           type: string
-          example: /img/sin-foto.svg
+          description: "Dirección de la imagen, relativa al servidor del hotel. En\
+            \ las fotos subidas es /api/v1/fotos/{id}/imagen."
+          example: /api/v1/fotos/12/imagen
+        tipo:
+          type: string
+          description: Tipo de la imagen; nulo en las imágenes estáticas de la web.
+          example: image/jpeg
+        tamanoBytes:
+          type: integer
+          format: int32
+          description: Tamaño en bytes; nulo en las imágenes estáticas de la web.
+          example: 245113
         orden:
           type: integer
           format: int32
@@ -2160,14 +2278,9 @@ components:
             $ref: "#/components/schemas/FotoDto"
     FotoPeticion:
       type: object
-      description: "Datos de una foto. La imagen no se sube: se indica su URL (absoluta\
-        \ o relativa a la web)."
+      description: "Datos de una foto que se pueden cambiar. Para cambiar la imagen,\
+        \ borrar la foto y subir otra."
       properties:
-        url:
-          type: string
-          example: /img/habitaciones/101.jpg
-          maxLength: 300
-          minLength: 0
         orden:
           type: integer
           format: int32
@@ -2178,8 +2291,6 @@ components:
           type: boolean
           description: "Si es la foto principal. Al marcarla, las demás del mismo\
             \ elemento dejan de serlo."
-      required:
-      - url
     TokenPeticion:
       type: object
       description: Credenciales de un usuario con la cuenta activada.
@@ -2387,6 +2498,25 @@ components:
           type: string
           example: "La habitación tiene reservas o bloqueos: se ha desactivado en\
             \ lugar de eliminarse."
+    ProblemDetail:
+      description: Error en formato RFC 9457 (application/problem+json).
+      properties:
+        type:
+          example: about:blank
+        title:
+          example: Recurso no encontrado
+        status:
+          example: 404
+        detail:
+          example: "No se ha encontrado: Habitación 999."
+        errores:
+          description: "Solo en los errores de validación (400): campo y mensaje."
+          items:
+            properties:
+              campo:
+                example: numero
+              mensaje:
+                example: no debe ser nulo
   securitySchemes:
     bearer:
       type: http
