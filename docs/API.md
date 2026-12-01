@@ -54,7 +54,8 @@ Los `id` de los ejemplos son los que genera el seed sobre una base de datos nuev
 - **Fechas** en ISO 8601: días `AAAA-MM-DD` (`2027-06-28`), horas `HH:mm` (`09:00`). Todas en la zona del hotel, **Europe/Madrid**.
 - **Precios** en euros, con IVA incluido y 2 decimales.
 - **Enumerados** en mayúsculas: `HABITACION`/`SALA`, `BAJA`/`MEDIA`/`ALTA`, `NOCHE`/`PERSONA`/`HORA`, `PUBLICO`/`SOLO_ALOJADOS`, `CLIENTE`/`RECEPCION`/`WEBMASTER`.
-- Una **habitación o sala** es un *espacio*: su `id` es el del espacio, y es el que se usa en `/espacios/{id}/tarifas` y `/espacios/{id}/fotos`.
+- Una **habitación o sala** es un *espacio*: su `id` es el del espacio, y es el que se usa en `/espacios/{id}/fotos`.
+- El **precio** depende del **tipo de habitación** (o de la sala) y de la **temporada**: las tarifas están en el tipo de habitación (por noche) y en la sala (por hora). Una habitación se cobra al precio de su tipo.
 - **Métodos y códigos**:
 
 | Operación | Método | Respuesta correcta |
@@ -98,7 +99,7 @@ Content-Type: application/json
 Se usa en las peticiones protegidas así:
 
 ```http
-DELETE /api/v1/temporadas/21
+DELETE /api/v1/temporadas/periodos/21
 Authorization: Bearer eyJhbGciOiJIUzI1NiJ9...
 ```
 
@@ -129,7 +130,7 @@ Todos los errores siguen el formato *Problem Details* (RFC 9457) con `Content-Ty
   "type": "about:blank",
   "title": "Conflicto con el estado actual",
   "status": 409,
-  "detail": "Se solapa con la temporada 14 (ALTA, del 2027-07-01 al 2027-08-31)."
+  "detail": "Se solapa con el periodo 14 (ALTA, del 2027-07-01 al 2027-08-31)."
 }
 ```
 
@@ -153,7 +154,7 @@ Los errores de validación (`400`) añaden `errores`, con el campo y el motivo d
 | `401` | Falta el token, no es válido o ha caducado; o credenciales incorrectas en `/auth/token` |
 | `403` | El rol del token no permite la operación |
 | `404` | El recurso no existe, o está desactivado u oculto y quien lo pide no es personal del hotel |
-| `409` | Choca con datos existentes: número de habitación o nombre repetido, temporadas solapadas, elemento en uso |
+| `409` | Choca con datos existentes: número de habitación o nombre repetido, periodos de temporada solapados, elemento en uso |
 | `413` | La imagen subida supera los 5 MB |
 | `415` | El fichero subido no es una imagen JPEG, PNG o WebP (o está vacío), o el cuerpo no tiene el tipo esperado |
 | `422` | Petición bien formada que incumple una regla de negocio: fechas pasadas, salida no posterior a la entrada, fecha sin temporada, suplemento de habitación en una sala… |
@@ -176,10 +177,12 @@ Los errores de validación (`400`) añaden `errores`, con el campo y el motivo d
 | `POST` · `PUT` · `DELETE` | `/habitaciones` · `/habitaciones/{id}` | 🔒 | Crear / modificar / dar de baja |
 | `GET` | `/salas` · `/salas/{id}` | 🔓 | Listar (con filtros) / obtener salas |
 | `POST` · `PUT` · `DELETE` | `/salas` · `/salas/{id}` | 🔒 | Crear / modificar / dar de baja |
-| `GET` | `/espacios/{id}/tarifas` | 🔓 | Tarifas de una habitación o sala |
-| `PUT` | `/espacios/{id}/tarifas` | 🔒 | Cambiar sus tarifas |
-| `GET` | `/temporadas` · `/temporadas/{id}` | 🔓 | Listar (por rango) / obtener temporadas |
-| `POST` · `PUT` · `DELETE` | `/temporadas` · `/temporadas/{id}` | 🔒 | Crear / modificar / borrar |
+| `GET` | `/tarifas` | 🔓 | Todas las tarifas (tipo de habitación o sala × temporada) |
+| `GET` | `/tipos-habitacion/{id}/tarifas` · `/salas/{id}/tarifas` | 🔓 | Tarifas de un tipo de habitación o de una sala |
+| `PUT` | `/tipos-habitacion/{id}/tarifas` · `/salas/{id}/tarifas` | 🔒 | Cambiar esas tarifas |
+| `GET` | `/temporadas` · `/temporadas/{id}` | 🔓 | Las tres temporadas con sus periodos |
+| `GET` | `/temporadas/periodos` · `/temporadas/periodos/{id}` | 🔓 | Listar (por rango) / obtener periodos de temporada |
+| `POST` · `PUT` · `DELETE` | `/temporadas/periodos` · `/temporadas/periodos/{id}` | 🔒 | Crear / modificar / borrar periodos |
 | `GET` | `/suplementos` · `/suplementos/{id}` | 🔓 | Listar (por ámbito) / obtener suplementos |
 | `POST` · `PUT` · `DELETE` | `/suplementos` · `/suplementos/{id}` | 🔒 | Crear / modificar / borrar |
 | `GET` | `/instalaciones` · `/instalaciones/{id}` | 🔓 | Listar / obtener instalaciones del escaparate |
@@ -226,7 +229,8 @@ GET /api/v1/disponibilidad/habitaciones?entrada=2027-06-29&salida=2027-07-02&hue
   "resultados": [
     {
       "tipo": { "id": 3, "nombre": "Doble vista mar",
-                "descripcion": "Habitación con cama king, balcón y vistas al mar. Ideal para estancias en pareja." },
+                "descripcion": "Habitación con cama king, balcón y vistas al mar. Ideal para estancias en pareja.",
+                "tarifas": { "baja": 95.00, "media": 120.00, "alta": 155.00 } },
       "plazas": 2,
       "vistas": "Mar",
       "superficieM2": 28,
@@ -244,7 +248,7 @@ GET /api/v1/disponibilidad/habitaciones?entrada=2027-06-29&salida=2027-07-02&hue
 }
 ```
 
-La estancia del ejemplo cruza temporadas: las noches de junio se cobran a la tarifa media y la del 1 de julio a la alta (RF-16). La noche del día de salida no se cobra.
+El precio de cada noche es la tarifa del **tipo de habitación** en la **temporada** de esa fecha. La estancia del ejemplo cruza temporadas: las noches de junio se cobran a la tarifa media del tipo y la del 1 de julio a la alta (RF-16). La noche del día de salida no se cobra.
 
 ### `GET /api/v1/disponibilidad/salas`
 
@@ -301,11 +305,16 @@ Errores propios de la disponibilidad (`422`): fecha u hora pasadas, salida no po
 
 ### Tipos de habitación — `/api/v1/tipos-habitacion`
 
+El precio por noche de una habitación es el de su tipo en cada temporada (`tarifas`).
+
 ```json
-{ "id": 3, "nombre": "Doble vista mar", "descripcion": "Habitación con cama king, balcón y vistas al mar." }
+{ "id": 3, "nombre": "Doble vista mar", "descripcion": "Habitación con cama king, balcón y vistas al mar.",
+  "tarifas": { "baja": 95.00, "media": 120.00, "alta": 155.00 } }
 ```
 
-Para crear o modificar: `nombre` (obligatorio, único, máx. 80) y `descripcion` (máx. 500). Un tipo con habitaciones no se puede borrar (`409`).
+- Para crear o modificar: `nombre` (obligatorio, único, máx. 80), `descripcion` (máx. 500) y `tarifas` (obligatorio: `baja`, `media` y `alta`, ≥ 0 y con 2 decimales como máximo; RF-11).
+- `GET` / `PUT /tipos-habitacion/{id}/tarifas` consulta o cambia solo las tarifas. El cambio afecta a todas las habitaciones del tipo; las reservas ya hechas conservan su precio (RF-27).
+- Un tipo con habitaciones no se puede borrar (`409`); al borrarlo se borran sus tarifas.
 
 ### Habitaciones — `/api/v1/habitaciones`
 
@@ -314,19 +323,19 @@ Para crear o modificar: `nombre` (obligatorio, único, máx. 80) y `descripcion`
   "id": 32,
   "numero": 401,
   "planta": 4,
-  "tipo": { "id": 3, "nombre": "Doble vista mar", "descripcion": "…" },
+  "tipo": { "id": 3, "nombre": "Doble vista mar", "descripcion": "…",
+            "tarifas": { "baja": 95.00, "media": 120.00, "alta": 155.00 } },
   "plazas": 2,
   "vistas": "Mar",
   "superficieM2": 28,
   "activa": true,
-  "tarifas": { "baja": 95.00, "media": 120.00, "alta": 155.00 },
   "fotos": [ { "id": 31, "url": "/img/sin-foto.svg", "tipo": null, "tamanoBytes": null, "orden": 0, "principal": true } ]
 }
 ```
 
 **Filtros de `GET /habitaciones`** (opcionales y combinables): `tipoId`, `planta`, `plazasMin`, `vistas` e `incluirInactivas` (solo tiene efecto con token de recepción o webmaster). Por ejemplo, `GET /habitaciones?vistas=mar&planta=4` devuelve las 401–404, 419 y 420.
 
-**Crear o modificar** (`POST` / `PUT`): las tarifas por noche son obligatorias, porque todo espacio tiene tarifa (RF-11).
+**Crear o modificar** (`POST` / `PUT`): la habitación no lleva tarifas propias; se cobra al precio de su tipo.
 
 ```json
 {
@@ -336,8 +345,7 @@ Para crear o modificar: `nombre` (obligatorio, único, máx. 80) y `descripcion`
   "plazas": 2,
   "vistas": "Jardín",
   "superficieM2": 24,
-  "activa": true,
-  "tarifas": { "baja": 75, "media": 95, "alta": 125 }
+  "activa": true
 }
 ```
 
@@ -350,13 +358,12 @@ Para crear o modificar: `nombre` (obligatorio, único, máx. 80) y `descripcion`
 | `vistas` | Opcional, máx. 40 |
 | `superficieM2` | Opcional, positivo |
 | `activa` | Opcional, por defecto `true`. En `PUT`, si se omite se mantiene |
-| `tarifas` | Obligatorio: `baja`, `media` y `alta`, ≥ 0 y con 2 decimales como máximo |
 
 #### Baja de habitaciones y salas
 
 `DELETE /habitaciones/{id}` y `DELETE /salas/{id}`:
 
-- Si el espacio **nunca ha tenido reservas ni bloqueos**, se borra con sus tarifas y fotos → `204`.
+- Si el espacio **nunca ha tenido reservas ni bloqueos**, se borra con sus fotos (y, si es una sala, sus tarifas) → `204`.
 - Si los ha tenido, **no se borra: se desactiva** (RF-28) → `200` con:
 
 ```json
@@ -368,7 +375,7 @@ Un espacio desactivado no aparece en los listados públicos ni en la disponibili
 
 ### Salas — `/api/v1/salas`
 
-El formato es el del ejemplo de disponibilidad de salas (campo `sala`). Las `tarifas` son **por hora**.
+El formato es el del ejemplo de disponibilidad de salas (campo `sala`). Cada sala tiene sus `tarifas` **por hora** en cada temporada, que también se consultan o cambian con `GET` / `PUT /salas/{id}/tarifas`.
 
 **Filtros de `GET /salas`**: `aforoMin`, `equipamiento` (repetible) e `incluirInactivas`.
 
@@ -389,26 +396,39 @@ El formato es el del ejemplo de disponibilidad de salas (campo `sala`). Las `tar
 
 `nombre` es único (`409`). `servicioIds` son los suplementos que se podrán elegir al reservarla (RF-41) y **deben ser de ámbito `SALA`**; si no, `422`. `equipamiento` y `servicioIds` sustituyen a los anteriores. La baja funciona igual que en las habitaciones.
 
-### Tarifas — `/api/v1/espacios/{id}/tarifas`
+### Tarifas — `/api/v1/tarifas`
 
-`GET` devuelve y `PUT` sustituye las tres tarifas de una habitación (por noche) o sala (por hora):
+Cada tarifa es el precio de un **tipo de habitación** (por noche) o de una **sala** (por hora) en una **temporada**. `GET /tarifas` las lista todas:
 
 ```json
-{ "baja": 75.00, "media": 95.00, "alta": 125.00 }
+{ "id": 4, "temporadaId": 1, "temporada": "BAJA", "tipoHabitacionId": 3, "salaId": null, "precio": 95.00, "unidad": "NOCHE" }
+```
+
+Se cambian desde el tipo de habitación o la sala, las tres a la vez:
+
+```http
+PUT /api/v1/tipos-habitacion/3/tarifas
+Authorization: Bearer eyJhbGciOiJIUzI1NiJ9...
+Content-Type: application/json
+
+{ "baja": 95, "media": 120, "alta": 155 }
 ```
 
 Cambiar una tarifa **no altera el precio de las reservas ya hechas**, que lo guardan congelado (RF-27).
 
 ### Temporadas — `/api/v1/temporadas`
 
+Hay tres temporadas fijas (baja, media y alta). Cada una abarca uno o varios **periodos** de fechas:
+
 ```json
-{ "id": 14, "nivel": "ALTA", "fechaInicio": "2027-07-01", "fechaFin": "2027-08-31" }
+{ "id": 3, "nivel": "ALTA", "nombre": "Temporada alta",
+  "periodos": [ { "id": 14, "nivel": "ALTA", "fechaInicio": "2027-07-01", "fechaFin": "2027-08-31" } ] }
 ```
 
-- `GET /temporadas?desde=2027-01-01&hasta=2027-12-31` devuelve las que tienen algún día en ese rango (ambos parámetros son opcionales).
-- Para crear o modificar: `nivel`, `fechaInicio` y `fechaFin` (incluidas), todos obligatorios.
-- `fechaFin` anterior a `fechaInicio` → `422`. Dos temporadas **no se pueden solapar** → `409` indicando con cuál choca.
-- Los días que no cubre ninguna temporada no tienen precio: la disponibilidad de esas fechas devuelve `422`.
+- `GET /temporadas` devuelve las tres con sus periodos; `GET /temporadas/periodos?desde=2027-01-01&hasta=2027-12-31` devuelve los periodos que tienen algún día en ese rango (ambos parámetros son opcionales).
+- Para crear o modificar un periodo (`/temporadas/periodos`): `nivel` (la temporada), `fechaInicio` y `fechaFin` (incluidas), todos obligatorios.
+- `fechaFin` anterior a `fechaInicio` → `422`. Dos periodos **no se pueden solapar** → `409` indicando con cuál choca.
+- Los días que no cubre ningún periodo no tienen precio: la disponibilidad de esas fechas devuelve `422`.
 
 ### Suplementos — `/api/v1/suplementos`
 
@@ -480,9 +500,9 @@ curl -X POST http://localhost:8080/api/v1/espacios/32/fotos \
 | RF-01, RF-02, RF-15 | La disponibilidad descarta bloqueos activos, reservas confirmadas y retenciones de pago vigentes |
 | RF-04 | Filtros de habitaciones (plazas, vistas, planta, precio máximo) y de salas (aforo, equipamiento) |
 | RF-08, RNF-04 | Mantenimiento solo con token de WEBMASTER; lectura pública |
-| RF-11 | Crear una habitación o sala exige sus tres tarifas |
+| RF-11 | Crear un tipo de habitación o una sala exige sus tres tarifas; la habitación se cobra al precio de su tipo |
 | RF-12 | El catálogo y la disponibilidad se leen sin token |
-| RF-16 | Cada noche se cobra a la tarifa de su temporada (`desglose`) |
+| RF-16 | Cada noche se cobra a la tarifa del tipo de habitación en la temporada de su fecha (`desglose`) |
 | RF-17 | Sala por día completo = 8 × tarifa por hora |
 | RF-19 | No se admiten fechas pasadas ni una salida anterior o igual a la entrada |
 | RF-20 | Solo salas con aforo suficiente para los asistentes |

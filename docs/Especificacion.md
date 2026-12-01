@@ -33,7 +33,7 @@
 - F-R5. Bloquear habitaciones/salas para que no sean reservables.
 - F-R6. Desbloquear habitaciones/salas.
 - F-R7. Consultar el panel del día: llegadas, salidas, ocupación y espacios bloqueados.
-- F-R8. Buscar y consultar cualquier reserva, con su historial, y modificarla o cancelarla.
+- F-R8. Buscar y consultar cualquier reserva, con quién la creó y quién la modificó por última vez, y modificarla o cancelarla.
 - F-R9. Consultar los clientes alojados y el directorio de clientes, y registrar los cobros en el hotel.
 
 ### Cliente / Visitante
@@ -66,9 +66,9 @@ Quedan fuera las demás interoperaciones: tienda online, servicios de clínica/g
 
 ## 3. Entidades identificadas
 Habitación, Sala, Reserva (siempre sobre un único espacio), Usuario (con rol), Tarifa, Bloqueo, Pago.
-De los opcionales: Foto, Temporada, Suplemento (régimen o servicio de sala), Instalación.
+De los opcionales: Foto, Temporada (con sus periodos de fechas), Suplemento (régimen o servicio de sala), Instalación.
 De las salas: Equipamiento y servicios que ofrece cada una.
-Auxiliares: Token de acceso (enlace de activación o recuperación), Sesión, Historial de reserva, Mensaje de contacto.
+Auxiliares: Token de acceso (enlace de activación o recuperación), Sesión, Mensaje de contacto.
 El modelo completo está en [Diagramas.md](Diagramas.md).
 
 ---
@@ -88,12 +88,12 @@ El modelo completo está en [Diagramas.md](Diagramas.md).
 | RF-08 | El sistema permitirá al Webmaster mantener (CRUD) habitaciones, salas, tarifas, temporadas, suplementos, instalaciones del escaparate, usuarios y reservas. |
 | RF-09 | El sistema ofrecerá informes de reservas, de ocupación de habitaciones y otros con datos agregados, solo al Webmaster. |
 | RF-10 | El sistema permitirá el registro de nuevos clientes y el inicio de sesión de todos los perfiles. |
-| RF-11 | Todo espacio (habitación o sala) tendrá una tarifa asociada. |
+| RF-11 | Todo espacio tendrá tarifa: cada tipo de habitación y cada sala tienen un precio por temporada, y una habitación se cobra al precio de su tipo. |
 | RF-12 | La web escaparate será accesible sin iniciar sesión. |
 | RF-13 | Cada perfil privado tiene una página principal tipo dashboard: el cliente ve su próxima estancia y un resumen de sus reservas; recepción, las llegadas, salidas, ocupación y bloqueos del día; el webmaster, los ingresos, la ocupación, las reservas y el uso de salas del mes. |
 | RF-14 | Una reserva se hace sobre un único espacio (habitación o sala) entre dos fechas u horas. No hay carrito ni varias habitaciones por reserva. |
-| RF-15 | Al pasar al pago con tarjeta, el espacio queda retenido 10 minutos y no está disponible para otros clientes. Si el pago se cancela, se rechaza sin reintento o se agota el tiempo, el espacio se libera. |
-| RF-16 | El precio de cada noche (o de cada hora) es el de la temporada a la que pertenece esa fecha; una estancia que cruza temporadas suma cada noche a su tarifa. |
+| RF-15 | Al pasar al pago con tarjeta, el espacio queda retenido 10 minutos y no está disponible para otros clientes. Si el pago no se completa en ese tiempo, el sistema cancela el pago y la reserva y libera el espacio. |
+| RF-16 | El precio depende del tipo de habitación (o de la sala) y de la temporada: cada noche (o cada hora) se cobra a la tarifa de la temporada a la que pertenece esa fecha; una estancia que cruza temporadas suma cada noche a su tarifa. |
 | RF-17 | Una sala reservada por día completo cuesta 8 veces su tarifa por hora. |
 | RF-18 | La web escaparate mostrará el catálogo de habitaciones y salas (fotos, características, tarifas y precio estimado), las instalaciones y la página de contacto con los datos del hotel, un mapa y cómo llegar. |
 | RF-19 | El sistema no admitirá fechas pasadas ni una salida anterior a la entrada. |
@@ -103,7 +103,7 @@ El modelo completo está en [Diagramas.md](Diagramas.md).
 | RF-23 | La reserva se podrá pagar con tarjeta mediante TPVV o en el hotel. La web del hotel no pedirá ni guardará datos de tarjeta. |
 | RF-24 | Cada reserva tendrá un localizador único. Al crearla, el sistema enviará al cliente un correo de confirmación (en recepción se puede desmarcar el envío). |
 | RF-25 | Al cancelar una reserva pagada, el importe se devolverá por el mismo método de pago. El sistema avisará al cliente por correo de la cancelación. |
-| RF-26 | El sistema guardará el origen de cada reserva (web o recepción) y un historial con quién hizo cada cambio y cuándo. |
+| RF-26 | El sistema guardará el origen de cada reserva (web o recepción), quién la creó y cuándo, y quién la modificó o canceló por última vez y cuándo. |
 | RF-27 | Cambiar una tarifa no alterará el precio de las reservas ya hechas. |
 | RF-28 | Una habitación o un usuario con reservas no se podrá eliminar desde el mantenimiento: se desactivará. Un espacio desactivado no aparece en la web y un usuario desactivado no puede iniciar sesión. |
 | RF-29 | Cada instalación del escaparate tendrá nombre, descripción, horario, destinatarios (cualquiera o solo clientes alojados), fotos y orden, y se podrá ocultar sin borrarla. |
@@ -262,7 +262,9 @@ Relaciones: CU-05 incluye CU-03; CU-05 y CU-06 incluyen la comprobación de disp
 - Contraseña: nunca se envía por correo; el cliente la elige desde un enlace de un solo uso y con caducidad (RF-06).
 - Habitación reservada: es una habitación concreta. El cliente elige el tipo y el número se asigna automáticamente al reservar.
 - Reservas desde la web: el cliente puede reservar habitaciones y salas.
-- Tarifa de las habitaciones: por habitación y por noche.
+- Tarifa de las habitaciones: por noche, según el tipo de habitación y la temporada (revisión del diagrama de datos).
+- Pago con tarjeta: se cancela si no se completa en el tiempo establecido (revisión del diagrama de datos).
+- Historial de reservas: no hace falta una tabla aparte; basta con guardar quién creó y quién modificó por última vez cada reserva (revisión del diagrama de datos).
 
 **Opcionales que se implementan**
 - Fotos (O-1), tarifas por temporada y servicios adicionales (O-2) e histórico de reservas (O-3).
@@ -272,6 +274,6 @@ Relaciones: CU-05 incluye CU-03; CU-05 y CU-06 incluyen la comprobación de disp
 - Registro durante una reserva: la sesión se inicia automáticamente, pero no se pasa del paso «Identificarse» hasta confirmar el correo y elegir la contraseña, con lo que la cuenta queda activada. El sistema lo detecta y activa «Continuar con mi reserva» (RF-39, RF-40, RF-42).
 - Retención durante el pago: el espacio queda retenido 10 minutos; si el pago se cancela, se rechaza sin reintento o caduca, se libera (RF-15).
 - Salas por día completo: 8 veces la tarifa por hora (RF-17).
-- Tarifa por habitación y nivel de temporada; la matriz «tipo × temporada» del mockup 5 solo ayuda a rellenarlas.
+- Tarifa por tipo de habitación (o sala) y temporada: la matriz «tipo × temporada» del mockup 5. Las fechas de cada temporada se guardan como periodos.
 - Estancia que cruza temporadas: cada noche se cobra a la tarifa de su temporada (RF-16).
 - Instalaciones del escaparate: se guardan en una tabla que mantiene el webmaster; los textos fijos y los datos de contacto del hotel van en el frontend.
