@@ -20,6 +20,7 @@ Orden propuesto para implementar lo definido en [Especificacion.md](Especificaci
 | Inicio y cierre de sesión | CU-03 · RF-10, RNF-07 |
 | Registro y activación de la cuenta mediante enlace | CU-02, CU-17 · RF-06, RF-21, RNF-08 |
 | Control de acceso por roles y paso de la web pública a la privada | RF-03, RNF-02, RNF-04 |
+| API REST documentada: catálogo, mantenimiento del webmaster, disponibilidad con precio y token JWT ([API.md](API.md)) | CU-04, CU-11 · RF-01, RF-02, RF-04, RF-08, RF-11, RF-16, RF-17, RF-19, RF-20, RF-27 a RF-29, RF-41, RNF-07 |
 
 ## Bloques siguientes
 
