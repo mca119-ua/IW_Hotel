@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 48" fill="#b8923b">
+  <!-- Logo del Hotel Imperial: corona. Mismo dibujo que favicon.svg. -->
+  <path d="M11 35 7 15l14 10L32 9l11 16 14-10-4 20z"/>
+  <circle cx="7" cy="12" r="4"/>
+  <circle cx="32" cy="5.5" r="4.5"/>
+  <circle cx="57" cy="12" r="4"/>
+  <rect x="11" y="39" width="42" height="6" rx="1.5"/>
+</svg>

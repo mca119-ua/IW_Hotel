@@ -1,27 +1,13 @@
-import { Component, VERSION, inject } from '@angular/core';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { Component } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import { catchError, map, of } from 'rxjs';
-import { Hola, HolaService } from './hola.service';
+import { Cabecera } from './layout/cabecera/cabecera';
+import { Pie } from './layout/pie/pie';
 
-type Estado = { tipo: 'cargando' } | { tipo: 'ok'; datos: Hola } | { tipo: 'error' };
-
+/** Layout principal: cabecera, contenido de la ruta activa y pie. */
 @Component({
-  imports: [RouterOutlet],
+  imports: [RouterOutlet, Cabecera, Pie],
   selector: 'app-root',
   styleUrl: './app.scss',
   templateUrl: './app.html',
 })
-export class App {
-  protected readonly angular = VERSION.full;
-
-  protected readonly estado = toSignal(
-    inject(HolaService)
-      .hola()
-      .pipe(
-        map((datos): Estado => ({ tipo: 'ok', datos })),
-        catchError(() => of<Estado>({ tipo: 'error' })),
-      ),
-    { initialValue: { tipo: 'cargando' } as Estado },
-  );
-}
+export class App {}
