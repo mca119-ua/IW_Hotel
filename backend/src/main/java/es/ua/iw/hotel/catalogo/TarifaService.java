@@ -5,39 +5,24 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import es.ua.iw.hotel.catalogo.dto.TarifasDto;
-import es.ua.iw.hotel.comun.RecursoNoEncontradoException;
-import es.ua.iw.hotel.modelo.Espacio;
-import es.ua.iw.hotel.repositorio.EspacioRepository;
+import es.ua.iw.hotel.catalogo.dto.TarifaDto;
+import es.ua.iw.hotel.repositorio.TarifaRepository;
 
-/** Tarifas de un espacio por nivel de temporada (RF-11, O-2). */
+/**
+ * Consulta de todas las tarifas: tipo de habitacion (o sala) x temporada. Se cambian desde el tipo
+ * de habitacion o la sala (PUT /tipos-habitacion/{id}/tarifas y /salas/{id}/tarifas).
+ */
 @Service
-@Transactional
+@Transactional(readOnly = true)
 public class TarifaService {
 
-    private final EspacioRepository espacios;
-    private final DatosEspacios datos;
+    private final TarifaRepository tarifas;
 
-    public TarifaService(EspacioRepository espacios, DatosEspacios datos) {
-        this.espacios = espacios;
-        this.datos = datos;
+    public TarifaService(TarifaRepository tarifas) {
+        this.tarifas = tarifas;
     }
 
-    @Transactional(readOnly = true)
-    public TarifasDto obtener(Long espacioId, boolean verInactivos) {
-        Espacio e = espacios.findById(espacioId)
-                .orElseThrow(() -> new RecursoNoEncontradoException("Espacio", espacioId));
-        if (!e.isActivo() && !verInactivos) {
-            throw new RecursoNoEncontradoException("Espacio", espacioId);
-        }
-        TarifasDto t = datos.tarifas(List.of(espacioId)).get(espacioId);
-        return t == null ? new TarifasDto(null, null, null) : t;
-    }
-
-    public TarifasDto actualizar(Long espacioId, TarifasDto nuevas) {
-        if (!espacios.existsById(espacioId)) {
-            throw new RecursoNoEncontradoException("Espacio", espacioId);
-        }
-        return datos.guardarTarifas(espacioId, nuevas);
+    public List<TarifaDto> listar() {
+        return tarifas.findAllByOrderByIdAsc().stream().map(TarifaDto::de).toList();
     }
 }

@@ -9,7 +9,9 @@ import es.ua.iw.hotel.modelo.Tarifa;
 
 public interface TarifaRepository extends JpaRepository<Tarifa, Long> {
 
-    List<Tarifa> findByEspacioId(Long espacioId);
+    List<Tarifa> findByTipoHabitacionIdIn(Collection<Long> tipoHabitacionIds);
 
-    List<Tarifa> findByEspacioIdIn(Collection<Long> espacioIds);
+    List<Tarifa> findBySalaIdIn(Collection<Long> salaIds);
+
+    List<Tarifa> findAllByOrderByIdAsc();
 }

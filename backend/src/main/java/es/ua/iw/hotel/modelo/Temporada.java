@@ -1,7 +1,5 @@
 package es.ua.iw.hotel.modelo;
 
-import java.time.LocalDate;
-
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -14,7 +12,10 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** Rango de fechas (ambas incluidas) con un nivel de temporada. Los rangos no se solapan. */
+/**
+ * Temporada (baja, media o alta). Sus fechas estan en TemporadaPeriodo y sus precios en Tarifa,
+ * uno por tipo de habitacion o sala. Son tres filas fijas que crea la migracion V4.
+ */
 @Entity
 @Table(name = "temporada")
 public class Temporada {
@@ -25,26 +26,18 @@ public class Temporada {
 
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.NAMED_ENUM)
-    @Column(nullable = false, columnDefinition = "nivel_temporada")
+    @Column(nullable = false, unique = true, columnDefinition = "nivel_temporada")
     private NivelTemporada nivel;
 
-    @Column(name = "fecha_inicio", nullable = false)
-    private LocalDate fechaInicio;
-
-    @Column(name = "fecha_fin", nullable = false)
-    private LocalDate fechaFin;
+    @Column(nullable = false, length = 40)
+    private String nombre;
 
     protected Temporada() {
     }
 
-    public Temporada(NivelTemporada nivel, LocalDate fechaInicio, LocalDate fechaFin) {
+    public Temporada(NivelTemporada nivel, String nombre) {
         this.nivel = nivel;
-        this.fechaInicio = fechaInicio;
-        this.fechaFin = fechaFin;
-    }
-
-    public boolean contiene(LocalDate fecha) {
-        return !fecha.isBefore(fechaInicio) && !fecha.isAfter(fechaFin);
+        this.nombre = nombre;
     }
 
     public Long getId() {
@@ -55,23 +48,7 @@ public class Temporada {
         return nivel;
     }
 
-    public void setNivel(NivelTemporada nivel) {
-        this.nivel = nivel;
-    }
-
-    public LocalDate getFechaInicio() {
-        return fechaInicio;
-    }
-
-    public void setFechaInicio(LocalDate fechaInicio) {
-        this.fechaInicio = fechaInicio;
-    }
-
-    public LocalDate getFechaFin() {
-        return fechaFin;
-    }
-
-    public void setFechaFin(LocalDate fechaFin) {
-        this.fechaFin = fechaFin;
+    public String getNombre() {
+        return nombre;
     }
 }

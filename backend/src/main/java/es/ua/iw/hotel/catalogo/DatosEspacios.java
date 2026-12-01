@@ -1,10 +1,13 @@
 package es.ua.iw.hotel.catalogo;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Collection;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
@@ -14,32 +17,57 @@ import es.ua.iw.hotel.catalogo.dto.TarifasDto;
 import es.ua.iw.hotel.modelo.Foto;
 import es.ua.iw.hotel.modelo.NivelTemporada;
 import es.ua.iw.hotel.modelo.Tarifa;
+import es.ua.iw.hotel.modelo.Temporada;
 import es.ua.iw.hotel.repositorio.FotoRepository;
 import es.ua.iw.hotel.repositorio.TarifaRepository;
+import es.ua.iw.hotel.repositorio.TemporadaRepository;
 
-/** Tarifas y fotos de varios espacios o instalaciones a la vez, para no hacer una consulta por elemento. */
+/**
+ * Tarifas y fotos de varios elementos a la vez, para no hacer una consulta por elemento.
+ * Las tarifas son por tipo de habitacion (por noche) o por sala (por hora), y temporada.
+ */
 @Component
 public class DatosEspacios {
 
     private final TarifaRepository tarifas;
+    private final TemporadaRepository temporadas;
     private final FotoRepository fotos;
 
-    public DatosEspacios(TarifaRepository tarifas, FotoRepository fotos) {
+    public DatosEspacios(TarifaRepository tarifas, TemporadaRepository temporadas, FotoRepository fotos) {
         this.tarifas = tarifas;
+        this.temporadas = temporadas;
         this.fotos = fotos;
     }
 
-    public Map<Long, TarifasDto> tarifas(Collection<Long> espacioIds) {
-        if (espacioIds.isEmpty()) {
-            return Map.of();
-        }
-        Map<Long, Map<NivelTemporada, Tarifa>> porEspacio = new HashMap<>();
-        for (Tarifa t : tarifas.findByEspacioIdIn(espacioIds)) {
-            porEspacio.computeIfAbsent(t.getEspacioId(), k -> new EnumMap<>(NivelTemporada.class)).put(t.getNivel(), t);
-        }
-        Map<Long, TarifasDto> resultado = new HashMap<>();
-        porEspacio.forEach((id, niveles) -> resultado.put(id, aDto(niveles)));
-        return resultado;
+    /** Precio de cada temporada por tipo de habitacion. */
+    public Map<Long, Map<NivelTemporada, BigDecimal>> preciosDeTipos(Collection<Long> tipoIds) {
+        return tipoIds.isEmpty() ? Map.of()
+                : porNivel(tarifas.findByTipoHabitacionIdIn(tipoIds), Tarifa::getTipoHabitacionId);
+    }
+
+    /** Precio de cada temporada por sala. */
+    public Map<Long, Map<NivelTemporada, BigDecimal>> preciosDeSalas(Collection<Long> salaIds) {
+        return salaIds.isEmpty() ? Map.of() : porNivel(tarifas.findBySalaIdIn(salaIds), Tarifa::getSalaId);
+    }
+
+    public Map<Long, TarifasDto> tarifasDeTipos(Collection<Long> tipoIds) {
+        return aDtos(preciosDeTipos(tipoIds));
+    }
+
+    public Map<Long, TarifasDto> tarifasDeSalas(Collection<Long> salaIds) {
+        return aDtos(preciosDeSalas(salaIds));
+    }
+
+    /** Crea o actualiza las tres tarifas de un tipo de habitacion. Las reservas hechas no cambian (RF-27). */
+    public TarifasDto guardarTarifasDeTipo(Long tipoId, TarifasDto nuevas) {
+        List<Tarifa> actuales = tarifas.findByTipoHabitacionIdIn(List.of(tipoId));
+        return guardar(actuales, nuevas, (temporada, precio) -> Tarifa.deTipoHabitacion(tipoId, temporada, precio));
+    }
+
+    /** Crea o actualiza las tres tarifas de una sala. Las reservas hechas no cambian (RF-27). */
+    public TarifasDto guardarTarifasDeSala(Long salaId, TarifasDto nuevas) {
+        List<Tarifa> actuales = tarifas.findBySalaIdIn(List.of(salaId));
+        return guardar(actuales, nuevas, (temporada, precio) -> Tarifa.deSala(salaId, temporada, precio));
     }
 
     public Map<Long, List<FotoDto>> fotosDeEspacios(Collection<Long> espacioIds) {
@@ -59,39 +87,53 @@ public class DatosEspacios {
                         Collectors.mapping(FotoDto::de, Collectors.toList())));
     }
 
-    /** Crea o actualiza las tres tarifas del espacio. Las reservas ya hechas no cambian (RF-27). */
-    public TarifasDto guardarTarifas(Long espacioId, TarifasDto nuevas) {
-        Map<NivelTemporada, Tarifa> actuales = new EnumMap<>(NivelTemporada.class);
-        tarifas.findByEspacioId(espacioId).forEach(t -> actuales.put(t.getNivel(), t));
-        guardar(actuales, espacioId, NivelTemporada.BAJA, nuevas);
-        guardar(actuales, espacioId, NivelTemporada.MEDIA, nuevas);
-        guardar(actuales, espacioId, NivelTemporada.ALTA, nuevas);
-        return aDto(actuales);
+    private interface NuevaTarifa {
+        Tarifa crear(Temporada temporada, BigDecimal precio);
     }
 
-    private void guardar(Map<NivelTemporada, Tarifa> actuales, Long espacioId, NivelTemporada nivel, TarifasDto nuevas) {
-        var precio = switch (nivel) {
-            case BAJA -> nuevas.baja();
-            case MEDIA -> nuevas.media();
-            case ALTA -> nuevas.alta();
-        };
-        precio = precio.setScale(2, java.math.RoundingMode.HALF_UP);
-        Tarifa t = actuales.get(nivel);
-        if (t == null) {
-            t = new Tarifa(espacioId, nivel, precio);
-        } else {
-            t.setPrecio(precio);
+    private TarifasDto guardar(List<Tarifa> actuales, TarifasDto nuevas, NuevaTarifa nueva) {
+        Map<NivelTemporada, Tarifa> porNivel = new EnumMap<>(NivelTemporada.class);
+        actuales.forEach(t -> porNivel.put(t.getNivel(), t));
+        for (Temporada temporada : temporadas.findAllByOrderByIdAsc()) {
+            BigDecimal precio = precio(nuevas, temporada.getNivel()).setScale(2, RoundingMode.HALF_UP);
+            Tarifa t = porNivel.get(temporada.getNivel());
+            if (t == null) {
+                t = nueva.crear(temporada, precio);
+            } else {
+                t.setPrecio(precio);
+            }
+            porNivel.put(temporada.getNivel(), tarifas.save(t));
         }
-        actuales.put(nivel, tarifas.save(t));
+        Map<NivelTemporada, BigDecimal> precios = new EnumMap<>(NivelTemporada.class);
+        porNivel.forEach((nivel, t) -> precios.put(nivel, t.getPrecio()));
+        return aDto(precios);
     }
 
-    private static TarifasDto aDto(Map<NivelTemporada, Tarifa> niveles) {
-        return new TarifasDto(precio(niveles, NivelTemporada.BAJA), precio(niveles, NivelTemporada.MEDIA),
-                precio(niveles, NivelTemporada.ALTA));
+    private static Map<Long, Map<NivelTemporada, BigDecimal>> porNivel(List<Tarifa> lista, Function<Tarifa, Long> clave) {
+        Map<Long, Map<NivelTemporada, BigDecimal>> resultado = new HashMap<>();
+        for (Tarifa t : lista) {
+            resultado.computeIfAbsent(clave.apply(t), k -> new EnumMap<>(NivelTemporada.class))
+                    .put(t.getNivel(), t.getPrecio());
+        }
+        return resultado;
     }
 
-    private static java.math.BigDecimal precio(Map<NivelTemporada, Tarifa> niveles, NivelTemporada nivel) {
-        Tarifa t = niveles.get(nivel);
-        return t == null ? null : t.getPrecio();
+    private static Map<Long, TarifasDto> aDtos(Map<Long, Map<NivelTemporada, BigDecimal>> precios) {
+        Map<Long, TarifasDto> resultado = new HashMap<>();
+        precios.forEach((id, niveles) -> resultado.put(id, aDto(niveles)));
+        return resultado;
+    }
+
+    private static TarifasDto aDto(Map<NivelTemporada, BigDecimal> niveles) {
+        return new TarifasDto(niveles.get(NivelTemporada.BAJA), niveles.get(NivelTemporada.MEDIA),
+                niveles.get(NivelTemporada.ALTA));
+    }
+
+    private static BigDecimal precio(TarifasDto t, NivelTemporada nivel) {
+        return switch (nivel) {
+            case BAJA -> t.baja();
+            case MEDIA -> t.media();
+            case ALTA -> t.alta();
+        };
     }
 }
