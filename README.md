@@ -119,8 +119,8 @@ El backend expone una API REST en `/api/v1`: catálogo del hotel (habitaciones, 
 
 | Qué | Dónde |
 |---|---|
-| Documentación de la API | [docs/API.md](docs/API.md) |
-| Especificación OpenAPI 3 | [docs/api/openapi.yaml](docs/api/openapi.yaml) |
+| Guía de interoperación (para otros grupos) | [docs/API-interoperacion.md](docs/API-interoperacion.md) · [OpenAPI](docs/api/openapi-interoperacion.yaml) |
+| Documentación completa de la API (equipo) | [docs/API.md](docs/API.md) · [OpenAPI](docs/api/openapi.yaml) |
 | Swagger UI (con el backend arrancado) | http://localhost:8080/swagger-ui.html |
 
 ## Pruebas

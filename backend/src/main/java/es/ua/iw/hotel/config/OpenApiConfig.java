@@ -1,11 +1,19 @@
 package es.ua.iw.hotel.config;
 
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
 
-import org.springdoc.core.customizers.OpenApiCustomizer;
+import org.springdoc.core.customizers.GlobalOpenApiCustomizer;
+import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
+import io.swagger.v3.core.util.Json;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.Operation;
@@ -19,16 +27,41 @@ import io.swagger.v3.oas.models.responses.ApiResponse;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import io.swagger.v3.oas.models.servers.Server;
+import io.swagger.v3.oas.models.tags.Tag;
 
 /**
- * Documentacion OpenAPI 3 de la API (springdoc). En local:
- * Swagger UI en /swagger-ui.html y la especificacion en /v3/api-docs (JSON) o /v3/api-docs.yaml.
+ * Documentacion OpenAPI 3 de la API (springdoc), en dos grupos:
+ * <ul>
+ * <li><b>interoperacion</b>: solo las consultas publicas que necesitan otras aplicaciones
+ * (catalogo y disponibilidad). Es la que se publica a los demas grupos.</li>
+ * <li><b>completa</b>: todos los endpoints, incluido el mantenimiento del webmaster.</li>
+ * </ul>
+ * En local: Swagger UI en /swagger-ui.html y cada especificacion en /v3/api-docs/{grupo} (o .yaml).
  */
 @Configuration
 public class OpenApiConfig {
 
+    public static final String CONTACTO_NOMBRE = "Mario Cano (grupo 4)";
+    public static final String CONTACTO_EMAIL = "mca119@alu.ua.es";
+    public static final String CONTACTO_TELEFONO = "+34 651 496 950";
+
     private static final String ESQUEMA_SEGURIDAD = "bearer";
     private static final String ESQUEMA_ERROR = "ProblemDetail";
+
+    /** Rutas de la documentacion de interoperacion; de ellas solo se publican los GET. */
+    private static final String[] RUTAS_INTEROPERACION = {
+            "/api/v1/disponibilidad/**",
+            "/api/v1/tipos-habitacion/**",
+            "/api/v1/habitaciones/**",
+            "/api/v1/salas/**",
+            "/api/v1/suplementos/**",
+            "/api/v1/temporadas/**",
+            "/api/v1/fotos/*/imagen" };
+
+    /** Parametros solo utiles para el personal del hotel: no se muestran en la de interoperacion. */
+    private static final Set<String> PARAMETROS_INTERNOS = Set.of("incluirInactivas", "incluirOcultas");
+
+    private static final Pattern REFERENCIA_ESQUEMA = Pattern.compile("#/components/schemas/([\\w.-]+)");
 
     @Bean
     OpenAPI apiHotel() {
@@ -50,41 +83,44 @@ public class OpenApiConfig {
                                 (Europe/Madrid). **Precios** en euros con IVA incluido.
 
                                 Documentación completa con ejemplos: `docs/API.md` en el repositorio.""")
-                        .contact(new Contact().name("Grupo 4 · Ingeniería Web")))
+                        .contact(new Contact().name(CONTACTO_NOMBRE).email(CONTACTO_EMAIL)))
                 .servers(List.of(new Server().url("http://localhost:8080").description("Desarrollo local")))
-               .components(new Components()
+                .components(new Components()
                         .addSecuritySchemes(ESQUEMA_SEGURIDAD, new SecurityScheme()
                                 .type(SecurityScheme.Type.HTTP)
                                 .scheme("bearer")
                                 .bearerFormat("JWT")
-                                .description("Token obtenido con POST /api/v1/auth/token"))
-                        .addSchemas(ESQUEMA_ERROR, new Schema<>()
-                                .type("object")
-                                .description("Error en formato RFC 9457 (application/problem+json).")
-                                .addProperty("type", new Schema<>().type("string").example("about:blank"))
-                                .addProperty("title", new Schema<>().type("string").example("Recurso no encontrado"))
-                                .addProperty("status", new Schema<>().type("integer").example(404))
-                                .addProperty("detail", new Schema<>().type("string").example("Habitación 999 no encontrado"))
-                                .addProperty("instance", new Schema<>().type("string").example("/api/v1/habitaciones/999"))
-                                .addProperty("errores", new Schema<>().type("array")
-                                        .description("Solo en los errores de validación (400): campo y mensaje.")
-                                        .items(new Schema<>().type("object")
-                                                .addProperty("campo", new Schema<>().type("string").example("numero"))
-                                                .addProperty("mensaje", new Schema<>().type("string")
-                                                        .example("no debe ser nulo"))))));
+                                .description("Token obtenido con POST /api/v1/auth/token")));
+    }
+
+    @Bean
+    GroupedOpenApi grupoInteroperacion() {
+        return GroupedOpenApi.builder()
+                .group("interoperacion")
+                .displayName("Interoperación (otros grupos)")
+                .pathsToMatch(RUTAS_INTEROPERACION)
+                .addOpenApiCustomizer(OpenApiConfig::soloConsultasPublicas)
+                .build();
+    }
+
+    @Bean
+    GroupedOpenApi grupoCompleto() {
+        return GroupedOpenApi.builder()
+                .group("completa")
+                .displayName("Completa (equipo)")
+                .pathsToMatch("/api/v1/**")
+                .build();
     }
 
     /**
-     * Marca como protegidas las operaciones de escritura de /api/v1 (y /auth/yo), anade sus
+     * En todos los grupos: marca como protegidas las operaciones de escritura (y /auth/yo), anade sus
      * respuestas 401/403 y pone el esquema de error a todas las respuestas 4xx.
      */
     @Bean
-    OpenApiCustomizer seguridadYErrores() {
-        return openApi -> openApi.getPaths().forEach((ruta, item) -> {
-            if (!ruta.startsWith("/api/v1")) {
-                return;
-            }
-            item.readOperationsMap().forEach((metodo, op) -> {
+    GlobalOpenApiCustomizer seguridadYErrores() {
+        return openApi -> {
+            openApi.getComponents().addSchemas(ESQUEMA_ERROR, esquemaError());
+            openApi.getPaths().forEach((ruta, item) -> item.readOperationsMap().forEach((metodo, op) -> {
                 boolean protegida = ruta.equals("/api/v1/auth/yo")
                         || (metodo != PathItem.HttpMethod.GET && !ruta.equals("/api/v1/auth/token"));
                 if (protegida) {
@@ -103,8 +139,93 @@ public class OpenApiConfig {
                                 new MediaType().schema(new Schema<>().$ref("#/components/schemas/" + ESQUEMA_ERROR))));
                     }
                 });
-            });
+            }));
+        };
+    }
+
+    @SuppressWarnings("rawtypes")
+    private static Schema esquemaError() {
+        return new Schema<>()
+                .type("object")
+                .description("Error en formato RFC 9457 (application/problem+json).")
+                .addProperty("type", new Schema<>().type("string").example("about:blank"))
+                .addProperty("title", new Schema<>().type("string").example("Recurso no encontrado"))
+                .addProperty("status", new Schema<>().type("integer").example(404))
+                .addProperty("detail", new Schema<>().type("string").example("No se ha encontrado: Habitación 999."))
+                .addProperty("errores", new Schema<>().type("array")
+                        .description("Solo en los errores de validación (400): campo y mensaje.")
+                        .items(new Schema<>().type("object")
+                                .addProperty("campo", new Schema<>().type("string").example("numero"))
+                                .addProperty("mensaje", new Schema<>().type("string").example("no debe ser nulo"))));
+    }
+
+    /** Deja solo las consultas (GET), sin parametros internos ni token, y con su propia descripcion. */
+    private static void soloConsultasPublicas(OpenAPI openApi) {
+        openApi.getPaths().values().forEach(item -> {
+            item.setPost(null);
+            item.setPut(null);
+            item.setDelete(null);
+            item.setPatch(null);
+            if (item.getGet() != null && item.getGet().getParameters() != null) {
+                item.getGet().getParameters().removeIf(p -> PARAMETROS_INTERNOS.contains(p.getName()));
+            }
         });
+        openApi.getPaths().entrySet().removeIf(e -> e.getValue().readOperations().isEmpty());
+        openApi.getComponents().setSecuritySchemes(null);
+        quitarEsquemasSinUsar(openApi);
+        openApi.setTags(List.of(
+                new Tag().name("Disponibilidad").description("Habitaciones y salas libres con su precio. Es la "
+                        + "consulta principal: cada resultado trae lo necesario para mostrarlo."),
+                new Tag().name("Tipos de habitación").description("Lo que se reserva: el número de habitación "
+                        + "se asigna al reservar."),
+                new Tag().name("Habitaciones").description("Habitaciones del hotel con sus tarifas y fotos."),
+                new Tag().name("Salas").description("Salas de conferencias con aforo, equipamiento, servicios, "
+                        + "tarifas y fotos."),
+                new Tag().name("Suplementos").description("Régimen de las habitaciones y servicios de las salas, "
+                        + "que se pagan aparte."),
+                new Tag().name("Temporadas").description("Periodos de temporada baja, media y alta: cada noche u "
+                        + "hora se cobra a la tarifa de su temporada."),
+                new Tag().name("Fotos").description("Imágenes de las fotos que aparecen en el campo «fotos».")));
+        openApi.info(new Info()
+                .title("API del Hotel Imperial — interoperación")
+                .version("v1")
+                .contact(new Contact().name(CONTACTO_NOMBRE).email(CONTACTO_EMAIL))
+                .description("""
+                        Consultas públicas para que otras aplicaciones muestren el catálogo del Hotel Imperial \
+                        y busquen habitaciones y salas libres con su precio.
+
+                        * **Sin autenticación**: todas son `GET` y no necesitan token ni clave.
+                        * **CORS abierto**: se pueden llamar desde el navegador de cualquier otra web.
+                        * **Formato**: JSON UTF-8. Errores en `application/problem+json` (RFC 9457).
+                        * **Fechas** en ISO 8601 (`2027-06-28`, `09:00`), en la zona del hotel (Europe/Madrid). \
+                        **Precios** en euros con IVA incluido.
+
+                        Instrucciones y ejemplos: `docs/API-interoperacion.md` en el repositorio.
+
+                        **Contacto**: %s · %s · %s""".formatted(CONTACTO_NOMBRE, CONTACTO_EMAIL, CONTACTO_TELEFONO)));
+    }
+
+    /** Deja solo los esquemas a los que se llega desde las rutas (p. ej. quita los de las peticiones de escritura). */
+    @SuppressWarnings("rawtypes")
+    private static void quitarEsquemasSinUsar(OpenAPI openApi) {
+        Map<String, Schema> esquemas = openApi.getComponents().getSchemas();
+        if (esquemas == null) {
+            return;
+        }
+        Set<String> usados = new HashSet<>();
+        usados.add(ESQUEMA_ERROR); // lo referencian las respuestas de error, que se anaden despues
+        Deque<String> pendientes = new ArrayDeque<>(referencias(Json.pretty(openApi.getPaths())));
+        while (!pendientes.isEmpty()) {
+            String nombre = pendientes.pop();
+            if (usados.add(nombre) && esquemas.containsKey(nombre)) {
+                pendientes.addAll(referencias(Json.pretty(esquemas.get(nombre))));
+            }
+        }
+        esquemas.keySet().retainAll(usados);
+    }
+
+    private static List<String> referencias(String json) {
+        return REFERENCIA_ESQUEMA.matcher(json).results().map(m -> m.group(1)).toList();
     }
 
     private static void anadirRespuesta(Operation op, String codigo, String descripcion) {

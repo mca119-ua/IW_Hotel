@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import es.ua.iw.hotel.seguridad.CredencialesInvalidasException;
@@ -49,6 +51,27 @@ public class ManejadorErrores extends ResponseEntityExceptionHandler {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .header(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
                 .body(problema(HttpStatus.UNAUTHORIZED, "No autenticado", e.getMessage()));
+    }
+
+    @ExceptionHandler(ImagenNoValidaException.class)
+    ProblemDetail imagenNoValida(ImagenNoValidaException e) {
+        return problema(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Imagen no admitida", e.getMessage());
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleMaxUploadSizeExceededException(MaxUploadSizeExceededException ex,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        return ResponseEntity.status(HttpStatus.CONTENT_TOO_LARGE).body(problema(HttpStatus.CONTENT_TOO_LARGE,
+                "Fichero demasiado grande", "La imagen no puede superar los 5 MB."));
+    }
+
+    @Override
+    protected ResponseEntity<Object> handleMissingServletRequestPart(MissingServletRequestPartException ex,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        ProblemDetail p = problema(HttpStatus.BAD_REQUEST, "Datos no válidos",
+                "Falta el fichero: envíalo en el campo «" + ex.getRequestPartName() + "» de un multipart/form-data.");
+        p.setProperty("errores", List.of(campoYMensaje(ex.getRequestPartName(), "es obligatorio")));
+        return ResponseEntity.badRequest().body(p);
     }
 
     /** Ultima defensa ante restricciones de la BD (unicidad, solapes...) no comprobadas antes. */

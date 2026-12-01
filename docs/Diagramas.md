@@ -1,7 +1,7 @@
 # Diagramas — Hotel Imperial (Grupo 4)
 
 Fuentes: [Especificacion.md](Especificacion.md), los mockups 1–5 y las respuestas del profesor.
-Los diagramas están hechos en Mermaid y se muestran como imágenes ([diagramas/](diagramas/)). Debajo de cada una está su código, plegado. Las imágenes salen de https://mermaid.live, salvo la del diagrama de datos, que está retocada (ver sección 1). Si se cambia un código, hay que actualizar también su imagen. Los scripts de la BD son las migraciones Flyway [V1__esquema_inicial.sql](../backend/src/main/resources/db/migration/V1__esquema_inicial.sql) y [V2__sesiones_y_datos_de_salas.sql](../backend/src/main/resources/db/migration/V2__sesiones_y_datos_de_salas.sql).
+Los diagramas están hechos en Mermaid y se muestran como imágenes ([diagramas/](diagramas/)). Debajo de cada una está su código, plegado. Las imágenes salen de https://mermaid.live, salvo la del diagrama de datos, que está retocada (ver sección 1). Si se cambia un código, hay que actualizar también su imagen. Los scripts de la BD son las migraciones Flyway [V1__esquema_inicial.sql](../backend/src/main/resources/db/migration/V1__esquema_inicial.sql), [V2__sesiones_y_datos_de_salas.sql](../backend/src/main/resources/db/migration/V2__sesiones_y_datos_de_salas.sql) y [V3__fotos_subidas.sql](../backend/src/main/resources/db/migration/V3__fotos_subidas.sql).
 
 Contenido:
 1. Diagrama de datos (entidad-relación)
@@ -39,6 +39,7 @@ erDiagram
     ESPACIO |o--o{ FOTO : "tiene"
 
     INSTALACION |o--o{ FOTO : "tiene"
+    FOTO ||--o| FOTO_CONTENIDO : "guarda su imagen en"
     TIPO_HABITACION ||--o{ HABITACION : "clasifica"
     SALA ||--o{ SALA_EQUIPAMIENTO : "dispone de"
     SALA ||--o{ SALA_SUPLEMENTO : "ofrece"
@@ -153,9 +154,15 @@ erDiagram
         bigint id PK
         bigint espacio_id FK "o bien instalacion_id"
         bigint instalacion_id FK "o bien espacio_id"
-        string url
+        string url "solo imagen estática de la web; nula si es un fichero subido"
+        string tipo_mime "solo fichero subido: image/jpeg, image/png o image/webp"
+        int tamano_bytes "solo fichero subido"
         int orden
         boolean principal
+    }
+    FOTO_CONTENIDO {
+        bigint foto_id PK, FK
+        bytea datos "imagen subida (máx. 5 MB)"
     }
     BLOQUEO {
         bigint id PK
@@ -243,6 +250,7 @@ erDiagram
 | **Sala por día completo = 8 × tarifa/hora** | Decisión del equipo (RF-17). Se calcula, no se guarda en ninguna columna. |
 | **`SUPLEMENTO` único para régimen y servicios de sala** | Solo alojamiento / desayuno / media pensión / pensión completa (por noche) y solo sala / cátering (por persona) / asistentes (por hora) son el mismo concepto con ámbito distinto. |
 | **`PAGO` separado de `RESERVA`** | Hay reintentos y pagos rechazados, y dos métodos: tarjeta mediante TPVV o pago en el hotel. |
+| **Fotos subidas como fichero y guardadas en la BD** (`FOTO_CONTENIDO`, V3) | El webmaster sube las imágenes (JPEG, PNG o WebP, hasta 5 MB) en lugar de indicar una URL. Guardarlas en PostgreSQL evita gestionar carpetas y volúmenes al desplegar, y la copia de la BD las incluye. Los bytes van en una tabla aparte para que los listados de fotos no los carguen. `FOTO` tiene o una `url` (imagen estática, como la provisional de los datos de prueba) o un fichero subido (`tipo_mime`), nunca ambos. |
 | **`INSTALACION` como tabla** | El webmaster mantiene «todas las entidades» y el escaparate muestra zonas con foto, horario y a quién va dirigida (mockup 3). Los textos fijos y los datos de contacto del hotel no se guardan en BD: van en Angular. |
 | **Desactivar en lugar de borrar** | Una habitación o un usuario con reservas no se elimina: se desactiva (mockup 5). |
 | **Estado de habitación derivado** | «Disponible / bloqueada / ocupada» se calcula con `BLOQUEO` y `RESERVA`; no es una columna. |

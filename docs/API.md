@@ -2,13 +2,17 @@
 
 API del sitio web del Hotel Imperial (Ingeniería Web). Expone el catálogo del hotel (habitaciones, salas, tarifas, temporadas, suplementos, instalaciones y fotos), la búsqueda de disponibilidad con precio y el mantenimiento del catálogo por el webmaster.
 
+> Esta es la referencia **completa**, para el equipo. Para otros grupos que quieran usar la API está la [guía de interoperación](API-interoperacion.md), con solo las consultas públicas.
+
+**Contacto**: Mario Cano · mca119@alu.ua.es · +34 651 496 950
+
 | | |
 |---|---|
 | URL base | `http://localhost:8080/api/v1` |
 | Formato | JSON (UTF-8). Errores en `application/problem+json` (RFC 9457) |
 | Autenticación | Token JWT en la cabecera `Authorization: Bearer <token>` (solo para escribir) |
-| Especificación OpenAPI 3 | [`docs/api/openapi.yaml`](api/openapi.yaml) (se puede abrir en <https://editor.swagger.io>) |
-| Documentación interactiva | Swagger UI en `http://localhost:8080/swagger-ui.html` con el backend arrancado |
+| Especificación OpenAPI 3 | Completa: [`docs/api/openapi.yaml`](api/openapi.yaml) · Interoperación: [`docs/api/openapi-interoperacion.yaml`](api/openapi-interoperacion.yaml) (se pueden abrir en <https://editor.swagger.io>) |
+| Documentación interactiva | Swagger UI en `http://localhost:8080/swagger-ui.html` con el backend arrancado (selector arriba a la derecha: «Interoperación» o «Completa») |
 | CORS | Abierto a cualquier origen (sin cookies), para que la usen otras webs |
 
 ## Índice
@@ -150,6 +154,8 @@ Los errores de validación (`400`) añaden `errores`, con el campo y el motivo d
 | `403` | El rol del token no permite la operación |
 | `404` | El recurso no existe, o está desactivado u oculto y quien lo pide no es personal del hotel |
 | `409` | Choca con datos existentes: número de habitación o nombre repetido, temporadas solapadas, elemento en uso |
+| `413` | La imagen subida supera los 5 MB |
+| `415` | El fichero subido no es una imagen JPEG, PNG o WebP (o está vacío), o el cuerpo no tiene el tipo esperado |
 | `422` | Petición bien formada que incumple una regla de negocio: fechas pasadas, salida no posterior a la entrada, fecha sin temporada, suplemento de habitación en una sala… |
 
 ---
@@ -179,8 +185,9 @@ Los errores de validación (`400`) añaden `errores`, con el campo y el motivo d
 | `GET` | `/instalaciones` · `/instalaciones/{id}` | 🔓 | Listar / obtener instalaciones del escaparate |
 | `POST` · `PUT` · `DELETE` | `/instalaciones` · `/instalaciones/{id}` | 🔒 | Crear / modificar / borrar |
 | `GET` | `/espacios/{id}/fotos` · `/instalaciones/{id}/fotos` | 🔓 | Fotos de un espacio o instalación |
-| `POST` | `/espacios/{id}/fotos` · `/instalaciones/{id}/fotos` | 🔒 | Añadir una foto |
-| `PUT` · `DELETE` | `/fotos/{id}` | 🔒 | Modificar / borrar una foto |
+| `POST` | `/espacios/{id}/fotos` · `/instalaciones/{id}/fotos` | 🔒 | Subir una foto (fichero) |
+| `GET` | `/fotos/{id}/imagen` | 🔓 | Imagen de una foto subida |
+| `PUT` · `DELETE` | `/fotos/{id}` | 🔒 | Cambiar orden o principal / borrar una foto |
 
 Todas las rutas cuelgan de `/api/v1`. El detalle de cada campo y respuesta está en la [especificación OpenAPI](api/openapi.yaml).
 
@@ -276,7 +283,7 @@ GET /api/v1/disponibilidad/salas?fecha=2027-03-10&horaInicio=09:00&horaFin=13:00
           { "id": 7, "ambito": "SALA", "nombre": "Con asistentes", "precio": 25.00, "unidad": "HORA" }
         ],
         "tarifas": { "baja": 40.00, "media": 40.00, "alta": 40.00 },
-        "fotos": [ { "id": 42, "url": "/img/sin-foto.svg", "orden": 0, "principal": true } ]
+        "fotos": [ { "id": 42, "url": "/img/sin-foto.svg", "tipo": null, "tamanoBytes": null, "orden": 0, "principal": true } ]
       },
       "temporada": "BAJA",
       "precioHora": 40.00,
@@ -313,7 +320,7 @@ Para crear o modificar: `nombre` (obligatorio, único, máx. 80) y `descripcion`
   "superficieM2": 28,
   "activa": true,
   "tarifas": { "baja": 95.00, "media": 120.00, "alta": 155.00 },
-  "fotos": [ { "id": 31, "url": "/img/sin-foto.svg", "orden": 0, "principal": true } ]
+  "fotos": [ { "id": 31, "url": "/img/sin-foto.svg", "tipo": null, "tamanoBytes": null, "orden": 0, "principal": true } ]
 }
 ```
 
@@ -428,7 +435,7 @@ Zonas del hotel que se muestran en el escaparate (RF-29), en el orden de `orden`
   "acceso": "PUBLICO",
   "orden": 2,
   "activa": true,
-  "fotos": [ { "id": 45, "url": "/img/sin-foto.svg", "orden": 0, "principal": true } ]
+  "fotos": [ { "id": 45, "url": "/img/sin-foto.svg", "tipo": null, "tamanoBytes": null, "orden": 0, "principal": true } ]
 }
 ```
 
@@ -437,19 +444,32 @@ Zonas del hotel que se muestran en el escaparate (RF-29), en el orden de `orden`
 
 ### Fotos
 
-Las fotos (O-1) se dan de alta con la **URL** de la imagen, absoluta o relativa a la web; la API no recibe ficheros.
+Las fotos (O-1) se **suben como fichero** y se guardan en la base de datos. No se dan de alta indicando una URL.
 
 | Operación | Ruta |
 |---|---|
 | Fotos de una habitación o sala | `GET` / `POST /espacios/{id}/fotos` |
 | Fotos de una instalación | `GET` / `POST /instalaciones/{id}/fotos` |
-| Modificar o borrar una foto | `PUT` / `DELETE /fotos/{id}` |
+| Ver la imagen (público) | `GET /fotos/{id}/imagen` |
+| Cambiar orden o principal / borrar | `PUT` / `DELETE /fotos/{id}` |
 
-```json
-{ "url": "/img/habitaciones/101.jpg", "orden": 1, "principal": true }
+**Subir** (`POST`, solo WEBMASTER): petición `multipart/form-data` con el fichero en el campo `fichero` y, opcionalmente, los campos `orden` (por defecto 0) y `principal` (`true`/`false`).
+
+```bash
+curl -X POST http://localhost:8080/api/v1/espacios/32/fotos \
+  -H "Authorization: Bearer $TOKEN" \
+  -F "fichero=@habitacion-401.jpg" -F "orden=1" -F "principal=true"
 ```
 
-Solo hay una foto principal por elemento: al marcar una, las demás dejan de serlo.
+```json
+{ "id": 53, "url": "/api/v1/fotos/53/imagen", "tipo": "image/jpeg", "tamanoBytes": 245113, "orden": 1, "principal": true }
+```
+
+- Solo se admiten imágenes **JPEG, PNG y WebP** de hasta **5 MB**. El tipo se comprueba por el contenido del fichero, no por su extensión ni por la cabecera que envía el cliente: otro tipo (incluido SVG) o un fichero vacío → `415`; más de 5 MB → `413`; sin el campo `fichero` → `400`.
+- `GET /fotos/{id}/imagen` devuelve la imagen con su tipo y `Cache-Control: max-age=86400, public`. El campo `url` de las fotos subidas apunta ahí, así que se puede usar tal cual en `<img src>` (relativo al servidor del hotel).
+- Las fotos provisionales de los datos de prueba (`/img/sin-foto.svg`) son imágenes estáticas de la web: tienen `url` pero `tipo` y `tamanoBytes` nulos, y no tienen `/imagen`.
+- `PUT /fotos/{id}` con `{ "orden": 2, "principal": true }` cambia solo esos datos. Para cambiar la imagen, se borra la foto y se sube otra.
+- Solo hay una foto principal por elemento: al marcar una, las demás dejan de serlo.
 
 ---
 
@@ -480,17 +500,25 @@ Quedan fuera de esta versión, en los siguientes bloques de la [planificación](
 
 ## 9. Mantener esta documentación
 
-La especificación se genera desde el código con **springdoc-openapi**, a partir de las anotaciones de los controladores y DTO (`@Operation`, `@Schema`…). Para regenerar `docs/api/openapi.yaml` tras cambiar la API, con el backend arrancado:
+La especificación se genera desde el código con **springdoc-openapi**, a partir de las anotaciones de los controladores y DTO (`@Operation`, `@Schema`…), en dos grupos (`OpenApiConfig`):
+
+- **interoperacion**: solo los `GET` públicos que necesitan otras aplicaciones. Es la que se publica a los demás grupos, junto con [API-interoperacion.md](API-interoperacion.md).
+- **completa**: todos los endpoints.
+
+Para regenerar los ficheros tras cambiar la API, con el backend arrancado:
 
 ```bash
-curl -o docs/api/openapi.yaml http://localhost:8080/v3/api-docs.yaml
+curl -o docs/api/openapi.yaml http://localhost:8080/v3/api-docs.yaml/completa
+curl -o docs/api/openapi-interoperacion.yaml http://localhost:8080/v3/api-docs.yaml/interoperacion
 ```
 
 | Recurso | URL (backend en local) |
 |---|---|
 | Swagger UI | http://localhost:8080/swagger-ui.html |
-| OpenAPI en JSON | http://localhost:8080/v3/api-docs |
-| OpenAPI en YAML | http://localhost:8080/v3/api-docs.yaml |
+| OpenAPI en JSON | http://localhost:8080/v3/api-docs/completa · `/v3/api-docs/interoperacion` |
+| OpenAPI en YAML | http://localhost:8080/v3/api-docs.yaml/completa · `/v3/api-docs.yaml/interoperacion` |
+
+Si se añade un endpoint que deban usar otros grupos, hay que incluir su ruta en `RUTAS_INTEROPERACION` y documentarlo en [API-interoperacion.md](API-interoperacion.md).
 
 Configuración relacionada (`backend/src/main/resources/application.properties`):
 
