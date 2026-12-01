@@ -1,42 +1,59 @@
-import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
+import { provideRouter, withComponentInputBinding } from '@angular/router';
+import { RouterTestingHarness } from '@angular/router/testing';
 import { App } from './app';
+import { routes } from './app.routes';
 
 describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideRouter(routes, withComponentInputBinding())],
     }).compileComponents();
   });
 
-  it('muestra el mensaje del backend', async () => {
+  it('muestra el layout principal: cabecera, contenido y pie', async () => {
     const fixture = TestBed.createComponent(App);
-    const http = TestBed.inject(HttpTestingController);
-
-    http.expectOne('/api/hola').flush({
-      mensaje: 'Hola mundo desde el backend del Hotel Imperial',
-      springBoot: '4.2.0',
-      java: '21',
-      baseDatos: 'PostgreSQL 17',
-      fecha: '2026-11-24T00:00:00Z',
-    });
     await fixture.whenStable();
 
     const html = fixture.nativeElement as HTMLElement;
-    expect(html.querySelector('h1')?.textContent).toContain('Hotel Imperial');
-    expect(html.querySelector('.ok')?.textContent).toContain('Hola mundo desde el backend');
-    http.verify();
+    const enlaces = [...html.querySelectorAll('header nav a')].map((a) => a.textContent?.trim());
+    expect(enlaces).toEqual([
+      'Habitaciones',
+      'Salas',
+      'Instalaciones',
+      'Contacto',
+      'Iniciar sesión',
+      'Registrarse',
+    ]);
+    expect(html.querySelector('main')).toBeTruthy();
+    expect(html.querySelector('footer')?.textContent).toContain('Hotel Imperial');
   });
 
-  it('avisa si el backend no responde', async () => {
+  it('abre y cierra el menú en pantallas estrechas', async () => {
     const fixture = TestBed.createComponent(App);
-    TestBed.inject(HttpTestingController)
-      .expectOne('/api/hola')
-      .flush('caído', { status: 503, statusText: 'Service Unavailable' });
     await fixture.whenStable();
+    const boton = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '.menu-boton',
+    )!;
 
-    expect((fixture.nativeElement as HTMLElement).querySelector('.error')).toBeTruthy();
+    expect(boton.getAttribute('aria-expanded')).toBe('false');
+    boton.click();
+    await fixture.whenStable();
+    expect(boton.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('cada sección pendiente muestra su título', async () => {
+    const harness = await RouterTestingHarness.create('/salas');
+
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain(
+      'Salas de conferencias',
+    );
+  });
+
+  it('avisa si la página no existe', async () => {
+    const harness = await RouterTestingHarness.create('/no-existe');
+
+    expect(harness.routeNativeElement?.textContent).toContain('Página no encontrada');
   });
 });

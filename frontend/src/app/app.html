@@ -1,27 +1,12 @@
-<main class="hola">
-  <h1>Hotel Imperial</h1>
-  <p class="sub">Comprobación del entorno de desarrollo</p>
+<!-- Con <base href="/">, un href="#contenido" recargaría la portada: se mueve el foco a mano -->
+<a class="saltar" href="#contenido" (click)="$event.preventDefault(); contenido.focus()">
+  Saltar al contenido
+</a>
 
-  @let e = estado();
-  <dl>
-    <dt>Frontend</dt>
-    <dd>Angular {{ angular }}</dd>
+<app-cabecera />
 
-    @if (e.tipo === 'ok') {
-      <dt>Mensaje</dt>
-      <dd class="ok">{{ e.datos.mensaje }}</dd>
-      <dt>Backend</dt>
-      <dd>Spring Boot {{ e.datos.springBoot }} · Java {{ e.datos.java }}</dd>
-      <dt>Base de datos</dt>
-      <dd>{{ e.datos.baseDatos }}</dd>
-    } @else if (e.tipo === 'error') {
-      <dt>Backend</dt>
-      <dd class="error">Sin respuesta de /api/hola. ¿Está arrancado el backend en el puerto 8080?</dd>
-    } @else {
-      <dt>Backend</dt>
-      <dd>Conectando…</dd>
-    }
-  </dl>
+<main #contenido id="contenido" class="contenedor" tabindex="-1">
+  <router-outlet />
 </main>
 
-<router-outlet />
+<app-pie />

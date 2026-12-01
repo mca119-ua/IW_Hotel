@@ -1,0 +1,27 @@
+.sub {
+  margin: 0 0 2rem;
+  color: var(--color-gris);
+}
+
+dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.75rem 1.5rem;
+}
+
+dt {
+  font-weight: 600;
+}
+
+dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.ok {
+  color: var(--color-exito);
+}
+
+.error {
+  color: var(--color-error);
+}

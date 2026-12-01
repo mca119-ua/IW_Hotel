@@ -1,0 +1,39 @@
+<header>
+  <div class="contenedor barra">
+    <a class="marca" routerLink="/" (click)="cerrarMenu()">
+      <!-- alt vacío: el nombre del hotel ya está escrito al lado -->
+      <img src="img/logo-corona.svg" alt="" width="48" height="36" />
+      <span><strong>Imperial</strong> <small>Hotel</small></span>
+    </a>
+
+    <button
+      type="button"
+      class="menu-boton"
+      aria-controls="menu-principal"
+      [attr.aria-expanded]="menuAbierto()"
+      (click)="alternarMenu()"
+    >
+      <span aria-hidden="true">{{ menuAbierto() ? '✕' : '☰' }}</span> Menú
+    </button>
+
+    <nav id="menu-principal" aria-label="Principal" [class.abierto]="menuAbierto()">
+      <ul>
+        @for (seccion of secciones; track seccion.ruta) {
+          <li>
+            <a
+              [routerLink]="seccion.ruta"
+              routerLinkActive="activo"
+              ariaCurrentWhenActive="page"
+              (click)="cerrarMenu()"
+              >{{ seccion.texto }}</a
+            >
+          </li>
+        }
+      </ul>
+      <ul class="cuenta">
+        <li><a routerLink="/iniciar-sesion" (click)="cerrarMenu()">Iniciar sesión</a></li>
+        <li><a class="boton" routerLink="/registro" (click)="cerrarMenu()">Registrarse</a></li>
+      </ul>
+    </nav>
+  </div>
+</header>
