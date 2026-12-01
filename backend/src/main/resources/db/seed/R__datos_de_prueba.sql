@@ -242,19 +242,18 @@ BEGIN
                       END;
         v_total := v_precio + s.precio * v_cantidad;
 
-        -- Cancelada: por el cliente hace un día, o por el sistema al caducar el pago (modificada_por nulo)
+        -- Cancelada: por el cliente hace un día, o por el sistema al caducar el pago a los 10 minutos
         v_cancelada := CASE WHEN r.pago = 'CANCELADO' THEN v_creada + INTERVAL '10 minutes'
                             WHEN r.estado = 'CANCELADA' THEN now() - INTERVAL '1 day' END;
 
         INSERT INTO reserva (localizador, cliente_id, creada_por, espacio_id, origen, estado, inicio, fin,
                              huespedes_o_asistentes, precio_espacio, total, creada_en, cancelada_en,
-                             modificada_por, modificada_en)
+                             modificada_en)
         VALUES ('IMP-' || to_char(v_creada, 'YYMM') || '-' || lpad(n::text, 4, '0'),
                 v_cliente,
                 CASE WHEN r.origen = 'WEB' THEN v_cliente ELSE v_recep END,
                 v_espacio, r.origen::origen_reserva, r.estado::estado_reserva, v_inicio, v_fin,
                 r.personas, v_precio, v_total, v_creada, v_cancelada,
-                CASE WHEN r.estado = 'CANCELADA' AND r.pago <> 'CANCELADO' THEN v_cliente END,
                 v_cancelada)
         RETURNING id INTO v_id;
 

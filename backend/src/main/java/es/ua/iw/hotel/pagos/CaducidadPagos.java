@@ -12,7 +12,7 @@ import org.springframework.transaction.annotation.Transactional;
  * <ol>
  * <li>los pagos PENDIENTE o RECHAZADO cuyo plazo (caduca_en, 10 min) ha pasado pasan a CANCELADO;</li>
  * <li>sus reservas PENDIENTE_PAGO (y cualquier otra cuya retencion haya caducado) pasan a CANCELADA,
- * con lo que el espacio queda libre. modificada_por queda nulo: el cambio lo hace el sistema.</li>
+ * con lo que el espacio queda libre.</li>
  * </ol>
  */
 @Component
@@ -27,8 +27,7 @@ public class CaducidadPagos {
 
     private static final String SQL_RESERVAS = """
             UPDATE reserva
-               SET estado = 'CANCELADA', retenida_hasta = NULL, cancelada_en = now(),
-                   modificada_por = NULL, modificada_en = now()
+               SET estado = 'CANCELADA', retenida_hasta = NULL, cancelada_en = now(), modificada_en = now()
              WHERE estado = 'PENDIENTE_PAGO'
                AND (retenida_hasta < now()
                     OR id IN (SELECT reserva_id FROM pago WHERE estado = 'CANCELADO'))

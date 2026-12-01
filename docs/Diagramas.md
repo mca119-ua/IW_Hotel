@@ -29,7 +29,6 @@ erDiagram
     USUARIO ||--o{ TOKEN_ACCESO : "recibe"
     USUARIO ||--o{ SESION : "abre"
     USUARIO ||--o{ BLOQUEO : "crea"
-    USUARIO |o--o{ RESERVA : "modifica"
 
     ESPACIO ||--o| HABITACION : "es una"
     ESPACIO ||--o| SALA : "es una"
@@ -198,8 +197,7 @@ erDiagram
         timestamp retenida_hasta "10 min, solo PENDIENTE_PAGO"
         timestamp creada_en
         timestamp cancelada_en
-        bigint modificada_por FK "último cambio; nulo si lo hizo el sistema"
-        timestamp modificada_en "último cambio"
+        timestamp modificada_en "último cambio o cancelación"
     }
     RESERVA_SUPLEMENTO {
         bigint id PK
@@ -252,7 +250,7 @@ El precio depende del **tipo de habitación** (o de la sala) y de la **temporada
 | **`TARIFA` = tipo de habitación (o sala) × temporada** | Revisión del profesor: el precio depende del tipo de habitación y de la temporada, y la tarifa se relaciona con la temporada. Cada habitación se cobra al precio de su tipo (por noche) y cada sala al suyo (por hora). Es la matriz «tipo × temporada» del mockup 5: 4 tipos × 3 temporadas, más 3 tarifas por sala. |
 | **`TEMPORADA` y `TEMPORADA_PERIODO`** | `TEMPORADA` son las tres temporadas (baja, media y alta), que tienen las tarifas. Sus fechas van en `TEMPORADA_PERIODO`, porque una temporada se repite varias veces al año (la media, tres). Así las tarifas se fijan una vez y valen todos los años; los periodos no se pueden solapar. |
 | **Precio de cada noche según su temporada** | En una estancia que cruza temporadas se suma cada noche a la tarifa de su fecha (RF-16). Se guarda solo el total congelado. |
-| **Sin historial de reservas: último cambio en `RESERVA`** | Revisión del profesor: se quita `HISTORIAL_RESERVA`. La reserva guarda quién la creó y cuándo (`creada_por`, `creada_en`), quién la modificó o canceló por última vez y cuándo (`modificada_por`, `modificada_en`; nulo si lo hizo el sistema, p. ej. al caducar el pago) y su origen (RF-26). |
+| **Sin historial de reservas** | Revisión del profesor: se quita `HISTORIAL_RESERVA`, porque las dos relaciones de `RESERVA` con `USUARIO` (`cliente_id`, «es cliente de», y `creada_por`, «crea») ya dan bastante información. La reserva guarda además su origen y cuándo se creó, se modificó por última vez y se canceló (`creada_en`, `modificada_en`, `cancelada_en`), sin otra relación con el usuario (RF-26). |
 | **Sala por día completo = 8 × tarifa/hora** | Decisión del equipo (RF-17). Se calcula, no se guarda en ninguna columna. |
 | **`SUPLEMENTO` único para régimen y servicios de sala** | Solo alojamiento / desayuno / media pensión / pensión completa (por noche) y solo sala / cátering (por persona) / asistentes (por hora) son el mismo concepto con ámbito distinto. |
 | **`PAGO` separado de `RESERVA`** | Hay reintentos y pagos rechazados, y dos métodos: tarjeta mediante TPVV o pago en el hotel. |
@@ -270,7 +268,7 @@ El precio depende del **tipo de habitación** (o de la sala) y de la **temporada
 | RF-02: Sin reservas solapadas | Restricción `EXCLUDE USING gist` en `reserva` (espacio + rango de fechas) para las reservas `PENDIENTE_PAGO` y `CONFIRMADA`. Funciona aunque dos clientes pulsen a la vez. |
 | RF-15: Retención de 10 minutos y pago que caduca | La reserva pendiente ya ocupa el rango por la restricción anterior. Una tarea programada (Spring `@Scheduled`, cada minuto) pasa a `CANCELADO` los pagos cuyo `caduca_en` ha pasado y a `CANCELADA` sus reservas; además, al crear una reserva se liberan antes las caducadas del mismo espacio. |
 | RF-16: Precio por tipo y temporada | `TARIFA` tiene una fila por tipo de habitación (o sala) y temporada; restricciones `UNIQUE` evitan duplicados y un `CHECK` exige tipo o sala, nunca ambos. Los periodos de temporada llevan `EXCLUDE` para no solaparse. |
-| RF-26: Origen y cambios de la reserva | `origen`, `creada_por` y `creada_en` al crearla; `modificada_por` y `modificada_en` en cada cambio o cancelación. |
+| RF-26: Origen y cambios de la reserva | `origen`, `creada_por` y `creada_en` al crearla; `modificada_en` en cada cambio y `cancelada_en` al cancelarla. |
 | RF-01: Sin reservas en espacios bloqueados | Se comprueba `BLOQUEO` activo al reservar, en la misma transacción. Los bloqueos entre sí también llevan `EXCLUDE`. |
 | «No se bloquea con reservas activas» | Al crear un bloqueo, el servicio busca reservas `PENDIENTE_PAGO` o `CONFIRMADA` en ese periodo y lo rechaza. |
 | RF-03: Reservar solo con sesión | El endpoint de crear reserva exige usuario autenticado. |
@@ -471,7 +469,7 @@ flowchart LR
 - Retención de 10 minutos durante el pago, con liberación si se cancela, se rechaza sin reintento o caduca (RF-15).
 - Tarifa por tipo de habitación (o sala) y temporada, con la temporada relacionada con la tarifa (revisión del profesor). Las fechas de cada temporada van en sus periodos.
 - El pago con tarjeta se cancela si no se completa en 10 minutos, y la reserva con él (revisión del profesor).
-- Sin tabla de historial de reservas: la reserva guarda su origen, quién la creó y quién la modificó por última vez (revisión del profesor).
+- Sin tabla de historial de reservas: bastan las dos relaciones de la reserva con el usuario (cliente y quien la creó); además se guarda cuándo se modificó por última vez (revisión del profesor).
 - Cada noche se cobra con la tarifa de su temporada (RF-16).
 - Sala por día completo: 8 × tarifa por hora (RF-17).
 - Instalaciones del escaparate en una tabla; textos fijos y contacto en el frontend. Mensajes de contacto en `MENSAJE_CONTACTO`.

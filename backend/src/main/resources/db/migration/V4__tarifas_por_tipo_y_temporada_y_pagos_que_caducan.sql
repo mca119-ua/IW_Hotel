@@ -2,7 +2,8 @@
 --   1. TEMPORADA pasa a ser el nivel (baja, media, alta) y sus fechas van en TEMPORADA_PERIODO.
 --   2. TARIFA se relaciona con TEMPORADA y con el TIPO_HABITACION (o la SALA): el precio
 --      depende del tipo de habitación y de la temporada.
---   3. Se quita HISTORIAL_RESERVA: la reserva guarda quién y cuándo la modificó por última vez.
+--   3. Se quita HISTORIAL_RESERVA: con las dos relaciones de la reserva con el usuario (cliente y quien la
+--      creó) hay información suficiente. La reserva guarda además cuándo se modificó por última vez.
 --   4. El pago con tarjeta caduca: si no se completa a tiempo pasa a CANCELADO.
 -- Diagrama y decisiones del modelo: docs/Diagramas.md
 
@@ -62,20 +63,18 @@ ALTER TABLE tarifa RENAME CONSTRAINT tarifa_nueva_pkey TO tarifa_pkey;
 ALTER TABLE tarifa RENAME CONSTRAINT tarifa_nueva_precio_check TO tarifa_precio_check;
 ALTER SEQUENCE tarifa_nueva_id_seq RENAME TO tarifa_id_seq;
 
--- ───────────── 3. Sin historial: último cambio en la reserva ─────────────
--- modificada_por es nulo cuando el cambio lo hace el sistema (p. ej. un pago que caduca).
-ALTER TABLE reserva ADD COLUMN modificada_por BIGINT REFERENCES usuario(id);
-ALTER TABLE reserva ADD COLUMN modificada_en  TIMESTAMPTZ;
-ALTER TABLE reserva ADD CONSTRAINT reserva_modificacion_check
-    CHECK (modificada_por IS NULL OR modificada_en IS NOT NULL);
+-- ───────────── 3. Sin historial de reservas ─────────────
+-- La reserva ya se relaciona con el usuario dos veces: cliente_id (es cliente de) y creada_por (crea).
+-- Solo se añade la fecha del último cambio (modificación o cancelación), sin relación con el usuario.
+ALTER TABLE reserva ADD COLUMN modificada_en TIMESTAMPTZ;
 
--- Se conserva el último cambio que había en el historial (lo que no sea la creación)
+-- Se conserva la fecha del último cambio que había en el historial (lo que no sea la creación)
 UPDATE reserva r
-   SET modificada_por = h.usuario_id, modificada_en = h.fecha
-  FROM (SELECT DISTINCT ON (reserva_id) reserva_id, usuario_id, fecha
+   SET modificada_en = h.fecha
+  FROM (SELECT reserva_id, max(fecha) AS fecha
           FROM historial_reserva
          WHERE accion <> 'CREADA'
-         ORDER BY reserva_id, fecha DESC) h
+         GROUP BY reserva_id) h
  WHERE h.reserva_id = r.id;
 
 DROP TABLE historial_reserva;

@@ -33,7 +33,7 @@
 - F-R5. Bloquear habitaciones/salas para que no sean reservables.
 - F-R6. Desbloquear habitaciones/salas.
 - F-R7. Consultar el panel del día: llegadas, salidas, ocupación y espacios bloqueados.
-- F-R8. Buscar y consultar cualquier reserva, con quién la creó y quién la modificó por última vez, y modificarla o cancelarla.
+- F-R8. Buscar y consultar cualquier reserva, con su cliente, quién la creó y cuándo se creó, modificó o canceló, y modificarla o cancelarla.
 - F-R9. Consultar los clientes alojados y el directorio de clientes, y registrar los cobros en el hotel.
 
 ### Cliente / Visitante
@@ -103,7 +103,7 @@ El modelo completo está en [Diagramas.md](Diagramas.md).
 | RF-23 | La reserva se podrá pagar con tarjeta mediante TPVV o en el hotel. La web del hotel no pedirá ni guardará datos de tarjeta. |
 | RF-24 | Cada reserva tendrá un localizador único. Al crearla, el sistema enviará al cliente un correo de confirmación (en recepción se puede desmarcar el envío). |
 | RF-25 | Al cancelar una reserva pagada, el importe se devolverá por el mismo método de pago. El sistema avisará al cliente por correo de la cancelación. |
-| RF-26 | El sistema guardará el origen de cada reserva (web o recepción), quién la creó y cuándo, y quién la modificó o canceló por última vez y cuándo. |
+| RF-26 | El sistema guardará el origen de cada reserva (web o recepción), quién la creó y cuándo, y cuándo se modificó o canceló por última vez. |
 | RF-27 | Cambiar una tarifa no alterará el precio de las reservas ya hechas. |
 | RF-28 | Una habitación o un usuario con reservas no se podrá eliminar desde el mantenimiento: se desactivará. Un espacio desactivado no aparece en la web y un usuario desactivado no puede iniciar sesión. |
 | RF-29 | Cada instalación del escaparate tendrá nombre, descripción, horario, destinatarios (cualquiera o solo clientes alojados), fotos y orden, y se podrá ocultar sin borrarla. |
@@ -264,7 +264,7 @@ Relaciones: CU-05 incluye CU-03; CU-05 y CU-06 incluyen la comprobación de disp
 - Reservas desde la web: el cliente puede reservar habitaciones y salas.
 - Tarifa de las habitaciones: por noche, según el tipo de habitación y la temporada (revisión del diagrama de datos).
 - Pago con tarjeta: se cancela si no se completa en el tiempo establecido (revisión del diagrama de datos).
-- Historial de reservas: no hace falta una tabla aparte; basta con guardar quién creó y quién modificó por última vez cada reserva (revisión del diagrama de datos).
+- Historial de reservas: no hace falta una tabla aparte, porque las relaciones de la reserva con su cliente y con quien la creó ya dan bastante información (revisión del diagrama de datos).
 
 **Opcionales que se implementan**
 - Fotos (O-1), tarifas por temporada y servicios adicionales (O-2) e histórico de reservas (O-3).
