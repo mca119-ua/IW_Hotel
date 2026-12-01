@@ -1,0 +1,2395 @@
+openapi: 3.1.0
+info:
+  title: API del Hotel Imperial
+  description: |-
+    API REST del Hotel Imperial (Ingeniería Web, grupo 4).
+
+    * **Lectura pública**: catálogo (tipos de habitación, habitaciones, salas, suplementos, temporadas, tarifas, instalaciones y fotos) y búsqueda de disponibilidad con precio. No necesita token.
+    * **Escritura**: altas, cambios y bajas del catálogo, solo con un token de un usuario WEBMASTER. El token se obtiene con `POST /api/v1/auth/token` y se envía en la cabecera `Authorization: Bearer <token>`.
+    * **Errores**: siempre en formato `application/problem+json` (RFC 9457).
+    * **Fechas** en ISO 8601 (`2027-06-28`, `09:00`) y en la zona del hotel (Europe/Madrid). **Precios** en euros con IVA incluido.
+
+    Documentación completa con ejemplos: `docs/API.md` en el repositorio.
+  contact:
+    name: Grupo 4 · Ingeniería Web
+  version: v1
+servers:
+- url: http://localhost:8080
+  description: Desarrollo local
+tags:
+- name: Habitaciones
+  description: "Habitaciones concretas del hotel, con sus tarifas y fotos."
+- name: Suplementos
+  description: Regímenes de habitación y servicios de sala (O-2).
+- name: Autenticación
+  description: Obtener un token de acceso para las operaciones protegidas.
+- name: Salas
+  description: "Salas de conferencias con su aforo, equipamiento, servicios, tarifas\
+    \ y fotos."
+- name: Fotos
+  description: "Fotos de habitaciones, salas e instalaciones (O-1). Se guarda la URL\
+    \ de la imagen."
+- name: Instalaciones
+  description: Instalaciones que se muestran en el escaparate (RF-29).
+- name: Tipos de habitación
+  description: "Lo que reserva el cliente: el número concreto se asigna al reservar."
+- name: Disponibilidad
+  description: "Búsqueda de habitaciones y salas libres con su precio (CU-04, RF-04).\
+    \ Un espacio está libre si está activo y no tiene bloqueos, reservas confirmadas\
+    \ ni retenciones de pago en vigor que se solapen con lo pedido. Precios con IVA\
+    \ incluido y sin suplementos."
+- name: Tarifas
+  description: "Precio de cada habitación (por noche) o sala (por hora) en cada nivel\
+    \ de temporada (RF-11, O-2)."
+- name: Temporadas
+  description: "Periodos de temporada baja, media y alta. El precio de cada noche\
+    \ u hora es la tarifa del nivel de su fecha (RF-16)."
+paths:
+  /api/v1/tipos-habitacion/{id}:
+    get:
+      tags:
+      - Tipos de habitación
+      summary: Obtener un tipo de habitación
+      operationId: obtener
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "404":
+          description: No existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    put:
+      tags:
+      - Tipos de habitación
+      summary: Modificar un tipo de habitación
+      operationId: actualizar
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TipoHabitacionPeticion"
+        required: true
+      responses:
+        "404":
+          description: No existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: Ya existe otro tipo con ese nombre
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Datos no válidos (ver «errores»)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+    delete:
+      tags:
+      - Tipos de habitación
+      summary: Borrar un tipo de habitación
+      description: Solo si ninguna habitación es de ese tipo.
+      operationId: borrar
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: Borrado
+        "404":
+          description: No existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: Hay habitaciones de ese tipo
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/temporadas/{id}:
+    get:
+      tags:
+      - Temporadas
+      summary: Obtener una temporada
+      operationId: obtener_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "404":
+          description: No existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    put:
+      tags:
+      - Temporadas
+      summary: Modificar una temporada
+      operationId: actualizar_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TemporadaPeticion"
+        required: true
+      responses:
+        "404":
+          description: No existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: Se solapa con otra temporada
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: La fecha de fin es anterior a la de inicio
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Datos no válidos (ver «errores»)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+    delete:
+      tags:
+      - Temporadas
+      summary: Borrar una temporada
+      description: Las fechas que cubría quedan sin precio hasta que otra temporada
+        las cubra.
+      operationId: borrar_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: Borrada
+        "404":
+          description: No existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/suplementos/{id}:
+    get:
+      tags:
+      - Suplementos
+      summary: Obtener un suplemento
+      operationId: obtener_2
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "404":
+          description: No existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    put:
+      tags:
+      - Suplementos
+      summary: Modificar un suplemento
+      description: Las reservas ya hechas conservan el precio con el que se hicieron
+        (RF-27).
+      operationId: actualizar_2
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SuplementoPeticion"
+        required: true
+      responses:
+        "404":
+          description: No existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: "Nombre duplicado, o cambio de ámbito de un suplemento ya usado"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Datos no válidos (ver «errores»)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+    delete:
+      tags:
+      - Suplementos
+      summary: Borrar un suplemento
+      description: Solo si no se ha usado en ninguna reserva.
+      operationId: borrar_2
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: Borrado
+        "404":
+          description: No existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: Se ha usado en reservas
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/salas/{id}:
+    get:
+      tags:
+      - Salas
+      summary: Obtener una sala
+      description: Una sala desactivada solo la ve el personal (token de recepción
+        o webmaster).
+      operationId: obtener_3
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "404":
+          description: No existe o está desactivada
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    put:
+      tags:
+      - Salas
+      summary: Modificar una sala
+      description: "Sustituye todos sus datos, equipamiento, servicios y tarifas."
+      operationId: actualizar_3
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SalaPeticion"
+        required: true
+      responses:
+        "404":
+          description: No existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: Ya existe otra sala con ese nombre
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: Algún servicio no existe o no es de ámbito SALA
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Datos no válidos (ver «errores»)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+    delete:
+      tags:
+      - Salas
+      summary: Dar de baja una sala
+      description: "Si nunca ha tenido reservas ni bloqueos se borra (204); si los\
+        \ ha tenido, se desactiva (200)."
+      operationId: baja
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: Borrada
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultadoBaja"
+        "200":
+          description: Desactivada en lugar de borrada
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultadoBaja"
+        "404":
+          description: No existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/instalaciones/{id}:
+    get:
+      tags:
+      - Instalaciones
+      summary: Obtener una instalación
+      operationId: obtener_4
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "404":
+          description: No existe o está oculta
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    put:
+      tags:
+      - Instalaciones
+      summary: Modificar una instalación
+      description: Con activa = false se oculta sin borrarla.
+      operationId: actualizar_4
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InstalacionPeticion"
+        required: true
+      responses:
+        "404":
+          description: No existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Datos no válidos (ver «errores»)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+    delete:
+      tags:
+      - Instalaciones
+      summary: Borrar una instalación
+      description: "Borrado definitivo, con sus fotos."
+      operationId: borrar_3
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: Borrada
+        "404":
+          description: No existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/habitaciones/{id}:
+    get:
+      tags:
+      - Habitaciones
+      summary: Obtener una habitación
+      description: Una habitación desactivada solo la ve el personal (token de recepción
+        o webmaster).
+      operationId: obtener_5
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "404":
+          description: No existe o está desactivada
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    put:
+      tags:
+      - Habitaciones
+      summary: Modificar una habitación
+      description: Sustituye todos sus datos y tarifas. Las reservas ya hechas conservan
+        su precio (RF-27).
+      operationId: actualizar_5
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HabitacionPeticion"
+        required: true
+      responses:
+        "404":
+          description: No existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: Ya existe otra habitación con ese número
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: El tipo de habitación no existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Datos no válidos (ver «errores»)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+    delete:
+      tags:
+      - Habitaciones
+      summary: Dar de baja una habitación
+      description: "Si nunca ha tenido reservas ni bloqueos se borra (204). Si los\
+        \ ha tenido, se desactiva en lugar de borrarse (200 con el resultado), segú\
+        n RF-28."
+      operationId: baja_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: Borrada
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultadoBaja"
+        "200":
+          description: Desactivada en lugar de borrada
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ResultadoBaja"
+        "404":
+          description: No existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/fotos/{id}:
+    put:
+      tags:
+      - Fotos
+      summary: Modificar una foto
+      description: "Cambia su URL, su orden o si es la principal."
+      operationId: actualizar_6
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FotoPeticion"
+        required: true
+      responses:
+        "404":
+          description: No existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Datos no válidos (ver «errores»)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+    delete:
+      tags:
+      - Fotos
+      summary: Borrar una foto
+      operationId: borrar_4
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: Borrada
+        "404":
+          description: No existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/espacios/{espacioId}/tarifas:
+    get:
+      tags:
+      - Tarifas
+      summary: Tarifas de una habitación o sala
+      operationId: obtener_6
+      parameters:
+      - name: espacioId
+        in: path
+        description: Id de la habitación o sala
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "404":
+          description: El espacio no existe o está desactivado
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    put:
+      tags:
+      - Tarifas
+      summary: Cambiar las tarifas de una habitación o sala
+      description: Sustituye las tres tarifas. Las reservas ya hechas conservan su
+        precio (RF-27).
+      operationId: actualizar_7
+      parameters:
+      - name: espacioId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TarifasDto"
+        required: true
+      responses:
+        "404":
+          description: El espacio no existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Datos no válidos (ver «errores»)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/tipos-habitacion:
+    get:
+      tags:
+      - Tipos de habitación
+      summary: Listar los tipos de habitación
+      operationId: listar
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TipoHabitacionDto"
+    post:
+      tags:
+      - Tipos de habitación
+      summary: Crear un tipo de habitación
+      operationId: crear
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TipoHabitacionPeticion"
+        required: true
+      responses:
+        "201":
+          description: Creado; la cabecera Location tiene su URL
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TipoHabitacionDto"
+        "409":
+          description: Ya existe un tipo con ese nombre
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Datos no válidos (ver «errores»)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/temporadas:
+    get:
+      tags:
+      - Temporadas
+      summary: Listar temporadas
+      description: "Ordenadas por fecha. Con desde/hasta, solo las que tienen algú\
+        n día en ese rango."
+      operationId: listar_1
+      parameters:
+      - name: desde
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+        example: 2027-01-01
+      - name: hasta
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+        example: 2027-12-31
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TemporadaDto"
+    post:
+      tags:
+      - Temporadas
+      summary: Crear una temporada
+      operationId: crear_1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TemporadaPeticion"
+        required: true
+      responses:
+        "201":
+          description: Creada; la cabecera Location tiene su URL
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TemporadaDto"
+        "409":
+          description: Se solapa con otra temporada
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: La fecha de fin es anterior a la de inicio
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Datos no válidos (ver «errores»)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/suplementos:
+    get:
+      tags:
+      - Suplementos
+      summary: Listar suplementos
+      operationId: listar_2
+      parameters:
+      - name: ambito
+        in: query
+        description: Solo los de habitación o los de sala
+        required: false
+        schema:
+          type: string
+          enum:
+          - HABITACION
+          - SALA
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SuplementoDto"
+    post:
+      tags:
+      - Suplementos
+      summary: Crear un suplemento
+      operationId: crear_2
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SuplementoPeticion"
+        required: true
+      responses:
+        "201":
+          description: Creado; la cabecera Location tiene su URL
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SuplementoDto"
+        "409":
+          description: Ya existe uno con ese nombre en ese ámbito
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Datos no válidos (ver «errores»)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/salas:
+    get:
+      tags:
+      - Salas
+      summary: Listar salas
+      description: "Por defecto solo las activas. Para saber cuáles están libres en\
+        \ una fecha, usar /api/v1/disponibilidad/salas."
+      operationId: listar_3
+      parameters:
+      - name: aforoMin
+        in: query
+        description: Aforo mínimo
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - name: equipamiento
+        in: query
+        description: Equipamiento exigido; se puede repetir y debe tenerlo todo.
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+        example: Proyector
+      - name: incluirInactivas
+        in: query
+        description: Incluir las desactivadas. Solo tiene efecto con un token de recepción
+          o webmaster.
+        required: false
+        schema:
+          type: boolean
+          default: false
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SalaDto"
+    post:
+      tags:
+      - Salas
+      summary: Crear una sala
+      description: "Crea la sala con su equipamiento, servicios y tarifas por hora."
+      operationId: crear_3
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SalaPeticion"
+        required: true
+      responses:
+        "201":
+          description: Creada; la cabecera Location tiene su URL
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/SalaDto"
+        "409":
+          description: Ya existe una sala con ese nombre
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: Algún servicio no existe o no es de ámbito SALA
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Datos no válidos (ver «errores»)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/instalaciones:
+    get:
+      tags:
+      - Instalaciones
+      summary: Listar instalaciones
+      description: "En el orden del escaparate. Por defecto, solo las visibles."
+      operationId: listar_4
+      parameters:
+      - name: incluirOcultas
+        in: query
+        description: Incluir las ocultas. Solo tiene efecto con un token de recepción
+          o webmaster.
+        required: false
+        schema:
+          type: boolean
+          default: false
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/InstalacionDto"
+    post:
+      tags:
+      - Instalaciones
+      summary: Crear una instalación
+      operationId: crear_4
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InstalacionPeticion"
+        required: true
+      responses:
+        "201":
+          description: Creada; la cabecera Location tiene su URL
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/InstalacionDto"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Datos no válidos (ver «errores»)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/instalaciones/{instalacionId}/fotos:
+    get:
+      tags:
+      - Fotos
+      summary: Fotos de una instalación
+      description: En orden de galería.
+      operationId: deInstalacion
+      parameters:
+      - name: instalacionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "404":
+          description: La instalación no existe o está oculta
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    post:
+      tags:
+      - Fotos
+      summary: Añadir una foto a una instalación
+      operationId: agregarAInstalacion
+      parameters:
+      - name: instalacionId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FotoPeticion"
+        required: true
+      responses:
+        "201":
+          description: Añadida; la cabecera Location tiene su URL
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/FotoDto"
+        "404":
+          description: La instalación no existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Datos no válidos (ver «errores»)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/habitaciones:
+    get:
+      tags:
+      - Habitaciones
+      summary: Listar habitaciones
+      description: "Por defecto solo las activas. Los filtros son opcionales y se\
+        \ combinan. Para saber cuáles están libres en unas fechas, usar /api/v1/disponibilidad/habitaciones."
+      operationId: listar_5
+      parameters:
+      - name: tipoId
+        in: query
+        description: Id del tipo de habitación
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: planta
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - name: plazasMin
+        in: query
+        description: Plazas mínimas
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - name: vistas
+        in: query
+        description: Vistas (sin distinguir mayúsculas)
+        required: false
+        schema:
+          type: string
+        example: Mar
+      - name: incluirInactivas
+        in: query
+        description: Incluir las desactivadas. Solo tiene efecto con un token de recepción
+          o webmaster.
+        required: false
+        schema:
+          type: boolean
+          default: false
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/HabitacionDto"
+    post:
+      tags:
+      - Habitaciones
+      summary: Crear una habitación
+      description: Crea la habitación con sus tres tarifas por noche.
+      operationId: crear_5
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/HabitacionPeticion"
+        required: true
+      responses:
+        "201":
+          description: Creada; la cabecera Location tiene su URL
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/HabitacionDto"
+        "409":
+          description: Ya existe una habitación con ese número
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: El tipo de habitación no existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Datos no válidos (ver «errores»)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/espacios/{espacioId}/fotos:
+    get:
+      tags:
+      - Fotos
+      summary: Fotos de una habitación o sala
+      description: En orden de galería.
+      operationId: deEspacio
+      parameters:
+      - name: espacioId
+        in: path
+        description: Id de la habitación o sala
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "404":
+          description: El espacio no existe o está desactivado
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    post:
+      tags:
+      - Fotos
+      summary: Añadir una foto a una habitación o sala
+      operationId: agregarAEspacio
+      parameters:
+      - name: espacioId
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FotoPeticion"
+        required: true
+      responses:
+        "201":
+          description: Añadida; la cabecera Location tiene su URL
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/FotoDto"
+        "404":
+          description: El espacio no existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Datos no válidos (ver «errores»)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/auth/token:
+    post:
+      tags:
+      - Autenticación
+      summary: Obtener un token de acceso
+      description: "Devuelve un JWT para un usuario con la cuenta activada. Si el\
+        \ correo no existe, la contraseña es incorrecta o la cuenta no está activa,\
+        \ el error es el mismo (RNF-07)."
+      operationId: token
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TokenPeticion"
+        required: true
+      responses:
+        "200":
+          description: Token emitido
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TokenRespuesta"
+        "400":
+          description: Faltan el correo o la contraseña
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Correo o contraseña incorrectos
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/disponibilidad/salas:
+    get:
+      tags:
+      - Disponibilidad
+      summary: Buscar salas libres
+      description: "Para una fecha, por franja de horas completas (horaInicio y horaFin)\
+        \ o por día completo (diaCompleto=true, que cuesta 8 horas, RF-17). Solo salas\
+        \ con aforo suficiente (RF-20) y con todo el equipamiento pedido. Ordenadas\
+        \ por precio."
+      operationId: salas
+      parameters:
+      - name: fecha
+        in: query
+        description: Día (AAAA-MM-DD)
+        required: true
+        schema:
+          type: string
+          format: date
+        example: 2027-03-10
+      - name: horaInicio
+        in: query
+        description: "Hora de inicio (HH:mm), en punto"
+        required: false
+        schema:
+          type: string
+          format: time-local
+        example: 09:00
+      - name: horaFin
+        in: query
+        description: "Hora de fin (HH:mm), en punto"
+        required: false
+        schema:
+          type: string
+          format: time-local
+        example: 13:00
+      - name: diaCompleto
+        in: query
+        description: Reservar el día completo; si es true se ignoran las horas
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - name: asistentes
+        in: query
+        description: Número de asistentes; por defecto 1
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+          minimum: 1
+      - name: equipamiento
+        in: query
+        description: Equipamiento exigido; se puede repetir
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+        example: Proyector
+      responses:
+        "200":
+          description: Resultados (la lista puede estar vacía)
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/DisponibilidadSalas"
+        "400":
+          description: Falta un parámetro obligatorio o tiene un formato incorrecto
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: "Fecha u hora pasadas, franja no válida o fecha sin temporada"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/disponibilidad/habitaciones:
+    get:
+      tags:
+      - Disponibilidad
+      summary: Buscar habitaciones libres
+      description: "Devuelve los tipos de habitación con alguna habitación libre entre\
+        \ la entrada (15:00) y la salida (12:00), con el precio de cada noche segú\
+        n su temporada (RF-16). Ordenados por precio."
+      operationId: habitaciones
+      parameters:
+      - name: entrada
+        in: query
+        description: Día de entrada (AAAA-MM-DD)
+        required: true
+        schema:
+          type: string
+          format: date
+        example: 2027-06-28
+      - name: salida
+        in: query
+        description: Día de salida (AAAA-MM-DD)
+        required: true
+        schema:
+          type: string
+          format: date
+        example: 2027-07-02
+      - name: huespedes
+        in: query
+        description: Número de huéspedes; por defecto 1
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 1
+          maximum: 20
+          minimum: 1
+      - name: tipoId
+        in: query
+        description: Solo este tipo de habitación
+        required: false
+        schema:
+          type: integer
+          format: int64
+      - name: vistas
+        in: query
+        description: Vistas (sin distinguir mayúsculas)
+        required: false
+        schema:
+          type: string
+        example: Mar
+      - name: planta
+        in: query
+        required: false
+        schema:
+          type: integer
+          format: int32
+      - name: precioMax
+        in: query
+        description: "Precio medio por noche máximo, IVA incluido"
+        required: false
+        schema:
+          type: number
+          exclusiveMinimum: 0
+        example: 150
+      responses:
+        "200":
+          description: Resultados (la lista puede estar vacía)
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/DisponibilidadHabitaciones"
+        "400":
+          description: Falta un parámetro obligatorio o tiene un formato incorrecto
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: "Fechas pasadas, salida no posterior a la entrada, más de 60\
+            \ noches o fechas sin temporada definida"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/auth/yo:
+    get:
+      tags:
+      - Autenticación
+      summary: Usuario del token
+      description: Datos del usuario al que pertenece el token enviado.
+      operationId: yo
+      responses:
+        "200":
+          description: Usuario autenticado
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UsuarioActual"
+        "401":
+          description: Sin token o token no válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+components:
+  schemas:
+    TipoHabitacionPeticion:
+      type: object
+      properties:
+        nombre:
+          type: string
+          example: Triple vista jardín
+          maxLength: 80
+          minLength: 0
+        descripcion:
+          type: string
+          example: Habitación para tres personas con vistas al jardín.
+          maxLength: 500
+          minLength: 0
+      required:
+      - nombre
+    TipoHabitacionDto:
+      type: object
+      description: Tipo de habitación. El cliente reserva un tipo y el número concreto
+        se asigna al reservar.
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 2
+        nombre:
+          type: string
+          example: Doble vista mar
+        descripcion:
+          type: string
+          example: "Habitación con cama king, balcón y vistas al mar."
+    TemporadaPeticion:
+      type: object
+      properties:
+        nivel:
+          type: string
+          enum:
+          - BAJA
+          - MEDIA
+          - ALTA
+        fechaInicio:
+          type: string
+          format: date
+          example: 2029-07-01
+        fechaFin:
+          type: string
+          format: date
+          example: 2029-08-31
+      required:
+      - fechaFin
+      - fechaInicio
+      - nivel
+    TemporadaDto:
+      type: object
+      description: Periodo con un nivel de temporada; ambas fechas incluidas.
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 9
+        nivel:
+          type: string
+          enum:
+          - BAJA
+          - MEDIA
+          - ALTA
+        fechaInicio:
+          type: string
+          format: date
+          example: 2027-07-01
+        fechaFin:
+          type: string
+          format: date
+          example: 2027-08-31
+    SuplementoPeticion:
+      type: object
+      properties:
+        ambito:
+          type: string
+          enum:
+          - HABITACION
+          - SALA
+        nombre:
+          type: string
+          example: Media pensión
+          maxLength: 80
+          minLength: 0
+        precio:
+          type: number
+          example: 60.0
+          minimum: 0
+        unidad:
+          type: string
+          enum:
+          - NOCHE
+          - PERSONA
+          - HORA
+      required:
+      - ambito
+      - nombre
+      - precio
+      - unidad
+    SuplementoDto:
+      type: object
+      description: "Servicio adicional: régimen de habitación o servicio de sala (O-2)."
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 2
+        ambito:
+          type: string
+          description: A qué tipo de espacio se aplica.
+          enum:
+          - HABITACION
+          - SALA
+        nombre:
+          type: string
+          example: Alojamiento y desayuno
+        precio:
+          type: number
+          description: "Precio por unidad, IVA incluido."
+          example: 24.0
+        unidad:
+          type: string
+          enum:
+          - NOCHE
+          - PERSONA
+          - HORA
+    SalaPeticion:
+      type: object
+      description: "Datos de una sala. Toda sala tiene tarifa por hora (RF-11), así\
+        \ que es obligatoria."
+      properties:
+        nombre:
+          type: string
+          example: Sala Levante
+          maxLength: 80
+          minLength: 0
+        aforo:
+          type: integer
+          format: int32
+          example: 40
+          exclusiveMinimum: 0
+        descripcion:
+          type: string
+          example: Sala para formaciones con luz natural.
+          maxLength: 500
+          minLength: 0
+        superficieM2:
+          type: integer
+          format: int32
+          example: 60
+          exclusiveMinimum: 0
+        activa:
+          type: boolean
+          description: Por defecto true.
+        equipamiento:
+          type: array
+          example:
+          - Proyector
+          - Pizarra
+          items:
+            type: string
+            maxLength: 60
+            minLength: 0
+        servicioIds:
+          type: array
+          description: Ids de suplementos de ámbito SALA que ofrece.
+          example:
+          - 5
+          - 6
+          items:
+            type: integer
+            format: int64
+        tarifas:
+          $ref: "#/components/schemas/TarifasDto"
+      required:
+      - aforo
+      - descripcion
+      - nombre
+      - tarifas
+    TarifasDto:
+      type: object
+      description: "Precio del espacio en cada nivel de temporada, IVA incluido: por\
+        \ noche en las habitaciones y por hora en las salas (una sala por día completo\
+        \ cuesta 8 horas, RF-17)."
+      properties:
+        baja:
+          type: number
+          example: 75.0
+          minimum: 0
+        media:
+          type: number
+          example: 95.0
+          minimum: 0
+        alta:
+          type: number
+          example: 125.0
+          minimum: 0
+      required:
+      - alta
+      - baja
+      - media
+    FotoDto:
+      type: object
+      description: "Foto de una habitación, sala o instalación."
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 12
+        url:
+          type: string
+          example: /img/sin-foto.svg
+        orden:
+          type: integer
+          format: int32
+          example: 0
+        principal:
+          type: boolean
+          description: Foto que se muestra en los listados.
+    SalaDto:
+      type: object
+      description: Sala de conferencias reservable por horas o por día completo.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Id del espacio; es el que se usa en las URL.
+          example: 41
+        nombre:
+          type: string
+          example: Sala Poniente
+        aforo:
+          type: integer
+          format: int32
+          description: Número máximo de asistentes (RF-20).
+          example: 60
+        descripcion:
+          type: string
+          example: Sala luminosa para reuniones y formación.
+        superficieM2:
+          type: integer
+          format: int32
+          example: 90
+        activa:
+          type: boolean
+          description: "Si es false, no aparece en la web ni se puede reservar."
+        equipamiento:
+          type: array
+          example:
+          - Climatización
+          - Pizarra
+          - Proyector
+          items:
+            type: string
+        servicios:
+          type: array
+          description: Servicios adicionales que se pueden elegir al reservarla (RF-41).
+          items:
+            $ref: "#/components/schemas/SuplementoDto"
+        tarifas:
+          $ref: "#/components/schemas/TarifasDto"
+          description: Precio por hora en cada temporada. El día completo cuesta 8
+            horas.
+        fotos:
+          type: array
+          items:
+            $ref: "#/components/schemas/FotoDto"
+    InstalacionPeticion:
+      type: object
+      properties:
+        nombre:
+          type: string
+          example: Piscina exterior
+          maxLength: 80
+          minLength: 0
+        descripcion:
+          type: string
+          example: Piscina con solárium y servicio de toallas.
+          maxLength: 1000
+          minLength: 0
+        horario:
+          type: string
+          example: "De junio a septiembre, 10:00 – 20:00"
+          maxLength: 120
+          minLength: 0
+        acceso:
+          type: string
+          description: Por defecto PUBLICO.
+          enum:
+          - PUBLICO
+          - SOLO_ALOJADOS
+        orden:
+          type: integer
+          format: int32
+          description: Por defecto 0.
+          example: 6
+          minimum: 0
+        activa:
+          type: boolean
+          description: Por defecto true. Con false se oculta sin borrarla.
+      required:
+      - nombre
+    InstalacionDto:
+      type: object
+      description: Instalación del escaparate (RF-29).
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 2
+        nombre:
+          type: string
+          example: Restaurante Imperial
+        descripcion:
+          type: string
+          example: Desayuno buffet para clientes alojados; carta y menús abiertos
+            al público.
+        horario:
+          type: string
+          example: Todos los días 7:30 – 23:00
+        acceso:
+          type: string
+          description: A quién va dirigida.
+          enum:
+          - PUBLICO
+          - SOLO_ALOJADOS
+        orden:
+          type: integer
+          format: int32
+          description: Posición en el escaparate.
+          example: 2
+        activa:
+          type: boolean
+          description: "Si es false, está oculta en la web."
+        fotos:
+          type: array
+          items:
+            $ref: "#/components/schemas/FotoDto"
+    HabitacionPeticion:
+      type: object
+      description: "Datos de una habitación. Toda habitación tiene tarifa (RF-11),\
+        \ así que es obligatoria."
+      properties:
+        numero:
+          type: integer
+          format: int32
+          example: 501
+          exclusiveMinimum: 0
+        planta:
+          type: integer
+          format: int32
+          example: 5
+          maximum: 50
+          minimum: 0
+        tipoId:
+          type: integer
+          format: int64
+          example: 1
+        plazas:
+          type: integer
+          format: int32
+          example: 2
+          exclusiveMinimum: 0
+          maximum: 20
+        vistas:
+          type: string
+          example: Jardín
+          maxLength: 40
+          minLength: 0
+        superficieM2:
+          type: integer
+          format: int32
+          example: 24
+          exclusiveMinimum: 0
+        activa:
+          type: boolean
+          description: Por defecto true.
+        tarifas:
+          $ref: "#/components/schemas/TarifasDto"
+      required:
+      - numero
+      - planta
+      - plazas
+      - tarifas
+      - tipoId
+    HabitacionDto:
+      type: object
+      description: Habitación concreta del hotel.
+      properties:
+        id:
+          type: integer
+          format: int64
+          description: Id del espacio; es el que se usa en las URL.
+          example: 15
+        numero:
+          type: integer
+          format: int32
+          example: 210
+        planta:
+          type: integer
+          format: int32
+          example: 2
+        tipo:
+          $ref: "#/components/schemas/TipoHabitacionDto"
+        plazas:
+          type: integer
+          format: int32
+          example: 2
+        vistas:
+          type: string
+          example: Mar
+        superficieM2:
+          type: integer
+          format: int32
+          example: 28
+        activa:
+          type: boolean
+          description: "Si es false, no aparece en la web ni se puede reservar (RF-28)."
+        tarifas:
+          $ref: "#/components/schemas/TarifasDto"
+          description: Precio por noche en cada temporada.
+        fotos:
+          type: array
+          items:
+            $ref: "#/components/schemas/FotoDto"
+    FotoPeticion:
+      type: object
+      description: "Datos de una foto. La imagen no se sube: se indica su URL (absoluta\
+        \ o relativa a la web)."
+      properties:
+        url:
+          type: string
+          example: /img/habitaciones/101.jpg
+          maxLength: 300
+          minLength: 0
+        orden:
+          type: integer
+          format: int32
+          description: Posición en la galería; por defecto 0.
+          example: 1
+          minimum: 0
+        principal:
+          type: boolean
+          description: "Si es la foto principal. Al marcarla, las demás del mismo\
+            \ elemento dejan de serlo."
+      required:
+      - url
+    TokenPeticion:
+      type: object
+      description: Credenciales de un usuario con la cuenta activada.
+      properties:
+        email:
+          type: string
+          format: email
+          example: elena.ortiz@hotelimperial.example
+          minLength: 1
+        password:
+          type: string
+          example: Imperial2026!
+          minLength: 1
+      required:
+      - email
+      - password
+    TokenRespuesta:
+      type: object
+      description: "Token de acceso. Se envía en la cabecera «Authorization: Bearer\
+        \ <accessToken>»."
+      properties:
+        accessToken:
+          type: string
+          description: JWT firmado (HS256).
+        tokenType:
+          type: string
+          example: Bearer
+        expiresIn:
+          type: integer
+          format: int64
+          description: Segundos de validez del token.
+          example: 3600
+        usuario:
+          $ref: "#/components/schemas/UsuarioActual"
+    UsuarioActual:
+      type: object
+      description: Datos básicos del usuario autenticado.
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 1
+        nombre:
+          type: string
+          example: Elena
+        apellidos:
+          type: string
+          example: Ortiz
+        email:
+          type: string
+          example: elena.ortiz@hotelimperial.example
+        rol:
+          type: string
+          enum:
+          - CLIENTE
+          - RECEPCION
+          - WEBMASTER
+    DisponibilidadSalas:
+      type: object
+      description: "Resultado de la búsqueda de salas libres, ordenado por precio."
+      properties:
+        fecha:
+          type: string
+          format: date
+          example: 2027-03-10
+        horaInicio:
+          type: string
+          format: time-local
+          description: Inicio de la franja; nulo en día completo.
+          example: 09:00
+        horaFin:
+          type: string
+          format: time-local
+          description: Fin de la franja; nulo en día completo.
+          example: 13:00
+        diaCompleto:
+          type: boolean
+        horasFacturadas:
+          type: integer
+          format: int32
+          description: Horas que se cobran (8 en día completo).
+          example: 4
+        asistentes:
+          type: integer
+          format: int32
+          example: 30
+        resultados:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpcionSala"
+    OpcionSala:
+      type: object
+      description: Una sala libre con su precio para la franja pedida.
+      properties:
+        sala:
+          $ref: "#/components/schemas/SalaDto"
+        temporada:
+          type: string
+          enum:
+          - BAJA
+          - MEDIA
+          - ALTA
+        precioHora:
+          type: number
+          example: 40.0
+        precioTotal:
+          type: number
+          description: "Precio de la franja, IVA incluido y sin servicios adicionales."
+          example: 160.0
+    DisponibilidadHabitaciones:
+      type: object
+      description: "Resultado de la búsqueda de habitaciones libres, ordenado por\
+        \ precio."
+      properties:
+        entrada:
+          type: string
+          format: date
+          description: Día de entrada (a partir de las 15:00).
+          example: 2027-06-28
+        salida:
+          type: string
+          format: date
+          description: Día de salida (hasta las 12:00).
+          example: 2027-07-02
+        noches:
+          type: integer
+          format: int32
+          example: 4
+        huespedes:
+          type: integer
+          format: int32
+          example: 2
+        resultados:
+          type: array
+          items:
+            $ref: "#/components/schemas/OpcionHabitacion"
+    OpcionHabitacion:
+      type: object
+      description: Un tipo de habitación con habitaciones libres. El precio es el
+        de la habitación más barata de ese tipo que cumple los filtros; el número
+        concreto se asigna al reservar.
+      properties:
+        tipo:
+          $ref: "#/components/schemas/TipoHabitacionDto"
+        plazas:
+          type: integer
+          format: int32
+          example: 2
+        vistas:
+          type: string
+          example: Mar
+        superficieM2:
+          type: integer
+          format: int32
+          example: 28
+        habitacionesDisponibles:
+          type: integer
+          format: int32
+          description: Cuántas habitaciones de este tipo están libres y cumplen los
+            filtros.
+          example: 9
+        precioTotal:
+          type: number
+          description: "Precio de la estancia, IVA incluido y sin suplementos."
+          example: 240.0
+        precioMedioNoche:
+          type: number
+          example: 120.0
+        desglose:
+          type: array
+          description: Precio de cada noche.
+          items:
+            $ref: "#/components/schemas/PrecioDia"
+        foto:
+          type: string
+          description: "URL de la foto principal, si tiene."
+          example: /img/sin-foto.svg
+    PrecioDia:
+      type: object
+      description: "Precio de una noche de la estancia, según la temporada de esa\
+        \ fecha (RF-16)."
+      properties:
+        fecha:
+          type: string
+          format: date
+          example: 2027-06-30
+        temporada:
+          type: string
+          enum:
+          - BAJA
+          - MEDIA
+          - ALTA
+        precio:
+          type: number
+          example: 120.0
+    ResultadoBaja:
+      type: object
+      description: "Resultado de dar de baja un espacio que tiene reservas o bloqueos:\
+        \ se desactiva en lugar de borrarse (RF-28)."
+      properties:
+        resultado:
+          type: string
+          example: DESACTIVADA
+        mensaje:
+          type: string
+          example: "La habitación tiene reservas o bloqueos: se ha desactivado en\
+            \ lugar de eliminarse."
+  securitySchemes:
+    bearer:
+      type: http
+      description: Token obtenido con POST /api/v1/auth/token
+      scheme: bearer
+      bearerFormat: JWT

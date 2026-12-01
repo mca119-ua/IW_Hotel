@@ -1,0 +1,500 @@
+# API REST del Hotel Imperial — Grupo 4
+
+API del sitio web del Hotel Imperial (Ingeniería Web). Expone el catálogo del hotel (habitaciones, salas, tarifas, temporadas, suplementos, instalaciones y fotos), la búsqueda de disponibilidad con precio y el mantenimiento del catálogo por el webmaster.
+
+| | |
+|---|---|
+| URL base | `http://localhost:8080/api/v1` |
+| Formato | JSON (UTF-8). Errores en `application/problem+json` (RFC 9457) |
+| Autenticación | Token JWT en la cabecera `Authorization: Bearer <token>` (solo para escribir) |
+| Especificación OpenAPI 3 | [`docs/api/openapi.yaml`](api/openapi.yaml) (se puede abrir en <https://editor.swagger.io>) |
+| Documentación interactiva | Swagger UI en `http://localhost:8080/swagger-ui.html` con el backend arrancado |
+| CORS | Abierto a cualquier origen (sin cookies), para que la usen otras webs |
+
+## Índice
+
+1. [Cómo probarla](#1-cómo-probarla)
+2. [Convenciones](#2-convenciones)
+3. [Autenticación y roles](#3-autenticación-y-roles)
+4. [Errores](#4-errores)
+5. [Resumen de endpoints](#5-resumen-de-endpoints)
+6. [Disponibilidad y precios](#6-disponibilidad-y-precios)
+7. [Catálogo](#7-catálogo)
+8. [Reglas de negocio que aplica la API](#8-reglas-de-negocio-que-aplica-la-api)
+9. [Mantener esta documentación](#9-mantener-esta-documentación)
+
+---
+
+## 1. Cómo probarla
+
+1. Arrancar la base de datos y el backend como indica el [README](../README.md) (`docker compose up -d` y `mvnw spring-boot:run` en `backend/`).
+2. Abrir **http://localhost:8080/swagger-ui.html**. Cada operación tiene el botón *Try it out*.
+3. Para las operaciones protegidas: ejecutar `POST /api/v1/auth/token` con una cuenta de prueba, copiar `accessToken`, pulsar **Authorize** (arriba a la derecha) y pegarlo.
+
+Cuentas de los datos de prueba (contraseña de todas: `Imperial2026!`):
+
+| Rol | Correo | Puede |
+|---|---|---|
+| Webmaster | `elena.ortiz@hotelimperial.example` | Leer y mantener el catálogo |
+| Recepción | `maria.gil@hotelimperial.example` | Leer, incluidos los elementos desactivados u ocultos |
+| Cliente | `lucia.martinez@example.com` | Leer |
+
+Los `id` de los ejemplos son los que genera el seed sobre una base de datos nueva; pueden variar.
+
+---
+
+## 2. Convenciones
+
+- **Rutas** en español y en plural: `/api/v1/habitaciones`, `/api/v1/salas/{id}`. La versión va en la ruta (`v1`).
+- **Campos** en camelCase: `fechaInicio`, `superficieM2`.
+- **Fechas** en ISO 8601: días `AAAA-MM-DD` (`2027-06-28`), horas `HH:mm` (`09:00`). Todas en la zona del hotel, **Europe/Madrid**.
+- **Precios** en euros, con IVA incluido y 2 decimales.
+- **Enumerados** en mayúsculas: `HABITACION`/`SALA`, `BAJA`/`MEDIA`/`ALTA`, `NOCHE`/`PERSONA`/`HORA`, `PUBLICO`/`SOLO_ALOJADOS`, `CLIENTE`/`RECEPCION`/`WEBMASTER`.
+- Una **habitación o sala** es un *espacio*: su `id` es el del espacio, y es el que se usa en `/espacios/{id}/tarifas` y `/espacios/{id}/fotos`.
+- **Métodos y códigos**:
+
+| Operación | Método | Respuesta correcta |
+|---|---|---|
+| Listar | `GET /recurso` | `200` con un array (puede estar vacío) |
+| Obtener | `GET /recurso/{id}` | `200` |
+| Crear | `POST /recurso` | `201` con el recurso creado y la cabecera `Location` |
+| Modificar | `PUT /recurso/{id}` | `200` con el recurso modificado. Sustituye todos los campos |
+| Borrar | `DELETE /recurso/{id}` | `204` sin cuerpo (habitaciones y salas: ver [baja](#baja-de-habitaciones-y-salas)) |
+
+Los listados no se paginan: el catálogo es pequeño (40 habitaciones, 3 salas).
+
+---
+
+## 3. Autenticación y roles
+
+La lectura del catálogo y la búsqueda de disponibilidad son **públicas**, igual que la web escaparate (RF-12). Crear, modificar y borrar exige un token de un usuario **WEBMASTER** (RF-08). El token se obtiene con el correo y la contraseña de una cuenta activada.
+
+### `POST /api/v1/auth/token` — obtener un token
+
+```http
+POST /api/v1/auth/token
+Content-Type: application/json
+
+{ "email": "elena.ortiz@hotelimperial.example", "password": "Imperial2026!" }
+```
+
+```json
+{
+  "accessToken": "eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJob3RlbC1pbXBlcmlhbCIs...",
+  "tokenType": "Bearer",
+  "expiresIn": 3600,
+  "usuario": { "id": 2, "nombre": "Elena", "apellidos": "Ortiz",
+               "email": "elena.ortiz@hotelimperial.example", "rol": "WEBMASTER" }
+}
+```
+
+- El token es un JWT firmado (HS256) que caduca a la hora (`expiresIn` en segundos). Lleva el id del usuario (`sub`), su correo, nombre y rol.
+- Si el correo no existe, la contraseña es incorrecta o la cuenta no está activada, la respuesta es siempre la misma: `401` «Correo o contraseña incorrectos.». Así no se revela qué correos tienen cuenta (RNF-07).
+
+Se usa en las peticiones protegidas así:
+
+```http
+DELETE /api/v1/temporadas/21
+Authorization: Bearer eyJhbGciOiJIUzI1NiJ9...
+```
+
+### `GET /api/v1/auth/yo` — usuario del token
+
+Devuelve los datos del usuario al que pertenece el token (`401` sin token válido).
+
+### Roles
+
+Cada rol incluye los permisos de los anteriores (RNF-02): `CLIENTE` < `RECEPCION` < `WEBMASTER`.
+
+| Acción | Sin token | CLIENTE | RECEPCION | WEBMASTER |
+|---|:-:|:-:|:-:|:-:|
+| Leer el catálogo y buscar disponibilidad | ✔ | ✔ | ✔ | ✔ |
+| Ver habitaciones/salas desactivadas e instalaciones ocultas | — | — | ✔ | ✔ |
+| Crear, modificar y borrar | — | — | — | ✔ |
+
+Sin token, una petición protegida devuelve `401`; con un token de un rol insuficiente, `403`. Si se envía un token caducado o manipulado, la API responde `401` aunque el endpoint sea público.
+
+---
+
+## 4. Errores
+
+Todos los errores siguen el formato *Problem Details* (RFC 9457) con `Content-Type: application/problem+json`:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Conflicto con el estado actual",
+  "status": 409,
+  "detail": "Se solapa con la temporada 14 (ALTA, del 2027-07-01 al 2027-08-31)."
+}
+```
+
+Los errores de validación (`400`) añaden `errores`, con el campo y el motivo de cada uno, para poder mostrarlos junto al campo sin borrar lo escrito (RNF-09):
+
+```json
+{
+  "title": "Datos no válidos",
+  "status": 400,
+  "detail": "Revisa los campos indicados en «errores».",
+  "errores": [
+    { "campo": "fechaInicio", "mensaje": "no debe ser nulo" },
+    { "campo": "fechaFin", "mensaje": "no debe ser nulo" }
+  ]
+}
+```
+
+| Código | Cuándo |
+|---|---|
+| `400` | Cuerpo que no es JSON válido, falta un campo o parámetro obligatorio, o un valor no cumple su formato o rango |
+| `401` | Falta el token, no es válido o ha caducado; o credenciales incorrectas en `/auth/token` |
+| `403` | El rol del token no permite la operación |
+| `404` | El recurso no existe, o está desactivado u oculto y quien lo pide no es personal del hotel |
+| `409` | Choca con datos existentes: número de habitación o nombre repetido, temporadas solapadas, elemento en uso |
+| `422` | Petición bien formada que incumple una regla de negocio: fechas pasadas, salida no posterior a la entrada, fecha sin temporada, suplemento de habitación en una sala… |
+
+---
+
+## 5. Resumen de endpoints
+
+🔓 público · 🔒 token de WEBMASTER
+
+| Método | Ruta | | Descripción |
+|---|---|:-:|---|
+| `POST` | `/auth/token` | 🔓 | Obtener un token |
+| `GET` | `/auth/yo` | token | Usuario del token |
+| `GET` | `/disponibilidad/habitaciones` | 🔓 | Tipos de habitación libres entre dos fechas, con precio |
+| `GET` | `/disponibilidad/salas` | 🔓 | Salas libres en una franja o día completo, con precio |
+| `GET` | `/tipos-habitacion` · `/tipos-habitacion/{id}` | 🔓 | Listar / obtener tipos de habitación |
+| `POST` · `PUT` · `DELETE` | `/tipos-habitacion` · `/tipos-habitacion/{id}` | 🔒 | Crear / modificar / borrar |
+| `GET` | `/habitaciones` · `/habitaciones/{id}` | 🔓 | Listar (con filtros) / obtener habitaciones |
+| `POST` · `PUT` · `DELETE` | `/habitaciones` · `/habitaciones/{id}` | 🔒 | Crear / modificar / dar de baja |
+| `GET` | `/salas` · `/salas/{id}` | 🔓 | Listar (con filtros) / obtener salas |
+| `POST` · `PUT` · `DELETE` | `/salas` · `/salas/{id}` | 🔒 | Crear / modificar / dar de baja |
+| `GET` | `/espacios/{id}/tarifas` | 🔓 | Tarifas de una habitación o sala |
+| `PUT` | `/espacios/{id}/tarifas` | 🔒 | Cambiar sus tarifas |
+| `GET` | `/temporadas` · `/temporadas/{id}` | 🔓 | Listar (por rango) / obtener temporadas |
+| `POST` · `PUT` · `DELETE` | `/temporadas` · `/temporadas/{id}` | 🔒 | Crear / modificar / borrar |
+| `GET` | `/suplementos` · `/suplementos/{id}` | 🔓 | Listar (por ámbito) / obtener suplementos |
+| `POST` · `PUT` · `DELETE` | `/suplementos` · `/suplementos/{id}` | 🔒 | Crear / modificar / borrar |
+| `GET` | `/instalaciones` · `/instalaciones/{id}` | 🔓 | Listar / obtener instalaciones del escaparate |
+| `POST` · `PUT` · `DELETE` | `/instalaciones` · `/instalaciones/{id}` | 🔒 | Crear / modificar / borrar |
+| `GET` | `/espacios/{id}/fotos` · `/instalaciones/{id}/fotos` | 🔓 | Fotos de un espacio o instalación |
+| `POST` | `/espacios/{id}/fotos` · `/instalaciones/{id}/fotos` | 🔒 | Añadir una foto |
+| `PUT` · `DELETE` | `/fotos/{id}` | 🔒 | Modificar / borrar una foto |
+
+Todas las rutas cuelgan de `/api/v1`. El detalle de cada campo y respuesta está en la [especificación OpenAPI](api/openapi.yaml).
+
+---
+
+## 6. Disponibilidad y precios
+
+Un espacio está **libre** si está activo y en el periodo pedido no tiene ningún bloqueo activo (RF-01), ni una reserva confirmada, ni una reserva pendiente de pago cuya retención de 10 minutos siga vigente (RF-02, RF-15).
+
+Los precios tienen IVA incluido y **no incluyen suplementos** (régimen o servicios de sala), que se eligen al reservar.
+
+### `GET /api/v1/disponibilidad/habitaciones`
+
+Busca habitaciones libres desde el día de entrada (a partir de las **15:00**) hasta el de salida (hasta las **12:00**). Devuelve un resultado por **tipo de habitación**, porque el cliente reserva un tipo y el número se asigna al reservar. El precio es el de la habitación más barata de ese tipo que cumple los filtros. Se ordena por precio.
+
+| Parámetro | Obligatorio | Descripción |
+|---|:-:|---|
+| `entrada` | ✔ | Día de entrada, `AAAA-MM-DD`. No puede ser pasado |
+| `salida` | ✔ | Día de salida, posterior a la entrada. Máximo 60 noches |
+| `huespedes` | | Número de huéspedes (1–20, por defecto 1). Solo habitaciones con plazas suficientes |
+| `tipoId` | | Solo ese tipo de habitación |
+| `vistas` | | `Mar`, `Jardín`, `Terraza`… (sin distinguir mayúsculas) |
+| `planta` | | Número de planta |
+| `precioMax` | | Precio **medio por noche** máximo |
+
+```http
+GET /api/v1/disponibilidad/habitaciones?entrada=2027-06-29&salida=2027-07-02&huespedes=2&vistas=mar
+```
+
+```json
+{
+  "entrada": "2027-06-29",
+  "salida": "2027-07-02",
+  "noches": 3,
+  "huespedes": 2,
+  "resultados": [
+    {
+      "tipo": { "id": 3, "nombre": "Doble vista mar",
+                "descripcion": "Habitación con cama king, balcón y vistas al mar. Ideal para estancias en pareja." },
+      "plazas": 2,
+      "vistas": "Mar",
+      "superficieM2": 28,
+      "habitacionesDisponibles": 13,
+      "precioTotal": 395.00,
+      "precioMedioNoche": 131.67,
+      "desglose": [
+        { "fecha": "2027-06-29", "temporada": "MEDIA", "precio": 120.00 },
+        { "fecha": "2027-06-30", "temporada": "MEDIA", "precio": 120.00 },
+        { "fecha": "2027-07-01", "temporada": "ALTA",  "precio": 155.00 }
+      ],
+      "foto": "/img/sin-foto.svg"
+    }
+  ]
+}
+```
+
+La estancia del ejemplo cruza temporadas: las noches de junio se cobran a la tarifa media y la del 1 de julio a la alta (RF-16). La noche del día de salida no se cobra.
+
+### `GET /api/v1/disponibilidad/salas`
+
+Busca salas libres en un día, por franja de **horas completas** o por **día completo**. El día completo cuesta 8 veces la tarifa por hora (RF-17) y ocupa la sala todo el día.
+
+| Parámetro | Obligatorio | Descripción |
+|---|:-:|---|
+| `fecha` | ✔ | Día, `AAAA-MM-DD`. No puede ser pasado |
+| `horaInicio`, `horaFin` | Si no es día completo | `HH:mm` en punto (`09:00`), fin posterior al inicio. Si es hoy, el inicio no puede haber pasado |
+| `diaCompleto` | | `true` para el día completo (no disponible para hoy). Se ignoran las horas |
+| `asistentes` | | Por defecto 1. Solo salas con aforo suficiente (RF-20) |
+| `equipamiento` | | Equipamiento exigido; se puede repetir (`&equipamiento=Proyector&equipamiento=Wifi`) y la sala debe tenerlo todo |
+
+```http
+GET /api/v1/disponibilidad/salas?fecha=2027-03-10&horaInicio=09:00&horaFin=13:00&asistentes=30&equipamiento=Proyector
+```
+
+```json
+{
+  "fecha": "2027-03-10",
+  "horaInicio": "09:00",
+  "horaFin": "13:00",
+  "diaCompleto": false,
+  "horasFacturadas": 4,
+  "asistentes": 30,
+  "resultados": [
+    {
+      "sala": {
+        "id": 43, "nombre": "Sala Poniente", "aforo": 60,
+        "descripcion": "Sala luminosa para reuniones y formación, con proyector y pizarra.",
+        "superficieM2": 90, "activa": true,
+        "equipamiento": ["Climatización", "Pizarra", "Proyector"],
+        "servicios": [
+          { "id": 5, "ambito": "SALA", "nombre": "Solo sala",      "precio": 0.00,  "unidad": "HORA" },
+          { "id": 6, "ambito": "SALA", "nombre": "Con cátering",   "precio": 12.00, "unidad": "PERSONA" },
+          { "id": 7, "ambito": "SALA", "nombre": "Con asistentes", "precio": 25.00, "unidad": "HORA" }
+        ],
+        "tarifas": { "baja": 40.00, "media": 40.00, "alta": 40.00 },
+        "fotos": [ { "id": 42, "url": "/img/sin-foto.svg", "orden": 0, "principal": true } ]
+      },
+      "temporada": "BAJA",
+      "precioHora": 40.00,
+      "precioTotal": 160.00
+    }
+  ]
+}
+```
+
+Errores propios de la disponibilidad (`422`): fecha u hora pasadas, salida no posterior a la entrada, más de 60 noches, franja que no es de horas completas y fechas sin temporada definida (en ese caso no se puede calcular el precio).
+
+---
+
+## 7. Catálogo
+
+### Tipos de habitación — `/api/v1/tipos-habitacion`
+
+```json
+{ "id": 3, "nombre": "Doble vista mar", "descripcion": "Habitación con cama king, balcón y vistas al mar." }
+```
+
+Para crear o modificar: `nombre` (obligatorio, único, máx. 80) y `descripcion` (máx. 500). Un tipo con habitaciones no se puede borrar (`409`).
+
+### Habitaciones — `/api/v1/habitaciones`
+
+```json
+{
+  "id": 32,
+  "numero": 401,
+  "planta": 4,
+  "tipo": { "id": 3, "nombre": "Doble vista mar", "descripcion": "…" },
+  "plazas": 2,
+  "vistas": "Mar",
+  "superficieM2": 28,
+  "activa": true,
+  "tarifas": { "baja": 95.00, "media": 120.00, "alta": 155.00 },
+  "fotos": [ { "id": 31, "url": "/img/sin-foto.svg", "orden": 0, "principal": true } ]
+}
+```
+
+**Filtros de `GET /habitaciones`** (opcionales y combinables): `tipoId`, `planta`, `plazasMin`, `vistas` e `incluirInactivas` (solo tiene efecto con token de recepción o webmaster). Por ejemplo, `GET /habitaciones?vistas=mar&planta=4` devuelve las 401–404, 419 y 420.
+
+**Crear o modificar** (`POST` / `PUT`): las tarifas por noche son obligatorias, porque todo espacio tiene tarifa (RF-11).
+
+```json
+{
+  "numero": 501,
+  "planta": 5,
+  "tipoId": 2,
+  "plazas": 2,
+  "vistas": "Jardín",
+  "superficieM2": 24,
+  "activa": true,
+  "tarifas": { "baja": 75, "media": 95, "alta": 125 }
+}
+```
+
+| Campo | Reglas |
+|---|---|
+| `numero` | Obligatorio, positivo y **único** (`409` si se repite) |
+| `planta` | Obligatorio, 0–50 |
+| `tipoId` | Obligatorio; si el tipo no existe, `422` |
+| `plazas` | Obligatorio, 1–20 |
+| `vistas` | Opcional, máx. 40 |
+| `superficieM2` | Opcional, positivo |
+| `activa` | Opcional, por defecto `true`. En `PUT`, si se omite se mantiene |
+| `tarifas` | Obligatorio: `baja`, `media` y `alta`, ≥ 0 y con 2 decimales como máximo |
+
+#### Baja de habitaciones y salas
+
+`DELETE /habitaciones/{id}` y `DELETE /salas/{id}`:
+
+- Si el espacio **nunca ha tenido reservas ni bloqueos**, se borra con sus tarifas y fotos → `204`.
+- Si los ha tenido, **no se borra: se desactiva** (RF-28) → `200` con:
+
+```json
+{ "resultado": "DESACTIVADA",
+  "mensaje": "La habitación tiene reservas o bloqueos: se ha desactivado en lugar de eliminarse." }
+```
+
+Un espacio desactivado no aparece en los listados públicos ni en la disponibilidad, y `GET` por id devuelve `404` salvo al personal. Se reactiva con un `PUT` con `"activa": true`.
+
+### Salas — `/api/v1/salas`
+
+El formato es el del ejemplo de disponibilidad de salas (campo `sala`). Las `tarifas` son **por hora**.
+
+**Filtros de `GET /salas`**: `aforoMin`, `equipamiento` (repetible) e `incluirInactivas`.
+
+**Crear o modificar**:
+
+```json
+{
+  "nombre": "Sala Levante",
+  "aforo": 40,
+  "descripcion": "Sala para formaciones con luz natural.",
+  "superficieM2": 60,
+  "activa": true,
+  "equipamiento": ["Proyector", "Pizarra"],
+  "servicioIds": [5, 6],
+  "tarifas": { "baja": 30, "media": 30, "alta": 30 }
+}
+```
+
+`nombre` es único (`409`). `servicioIds` son los suplementos que se podrán elegir al reservarla (RF-41) y **deben ser de ámbito `SALA`**; si no, `422`. `equipamiento` y `servicioIds` sustituyen a los anteriores. La baja funciona igual que en las habitaciones.
+
+### Tarifas — `/api/v1/espacios/{id}/tarifas`
+
+`GET` devuelve y `PUT` sustituye las tres tarifas de una habitación (por noche) o sala (por hora):
+
+```json
+{ "baja": 75.00, "media": 95.00, "alta": 125.00 }
+```
+
+Cambiar una tarifa **no altera el precio de las reservas ya hechas**, que lo guardan congelado (RF-27).
+
+### Temporadas — `/api/v1/temporadas`
+
+```json
+{ "id": 14, "nivel": "ALTA", "fechaInicio": "2027-07-01", "fechaFin": "2027-08-31" }
+```
+
+- `GET /temporadas?desde=2027-01-01&hasta=2027-12-31` devuelve las que tienen algún día en ese rango (ambos parámetros son opcionales).
+- Para crear o modificar: `nivel`, `fechaInicio` y `fechaFin` (incluidas), todos obligatorios.
+- `fechaFin` anterior a `fechaInicio` → `422`. Dos temporadas **no se pueden solapar** → `409` indicando con cuál choca.
+- Los días que no cubre ninguna temporada no tienen precio: la disponibilidad de esas fechas devuelve `422`.
+
+### Suplementos — `/api/v1/suplementos`
+
+Regímenes de habitación y servicios de sala (O-2).
+
+```json
+{ "id": 2, "ambito": "HABITACION", "nombre": "Alojamiento y desayuno", "precio": 24.00, "unidad": "NOCHE" }
+```
+
+- `GET /suplementos?ambito=SALA` filtra por ámbito.
+- Para crear o modificar: `ambito` (`HABITACION`/`SALA`), `nombre` (único en su ámbito), `precio` (≥ 0) y `unidad` (`NOCHE`/`PERSONA`/`HORA`), todos obligatorios.
+- Un suplemento usado en alguna reserva no se puede borrar ni cambiar de ámbito (`409`). Cambiar su precio no afecta a las reservas hechas.
+
+### Instalaciones — `/api/v1/instalaciones`
+
+Zonas del hotel que se muestran en el escaparate (RF-29), en el orden de `orden`.
+
+```json
+{
+  "id": 2,
+  "nombre": "Restaurante Imperial",
+  "descripcion": "Desayuno buffet para clientes alojados; carta y menús abiertos al público.",
+  "horario": "Todos los días 7:30 – 23:00",
+  "acceso": "PUBLICO",
+  "orden": 2,
+  "activa": true,
+  "fotos": [ { "id": 45, "url": "/img/sin-foto.svg", "orden": 0, "principal": true } ]
+}
+```
+
+- Para crear o modificar: `nombre` (obligatorio), `descripcion`, `horario`, `acceso` (por defecto `PUBLICO`), `orden` (por defecto 0) y `activa` (por defecto `true`).
+- Para **ocultarla sin borrarla**, `PUT` con `"activa": false`. Las ocultas solo aparecen con `incluirOcultas=true` y token de personal. `DELETE` la borra definitivamente, con sus fotos.
+
+### Fotos
+
+Las fotos (O-1) se dan de alta con la **URL** de la imagen, absoluta o relativa a la web; la API no recibe ficheros.
+
+| Operación | Ruta |
+|---|---|
+| Fotos de una habitación o sala | `GET` / `POST /espacios/{id}/fotos` |
+| Fotos de una instalación | `GET` / `POST /instalaciones/{id}/fotos` |
+| Modificar o borrar una foto | `PUT` / `DELETE /fotos/{id}` |
+
+```json
+{ "url": "/img/habitaciones/101.jpg", "orden": 1, "principal": true }
+```
+
+Solo hay una foto principal por elemento: al marcar una, las demás dejan de serlo.
+
+---
+
+## 8. Reglas de negocio que aplica la API
+
+| Requisito | Cómo lo aplica la API |
+|---|---|
+| RF-01, RF-02, RF-15 | La disponibilidad descarta bloqueos activos, reservas confirmadas y retenciones de pago vigentes |
+| RF-04 | Filtros de habitaciones (plazas, vistas, planta, precio máximo) y de salas (aforo, equipamiento) |
+| RF-08, RNF-04 | Mantenimiento solo con token de WEBMASTER; lectura pública |
+| RF-11 | Crear una habitación o sala exige sus tres tarifas |
+| RF-12 | El catálogo y la disponibilidad se leen sin token |
+| RF-16 | Cada noche se cobra a la tarifa de su temporada (`desglose`) |
+| RF-17 | Sala por día completo = 8 × tarifa por hora |
+| RF-19 | No se admiten fechas pasadas ni una salida anterior o igual a la entrada |
+| RF-20 | Solo salas con aforo suficiente para los asistentes |
+| RF-27 | Cambiar tarifas o suplementos no altera las reservas hechas |
+| RF-28 | Una habitación o sala con reservas o bloqueos se desactiva en vez de borrarse |
+| RF-29 | Las instalaciones se ocultan con `activa: false` sin borrarlas |
+| RF-41 | Una sala solo ofrece suplementos de ámbito `SALA` |
+| RNF-02 | WEBMASTER > RECEPCION > CLIENTE: cada rol tiene los permisos de los inferiores |
+| RNF-07 | Error de acceso genérico, exista o no el correo |
+| RNF-09 | Errores con el campo y el motivo, en formato RFC 9457 |
+
+Quedan fuera de esta versión, en los siguientes bloques de la [planificación](Planificacion.md): crear y gestionar reservas, bloqueos, usuarios, informes, pagos y el área de cliente.
+
+---
+
+## 9. Mantener esta documentación
+
+La especificación se genera desde el código con **springdoc-openapi**, a partir de las anotaciones de los controladores y DTO (`@Operation`, `@Schema`…). Para regenerar `docs/api/openapi.yaml` tras cambiar la API, con el backend arrancado:
+
+```bash
+curl -o docs/api/openapi.yaml http://localhost:8080/v3/api-docs.yaml
+```
+
+| Recurso | URL (backend en local) |
+|---|---|
+| Swagger UI | http://localhost:8080/swagger-ui.html |
+| OpenAPI en JSON | http://localhost:8080/v3/api-docs |
+| OpenAPI en YAML | http://localhost:8080/v3/api-docs.yaml |
+
+Configuración relacionada (`backend/src/main/resources/application.properties`):
+
+| Propiedad | Variable de entorno | Por defecto |
+|---|---|---|
+| `hotel.jwt.secreto` | `HOTEL_JWT_SECRETO` | Clave de desarrollo. **Cambiarla en producción** (mínimo 32 caracteres) |
+| `hotel.jwt.duracion` | `HOTEL_JWT_DURACION` | `PT1H` (1 hora) |

@@ -92,7 +92,7 @@ El esquema lo crea **Flyway** al arrancar el backend, a partir de los scripts de
 
 La primera vez que arranca el backend sobre una base de datos vacía se carga `db/seed/R__datos_de_prueba.sql`: usuarios, 40 habitaciones, 3 salas, temporadas, tarifas, suplementos, instalaciones, bloqueos, reservas y pagos, según los mockups. Las fechas de reservas y bloqueos son relativas al día de la carga.
 
-Cuentas de prueba (contraseña de todas: `Imperial2026!`). El inicio de sesión todavía no está implementado.
+Cuentas de prueba (contraseña de todas: `Imperial2026!`). En la web todavía no hay pantalla de inicio de sesión; con la API se obtiene un token (ver [API REST](#api-rest)).
 
 | Rol | Correo |
 |---|---|
@@ -112,6 +112,16 @@ Cuentas de prueba (contraseña de todas: `Imperial2026!`). El inicio de sesión 
 | Estado del backend | http://localhost:8080/actuator/health | `"status": "UP"` (incluye la BD) |
 
 El endpoint `/api/hola` ejecuta `SELECT version()` en PostgreSQL, así que si responde está comprobada toda la cadena: navegador → Angular → proxy → Spring Boot → PostgreSQL.
+
+## API REST
+
+El backend expone una API REST en `/api/v1`: catálogo del hotel (habitaciones, salas, tarifas, temporadas, suplementos, instalaciones y fotos), búsqueda de disponibilidad con precio y mantenimiento del catálogo por el webmaster (con token JWT).
+
+| Qué | Dónde |
+|---|---|
+| Documentación de la API | [docs/API.md](docs/API.md) |
+| Especificación OpenAPI 3 | [docs/api/openapi.yaml](docs/api/openapi.yaml) |
+| Swagger UI (con el backend arrancado) | http://localhost:8080/swagger-ui.html |
 
 ## Pruebas
 
