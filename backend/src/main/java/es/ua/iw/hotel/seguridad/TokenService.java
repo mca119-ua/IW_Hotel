@@ -1,9 +1,8 @@
 package es.ua.iw.hotel.seguridad;
 
-import java.time.Duration;
+import java.time.Clock;
 import java.time.Instant;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
@@ -19,7 +18,10 @@ import es.ua.iw.hotel.repositorio.UsuarioRepository;
 import es.ua.iw.hotel.seguridad.dto.TokenRespuesta;
 import es.ua.iw.hotel.seguridad.dto.UsuarioActual;
 
-/** Emite tokens JWT a partir del correo y la contrasena de un usuario activo. */
+/**
+ * Inicio de sesion: comprueba el correo y la contrasena de un usuario activo, abre una sesion y emite
+ * un token JWT ligado a ella (claim «sid»). El token caduca a la vez que la sesion.
+ */
 @Service
 public class TokenService {
 
@@ -28,21 +30,27 @@ public class TokenService {
     private final UsuarioRepository usuarios;
     private final PasswordEncoder passwordEncoder;
     private final JwtEncoder jwtEncoder;
-    private final Duration duracion;
+    private final SesionService sesiones;
+    private final Clock reloj;
     /** Hash de una contrasena cualquiera: se compara cuando el correo no existe, para tardar lo mismo. */
     private final String hashFicticio;
 
     public TokenService(UsuarioRepository usuarios, PasswordEncoder passwordEncoder, JwtEncoder jwtEncoder,
-            @Value("${hotel.jwt.duracion:PT1H}") Duration duracion) {
+            SesionService sesiones, Clock reloj) {
         this.usuarios = usuarios;
         this.passwordEncoder = passwordEncoder;
         this.jwtEncoder = jwtEncoder;
-        this.duracion = duracion;
+        this.sesiones = sesiones;
+        this.reloj = reloj;
         this.hashFicticio = passwordEncoder.encode(java.util.UUID.randomUUID().toString());
     }
 
-    @Transactional(readOnly = true)
-    public TokenRespuesta emitir(String email, String password) {
+    /**
+     * @param recordar  «Recordarme 30 días»: la sesion dura 30 dias y no se cierra por inactividad
+     * @param userAgent cabecera User-Agent, para describir el dispositivo de la sesion
+     */
+    @Transactional
+    public TokenRespuesta emitir(String email, String password, boolean recordar, String userAgent) {
         Usuario u = usuarios.findByEmailIgnoreCase(email.trim()).orElse(null);
         String hash = u == null || u.getPasswordHash() == null ? hashFicticio : u.getPasswordHash();
         boolean coincide = passwordEncoder.matches(password, hash);
@@ -50,18 +58,22 @@ public class TokenService {
             throw new CredencialesInvalidasException();
         }
 
-        Instant ahora = Instant.now();
+        SesionService.SesionAbierta abierta = sesiones.abrir(u.getId(), recordar, userAgent);
+        Instant ahora = reloj.instant();
+        Instant caduca = abierta.sesion().getCaducaEn();
         JwtClaimsSet claims = JwtClaimsSet.builder()
                 .issuer(EMISOR)
                 .subject(u.getId().toString())
                 .issuedAt(ahora)
-                .expiresAt(ahora.plus(duracion))
+                .expiresAt(caduca)
                 .claim("email", u.getEmail())
                 .claim("nombre", u.getNombre())
                 .claim("rol", u.getRol().name())
+                .claim(SesionValidador.CLAIM_SESION, abierta.sid())
                 .build();
         JwsHeader cabecera = JwsHeader.with(MacAlgorithm.HS256).build();
         String token = jwtEncoder.encode(JwtEncoderParameters.from(cabecera, claims)).getTokenValue();
-        return new TokenRespuesta(token, "Bearer", duracion.toSeconds(), UsuarioActual.de(u));
+        long segundos = Math.max(0, caduca.getEpochSecond() - ahora.getEpochSecond());
+        return new TokenRespuesta(token, "Bearer", segundos, UsuarioActual.de(u), sesiones.info(abierta.sesion()));
     }
 }

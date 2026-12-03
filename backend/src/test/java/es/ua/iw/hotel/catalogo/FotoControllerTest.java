@@ -28,6 +28,7 @@ import es.ua.iw.hotel.comun.ImagenNoValidaException;
 import es.ua.iw.hotel.modelo.Rol;
 import es.ua.iw.hotel.seguridad.Roles;
 import es.ua.iw.hotel.seguridad.SeguridadConfig;
+import es.ua.iw.hotel.seguridad.SesionService;
 
 /** Subida y descarga de fotos, sin base de datos (servicio simulado). */
 @WebMvcTest(FotoController.class)
@@ -39,6 +40,10 @@ class FotoControllerTest {
 
     @Autowired
     private MockMvc mvc;
+
+    /** La configuracion de seguridad valida la sesion de cada token (#9). */
+    @MockitoBean
+    private SesionService sesiones;
 
     @MockitoBean
     private FotoService servicio;

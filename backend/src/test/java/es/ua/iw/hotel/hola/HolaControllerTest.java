@@ -16,6 +16,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import es.ua.iw.hotel.seguridad.SeguridadConfig;
+import es.ua.iw.hotel.seguridad.SesionService;
 
 /** Prueba del controlador sin necesidad de base de datos (JdbcTemplate simulado). */
 @WebMvcTest(HolaController.class)
@@ -24,6 +25,10 @@ class HolaControllerTest {
 
     @Autowired
     private MockMvc mvc;
+
+    /** La configuracion de seguridad valida la sesion de cada token (#9). */
+    @MockitoBean
+    private SesionService sesiones;
 
     @MockitoBean
     private JdbcTemplate jdbc;

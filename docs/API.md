@@ -72,29 +72,40 @@ Los listados no se paginan: el catálogo es pequeño (40 habitaciones, 3 salas).
 
 ## 3. Autenticación y roles
 
-La lectura del catálogo y la búsqueda de disponibilidad son **públicas**, igual que la web escaparate (RF-12). Crear, modificar y borrar exige un token de un usuario **WEBMASTER** (RF-08). El token se obtiene con el correo y la contraseña de una cuenta activada.
+La lectura del catálogo y la búsqueda de disponibilidad son **públicas**, igual que la web escaparate (RF-12). Crear, modificar y borrar exige un token de un usuario **WEBMASTER** (RF-08). El token se obtiene al iniciar sesión con el correo y la contraseña de una cuenta activada.
 
-### `POST /api/v1/auth/token` — obtener un token
+Cada token pertenece a una **sesión** (tabla `sesion`). La sesión deja de valer, y con ella su token (`401`), cuando:
+
+- se cierra con `POST /api/v1/auth/logout`;
+- caduca: **8 horas** después de iniciarla, o **30 días** con «Recordarme» (RNF-06);
+- sin «Recordarme», pasan **30 minutos sin ninguna petición** (RNF-06; la web debe avisar un minuto antes);
+- la cuenta deja de estar activa (desactivada por el webmaster, por ejemplo).
+
+### `POST /api/v1/auth/token` — iniciar sesión
 
 ```http
 POST /api/v1/auth/token
 Content-Type: application/json
 
-{ "email": "elena.ortiz@hotelimperial.example", "password": "Imperial2026!" }
+{ "email": "elena.ortiz@hotelimperial.example", "password": "Imperial2026!", "recordar": false }
 ```
 
 ```json
 {
   "accessToken": "eyJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJob3RlbC1pbXBlcmlhbCIs...",
   "tokenType": "Bearer",
-  "expiresIn": 3600,
+  "expiresIn": 28800,
   "usuario": { "id": 2, "nombre": "Elena", "apellidos": "Ortiz",
-               "email": "elena.ortiz@hotelimperial.example", "rol": "WEBMASTER" }
+               "email": "elena.ortiz@hotelimperial.example", "rol": "WEBMASTER", "estado": "ACTIVO" },
+  "sesion": { "recordar": false, "caducaEn": "2026-12-04T03:03:15Z", "inactividadMaximaSegundos": 1800 }
 }
 ```
 
-- El token es un JWT firmado (HS256) que caduca a la hora (`expiresIn` en segundos). Lleva el id del usuario (`sub`), su correo, nombre y rol.
-- Si el correo no existe, la contraseña es incorrecta o la cuenta no está activada, la respuesta es siempre la misma: `401` «Correo o contraseña incorrectos.». Así no se revela qué correos tienen cuenta (RNF-07).
+- `recordar` es opcional (por defecto `false`). Con `true`, la sesión dura 30 días y no se cierra por inactividad.
+- El token es un JWT firmado (HS256) que caduca a la vez que la sesión (`expiresIn` en segundos). Lleva el id del usuario (`sub`), su correo, nombre y rol, y el identificador de la sesión (`sid`). En la BD solo se guarda el hash de ese identificador.
+- `sesion.inactividadMaximaSegundos` dice a la web cuándo debe avisar de que la sesión se va a cerrar; es `null` con «Recordarme».
+- La sesión guarda el dispositivo («Chrome · Windows»), sacado de la cabecera `User-Agent`, para que el cliente reconozca sus sesiones (RF-31).
+- Si el correo no existe, la contraseña es incorrecta o la cuenta no está activada (pendiente de activar o desactivada), la respuesta es siempre la misma: `401` «Correo o contraseña incorrectos.». Así no se revela qué correos tienen cuenta (RNF-07).
 
 Se usa en las peticiones protegidas así:
 
@@ -103,9 +114,15 @@ DELETE /api/v1/temporadas/periodos/21
 Authorization: Bearer eyJhbGciOiJIUzI1NiJ9...
 ```
 
-### `GET /api/v1/auth/yo` — usuario del token
+### `POST /api/v1/auth/logout` — cerrar sesión
 
-Devuelve los datos del usuario al que pertenece el token (`401` sin token válido).
+Cierra la sesión del token enviado y responde `204`. A partir de ese momento, ese token devuelve `401`.
+
+### `GET /api/v1/auth/yo` — usuario de la sesión
+
+Devuelve los datos del usuario al que pertenece el token, con su `rol` (para llevarlo a su panel) y el `estado` de su cuenta (`401` sin token válido).
+
+> Un token de una sesión cerrada o caducada devuelve `401` **en cualquier petición, también en las públicas**. Si la web recibe un `401`, debe olvidar el token y seguir sin sesión.
 
 ### Roles
 
@@ -151,7 +168,7 @@ Los errores de validación (`400`) añaden `errores`, con el campo y el motivo d
 | Código | Cuándo |
 |---|---|
 | `400` | Cuerpo que no es JSON válido, falta un campo o parámetro obligatorio, o un valor no cumple su formato o rango |
-| `401` | Falta el token, no es válido o ha caducado; o credenciales incorrectas en `/auth/token` |
+| `401` | Falta el token, no es válido, ha caducado o su sesión está cerrada; o credenciales incorrectas en `/auth/token` |
 | `403` | El rol del token no permite la operación |
 | `404` | El recurso no existe, o está desactivado u oculto y quien lo pide no es personal del hotel |
 | `409` | Choca con datos existentes: número de habitación o nombre repetido, periodos de temporada solapados, elemento en uso |
@@ -167,8 +184,9 @@ Los errores de validación (`400`) añaden `errores`, con el campo y el motivo d
 
 | Método | Ruta | | Descripción |
 |---|---|:-:|---|
-| `POST` | `/auth/token` | 🔓 | Obtener un token |
-| `GET` | `/auth/yo` | token | Usuario del token |
+| `POST` | `/auth/token` | 🔓 | Iniciar sesión (obtener un token) |
+| `POST` | `/auth/logout` | token | Cerrar sesión |
+| `GET` | `/auth/yo` | token | Usuario de la sesión |
 | `GET` | `/disponibilidad/habitaciones` | 🔓 | Tipos de habitación libres entre dos fechas, con precio |
 | `GET` | `/disponibilidad/salas` | 🔓 | Salas libres en una franja o día completo, con precio |
 | `GET` | `/tipos-habitacion` · `/tipos-habitacion/{id}` | 🔓 | Listar / obtener tipos de habitación |
@@ -545,4 +563,6 @@ Configuración relacionada (`backend/src/main/resources/application.properties`)
 | Propiedad | Variable de entorno | Por defecto |
 |---|---|---|
 | `hotel.jwt.secreto` | `HOTEL_JWT_SECRETO` | Clave de desarrollo. **Cambiarla en producción** (mínimo 32 caracteres) |
-| `hotel.jwt.duracion` | `HOTEL_JWT_DURACION` | `PT1H` (1 hora) |
+| `hotel.sesion.duracion` | `HOTEL_SESION_DURACION` | `PT8H`: duración máxima de una sesión sin «Recordarme» |
+| `hotel.sesion.inactividad-maxima` | `HOTEL_SESION_INACTIVIDAD` | `PT30M`: sin «Recordarme», se cierra tras este tiempo sin actividad |
+| `hotel.sesion.duracion-recordar` | `HOTEL_SESION_DURACION_RECORDAR` | `P30D`: duración con «Recordarme» |
