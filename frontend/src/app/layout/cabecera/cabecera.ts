@@ -27,6 +27,18 @@ export class Cabecera {
 
   protected readonly inicial = computed(() => this.auth.usuario()?.nombre.charAt(0).toUpperCase() ?? '');
 
+  /** Zonas privadas a las que puede entrar el usuario según su rol (RNF-02), de la más alta a la suya. */
+  protected readonly zonas = computed(() => {
+    if (!this.auth.usuario()) {
+      return [];
+    }
+    return [
+      ...(this.auth.tieneRol('WEBMASTER') ? [{ ruta: '/admin', texto: 'Administración' }] : []),
+      ...(this.auth.tieneRol('RECEPCION') ? [{ ruta: '/recepcion', texto: 'Recepción' }] : []),
+      { ruta: '/mi-cuenta', texto: 'Mi cuenta' },
+    ];
+  });
+
   protected alternarMenu(): void {
     this.menuAbierto.update((abierto) => !abierto);
   }

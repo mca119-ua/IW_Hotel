@@ -46,7 +46,9 @@
           </button>
           @if (cuentaAbierta()) {
             <ul id="menu-cuenta" class="menu-cuenta">
-              <li><a [routerLink]="auth.panel()" (click)="cerrarMenu()">Mi cuenta</a></li>
+              @for (zona of zonas(); track zona.ruta) {
+                <li><a [routerLink]="zona.ruta" (click)="cerrarMenu()">{{ zona.texto }}</a></li>
+              }
               <li><button type="button" (click)="cerrarSesion()">Cerrar sesión</button></li>
             </ul>
           }
