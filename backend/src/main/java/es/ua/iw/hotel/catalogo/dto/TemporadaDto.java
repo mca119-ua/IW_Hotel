@@ -1,19 +1,15 @@
 package es.ua.iw.hotel.catalogo.dto;
 
-import java.time.LocalDate;
+import java.util.List;
 
 import es.ua.iw.hotel.modelo.NivelTemporada;
-import es.ua.iw.hotel.modelo.Temporada;
 import io.swagger.v3.oas.annotations.media.Schema;
 
-@Schema(description = "Periodo con un nivel de temporada; ambas fechas incluidas.")
+@Schema(description = "Temporada (baja, media o alta) con los periodos de fechas que abarca. El precio de cada noche u "
+        + "hora es la tarifa de la temporada de su fecha (RF-16).")
 public record TemporadaDto(
-        @Schema(example = "9") Long id,
+        @Schema(example = "3") Long id,
         NivelTemporada nivel,
-        @Schema(example = "2027-07-01") LocalDate fechaInicio,
-        @Schema(example = "2027-08-31") LocalDate fechaFin) {
-
-    public static TemporadaDto de(Temporada t) {
-        return new TemporadaDto(t.getId(), t.getNivel(), t.getFechaInicio(), t.getFechaFin());
-    }
+        @Schema(example = "Temporada alta") String nombre,
+        @Schema(description = "Periodos de fechas, ordenados.") List<PeriodoTemporadaDto> periodos) {
 }

@@ -77,7 +77,6 @@ public class HabitacionService {
         Habitacion h = new Habitacion(e);
         aplicar(h, p);
         h = habitaciones.save(h);
-        datos.guardarTarifas(h.getId(), p.tarifas());
         return aDtos(List.of(h)).getFirst();
     }
 
@@ -90,7 +89,6 @@ public class HabitacionService {
         if (p.activa() != null) {
             h.getEspacio().setActivo(p.activa());
         }
-        datos.guardarTarifas(id, p.tarifas());
         return aDtos(List.of(h)).getFirst();
     }
 
@@ -108,7 +106,7 @@ public class HabitacionService {
         Espacio e = h.getEspacio();
         habitaciones.delete(h);
         habitaciones.flush();
-        espacios.delete(e); // las tarifas y fotos se borran en cascada en la BD
+        espacios.delete(e); // las fotos se borran en cascada en la BD
         return Optional.empty();
     }
 
@@ -129,10 +127,11 @@ public class HabitacionService {
 
     private List<HabitacionDto> aDtos(List<Habitacion> lista) {
         List<Long> ids = lista.stream().map(Habitacion::getId).toList();
-        Map<Long, TarifasDto> tarifas = datos.tarifas(ids);
+        Map<Long, TarifasDto> tarifas = datos.tarifasDeTipos(
+                lista.stream().map(h -> h.getTipo().getId()).distinct().toList());
         Map<Long, List<FotoDto>> fotos = datos.fotosDeEspacios(ids);
         return lista.stream().map(h -> new HabitacionDto(h.getId(), h.getNumero(), h.getPlanta(),
-                TipoHabitacionDto.de(h.getTipo()), h.getPlazas(), h.getVistas(), h.getSuperficieM2(), h.isActiva(),
-                tarifas.get(h.getId()), fotos.getOrDefault(h.getId(), List.of()))).toList();
+                TipoHabitacionDto.de(h.getTipo(), tarifas.get(h.getTipo().getId())), h.getPlazas(), h.getVistas(),
+                h.getSuperficieM2(), h.isActiva(), fotos.getOrDefault(h.getId(), List.of()))).toList();
     }
 }

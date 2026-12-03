@@ -10,7 +10,6 @@ import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -24,6 +23,7 @@ import es.ua.iw.hotel.catalogo.DatosEspacios;
 import es.ua.iw.hotel.catalogo.SalaService;
 import es.ua.iw.hotel.catalogo.dto.FotoDto;
 import es.ua.iw.hotel.catalogo.dto.SalaDto;
+import es.ua.iw.hotel.catalogo.dto.TarifasDto;
 import es.ua.iw.hotel.catalogo.dto.TipoHabitacionDto;
 import es.ua.iw.hotel.comun.OcupacionEspacios;
 import es.ua.iw.hotel.comun.ReglaNegocioException;
@@ -35,12 +35,10 @@ import es.ua.iw.hotel.disponibilidad.dto.PrecioDia;
 import es.ua.iw.hotel.modelo.Habitacion;
 import es.ua.iw.hotel.modelo.NivelTemporada;
 import es.ua.iw.hotel.modelo.Sala;
-import es.ua.iw.hotel.modelo.Tarifa;
-import es.ua.iw.hotel.modelo.Temporada;
+import es.ua.iw.hotel.modelo.TemporadaPeriodo;
 import es.ua.iw.hotel.repositorio.HabitacionRepository;
 import es.ua.iw.hotel.repositorio.SalaRepository;
-import es.ua.iw.hotel.repositorio.TarifaRepository;
-import es.ua.iw.hotel.repositorio.TemporadaRepository;
+import es.ua.iw.hotel.repositorio.TemporadaPeriodoRepository;
 
 /**
  * Busqueda de espacios libres con su precio (CU-04, RF-04). Un espacio esta libre si esta activo,
@@ -70,20 +68,18 @@ public class DisponibilidadService {
 
     private final HabitacionRepository habitaciones;
     private final SalaRepository salas;
-    private final TarifaRepository tarifas;
-    private final TemporadaRepository temporadas;
+    private final TemporadaPeriodoRepository periodos;
     private final OcupacionEspacios ocupacion;
     private final DatosEspacios datos;
     private final SalaService salaService;
     private final Clock reloj;
 
-    public DisponibilidadService(HabitacionRepository habitaciones, SalaRepository salas, TarifaRepository tarifas,
-            TemporadaRepository temporadas, OcupacionEspacios ocupacion, DatosEspacios datos, SalaService salaService,
+    public DisponibilidadService(HabitacionRepository habitaciones, SalaRepository salas,
+            TemporadaPeriodoRepository periodos, OcupacionEspacios ocupacion, DatosEspacios datos, SalaService salaService,
             Clock reloj) {
         this.habitaciones = habitaciones;
         this.salas = salas;
-        this.tarifas = tarifas;
-        this.temporadas = temporadas;
+        this.periodos = periodos;
         this.ocupacion = ocupacion;
         this.datos = datos;
         this.salaService = salaService;
@@ -119,14 +115,16 @@ public class DisponibilidadService {
             return new DisponibilidadHabitaciones(c.entrada(), c.salida(), noches, c.huespedes(), List.of());
         }
 
-        Map<Long, Map<NivelTemporada, BigDecimal>> tarifasPorEspacio = tarifas(libres.stream().map(Habitacion::getId).toList());
-        List<Temporada> temporadasEstancia = temporadas.findSolapadas(c.entrada(), c.salida().minusDays(1));
+        // El precio depende del tipo de habitacion y de la temporada de cada noche
+        Map<Long, Map<NivelTemporada, BigDecimal>> tarifasPorTipo = datos.preciosDeTipos(
+                libres.stream().map(h -> h.getTipo().getId()).distinct().toList());
+        List<TemporadaPeriodo> periodosEstancia = periodos.findSolapados(c.entrada(), c.salida().minusDays(1));
 
         // Agrupa por tipo, quedandose con la habitacion mas barata de cada uno
         Map<Long, List<Candidata>> porTipo = new LinkedHashMap<>();
         for (Habitacion h : libres) {
-            List<PrecioDia> lineas = CalculadoraPrecios.noches(c.entrada(), c.salida(), temporadasEstancia,
-                    tarifasPorEspacio.getOrDefault(h.getId(), Map.of()));
+            List<PrecioDia> lineas = CalculadoraPrecios.noches(c.entrada(), c.salida(), periodosEstancia,
+                    tarifasPorTipo.getOrDefault(h.getTipo().getId(), Map.of()));
             if (lineas == null) {
                 continue; // sin tarifa para alguna temporada: no se puede ofrecer
             }
@@ -142,11 +140,13 @@ public class DisponibilidadService {
                 .toList();
         Map<Long, List<FotoDto>> fotos = datos.fotosDeEspacios(
                 representantes.stream().map(r -> r.habitacion().getId()).toList());
+        Map<Long, TarifasDto> tarifasDeTipos = datos.tarifasDeTipos(porTipo.keySet());
 
         List<OpcionHabitacion> resultados = representantes.stream()
                 .map(r -> {
                     Habitacion h = r.habitacion();
-                    return new OpcionHabitacion(TipoHabitacionDto.de(h.getTipo()), h.getPlazas(), h.getVistas(),
+                    return new OpcionHabitacion(TipoHabitacionDto.de(h.getTipo(), tarifasDeTipos.get(h.getTipo().getId())),
+                            h.getPlazas(), h.getVistas(),
                             h.getSuperficieM2(), porTipo.get(h.getTipo().getId()).size(), r.total(),
                             CalculadoraPrecios.media(r.total(), noches), r.noches(),
                             fotoPrincipal(fotos.get(h.getId())));
@@ -191,7 +191,7 @@ public class DisponibilidadService {
             horas = (int) ChronoUnit.HOURS.between(inicio, fin);
         }
 
-        NivelTemporada nivel = CalculadoraPrecios.nivelDe(c.fecha(), temporadas.findSolapadas(c.fecha(), c.fecha()));
+        NivelTemporada nivel = CalculadoraPrecios.nivelDe(c.fecha(), periodos.findSolapados(c.fecha(), c.fecha()));
         Set<Long> ocupados = ocupacion.ocupados(enHotel(inicio), enHotel(fin));
 
         List<Sala> libres = salas.findAllByOrderByNombreAsc().stream()
@@ -200,7 +200,8 @@ public class DisponibilidadService {
                 .filter(s -> s.getAforo() >= c.asistentes()) // RF-20
                 .filter(s -> SalaService.tieneEquipamiento(s, c.equipamiento()))
                 .toList();
-        Map<Long, Map<NivelTemporada, BigDecimal>> tarifasPorEspacio = tarifas(libres.stream().map(Sala::getId).toList());
+        Map<Long, Map<NivelTemporada, BigDecimal>> tarifasPorEspacio = datos.preciosDeSalas(
+                libres.stream().map(Sala::getId).toList());
         Map<Long, SalaDto> dtos = new HashMap<>();
         salaService.aDtos(libres).forEach(d -> dtos.put(d.id(), d));
 
@@ -215,18 +216,6 @@ public class DisponibilidadService {
                 .toList();
         return new DisponibilidadSalas(c.fecha(), c.diaCompleto() ? null : c.horaInicio(),
                 c.diaCompleto() ? null : c.horaFin(), c.diaCompleto(), horas, c.asistentes(), resultados);
-    }
-
-    private Map<Long, Map<NivelTemporada, BigDecimal>> tarifas(List<Long> espacioIds) {
-        Map<Long, Map<NivelTemporada, BigDecimal>> resultado = new HashMap<>();
-        if (espacioIds.isEmpty()) {
-            return resultado;
-        }
-        for (Tarifa t : tarifas.findByEspacioIdIn(espacioIds)) {
-            resultado.computeIfAbsent(t.getEspacioId(), k -> new EnumMap<>(NivelTemporada.class))
-                    .put(t.getNivel(), t.getPrecio());
-        }
-        return resultado;
     }
 
     private static String fotoPrincipal(List<FotoDto> fotos) {

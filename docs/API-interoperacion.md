@@ -26,7 +26,9 @@ El caso típico es **buscar disponibilidad para unas fechas y mostrar los result
 
 1. **Buscar** con `GET /disponibilidad/habitaciones` o `GET /disponibilidad/salas`. Cada resultado ya trae todo lo necesario para mostrarlo: nombre, descripción, capacidad, precio total, desglose y foto.
 2. **Mostrar las fotos** anteponiendo la dirección del servidor a su campo `url` (por ejemplo, `http://localhost:8080` + `/api/v1/fotos/53/imagen`). Se puede usar directamente en `<img src>`.
-3. **Opcional**: consultar el catálogo completo (tipos de habitación, salas, suplementos y temporadas) para montar filtros o fichas.
+3. **Opcional**: consultar el catálogo completo (tipos de habitación, salas, tarifas, suplementos y temporadas) para montar filtros o fichas.
+
+**Cómo se calcula el precio**: depende del **tipo de habitación** (o de la sala) y de la **temporada** (baja, media o alta). Cada noche se cobra a la tarifa del tipo en la temporada de esa fecha; las salas, por horas a la tarifa de la sala.
 
 ```js
 // Ejemplo desde el navegador
@@ -47,11 +49,13 @@ Todas las rutas cuelgan de `/api/v1`.
 |---|---|
 | [`GET /disponibilidad/habitaciones`](#buscar-habitaciones-libres) | Tipos de habitación libres entre dos fechas, con precio |
 | [`GET /disponibilidad/salas`](#buscar-salas-libres) | Salas libres en una franja horaria o un día completo, con precio |
-| `GET /tipos-habitacion` · `/tipos-habitacion/{id}` | Tipos de habitación (lo que se reserva) |
-| `GET /habitaciones` · `/habitaciones/{id}` | Habitaciones concretas, con tarifas y fotos. Filtros: `tipoId`, `planta`, `plazasMin`, `vistas` |
+| `GET /tipos-habitacion` · `/tipos-habitacion/{id}` | Tipos de habitación (lo que se reserva), con su precio por noche en cada temporada (`tarifas`) |
+| `GET /habitaciones` · `/habitaciones/{id}` | Habitaciones concretas, con su tipo y fotos. Filtros: `tipoId`, `planta`, `plazasMin`, `vistas` |
 | `GET /salas` · `/salas/{id}` | Salas, con aforo, equipamiento, servicios, tarifas y fotos. Filtros: `aforoMin`, `equipamiento` |
 | `GET /suplementos` · `/suplementos/{id}` | Régimen de las habitaciones y servicios de las salas, con su precio. Filtro: `ambito` (`HABITACION` o `SALA`) |
-| `GET /temporadas` · `/temporadas/{id}` | Periodos de temporada baja, media y alta. Filtros: `desde`, `hasta` |
+| `GET /tarifas` | Todas las tarifas: precio de cada tipo de habitación (por noche) y sala (por hora) en cada temporada |
+| `GET /temporadas` · `/temporadas/{id}` | Temporadas baja, media y alta, con sus periodos de fechas |
+| `GET /temporadas/periodos` | Periodos de temporada ordenados por fecha. Filtros: `desde`, `hasta` |
 | `GET /fotos/{id}/imagen` | Imagen de una foto (JPEG, PNG o WebP) |
 
 ### Buscar habitaciones libres
@@ -73,7 +77,8 @@ Devuelve un resultado por **tipo de habitación** con alguna habitación libre, 
   "entrada": "2027-06-29", "salida": "2027-07-02", "noches": 3, "huespedes": 2,
   "resultados": [
     {
-      "tipo": { "id": 3, "nombre": "Doble vista mar", "descripcion": "Habitación con cama king, balcón y vistas al mar." },
+      "tipo": { "id": 3, "nombre": "Doble vista mar", "descripcion": "Habitación con cama king, balcón y vistas al mar.",
+                "tarifas": { "baja": 95.00, "media": 120.00, "alta": 155.00 } },
       "plazas": 2, "vistas": "Mar", "superficieM2": 28,
       "habitacionesDisponibles": 13,
       "precioTotal": 395.00,
@@ -89,7 +94,7 @@ Devuelve un resultado por **tipo de habitación** con alguna habitación libre, 
 }
 ```
 
-Cada noche se cobra a la tarifa de la temporada de su fecha; la noche del día de salida no se cobra. El precio no incluye el régimen (desayuno, media pensión…): sus precios por noche están en `GET /suplementos?ambito=HABITACION`.
+Cada noche se cobra a la tarifa del tipo de habitación en la temporada de su fecha (`desglose`); la noche del día de salida no se cobra. El precio no incluye el régimen (desayuno, media pensión…): sus precios por noche están en `GET /suplementos?ambito=HABITACION`.
 
 ### Buscar salas libres
 

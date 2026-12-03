@@ -2,19 +2,20 @@ package es.ua.iw.hotel.modelo;
 
 import java.math.BigDecimal;
 
-import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.type.SqlTypes;
-
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
-/** Precio de un espacio para un nivel de temporada: por noche (habitacion) o por hora (sala). */
+/**
+ * Precio de un tipo de habitacion (por noche) o de una sala (por hora) en una temporada.
+ * Lleva el tipo de habitacion o la sala, nunca ambos.
+ */
 @Entity
 @Table(name = "tarifa")
 public class Tarifa {
@@ -23,13 +24,15 @@ public class Tarifa {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(name = "espacio_id", nullable = false)
-    private Long espacioId;
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
+    @JoinColumn(name = "temporada_id")
+    private Temporada temporada;
 
-    @Enumerated(EnumType.STRING)
-    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
-    @Column(nullable = false, columnDefinition = "nivel_temporada")
-    private NivelTemporada nivel;
+    @Column(name = "tipo_habitacion_id")
+    private Long tipoHabitacionId;
+
+    @Column(name = "sala_id")
+    private Long salaId;
 
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal precio;
@@ -37,22 +40,40 @@ public class Tarifa {
     protected Tarifa() {
     }
 
-    public Tarifa(Long espacioId, NivelTemporada nivel, BigDecimal precio) {
-        this.espacioId = espacioId;
-        this.nivel = nivel;
-        this.precio = precio;
+    public static Tarifa deTipoHabitacion(Long tipoHabitacionId, Temporada temporada, BigDecimal precio) {
+        Tarifa t = new Tarifa();
+        t.tipoHabitacionId = tipoHabitacionId;
+        t.temporada = temporada;
+        t.precio = precio;
+        return t;
+    }
+
+    public static Tarifa deSala(Long salaId, Temporada temporada, BigDecimal precio) {
+        Tarifa t = new Tarifa();
+        t.salaId = salaId;
+        t.temporada = temporada;
+        t.precio = precio;
+        return t;
     }
 
     public Long getId() {
         return id;
     }
 
-    public Long getEspacioId() {
-        return espacioId;
+    public Temporada getTemporada() {
+        return temporada;
     }
 
     public NivelTemporada getNivel() {
-        return nivel;
+        return temporada.getNivel();
+    }
+
+    public Long getTipoHabitacionId() {
+        return tipoHabitacionId;
+    }
+
+    public Long getSalaId() {
+        return salaId;
     }
 
     public BigDecimal getPrecio() {

@@ -56,6 +56,7 @@ public class OpenApiConfig {
             "/api/v1/salas/**",
             "/api/v1/suplementos/**",
             "/api/v1/temporadas/**",
+            "/api/v1/tarifas/**",
             "/api/v1/fotos/*/imagen" };
 
     /** Parametros solo utiles para el personal del hotel: no se muestran en la de interoperacion. */
@@ -183,8 +184,10 @@ public class OpenApiConfig {
                         + "tarifas y fotos."),
                 new Tag().name("Suplementos").description("Régimen de las habitaciones y servicios de las salas, "
                         + "que se pagan aparte."),
-                new Tag().name("Temporadas").description("Periodos de temporada baja, media y alta: cada noche u "
-                        + "hora se cobra a la tarifa de su temporada."),
+                new Tag().name("Tarifas").description("Precio de cada tipo de habitación (por noche) y sala (por "
+                        + "hora) en cada temporada."),
+                new Tag().name("Temporadas").description("Temporadas baja, media y alta con sus periodos de fechas: "
+                        + "cada noche u hora se cobra a la tarifa de su temporada."),
                 new Tag().name("Fotos").description("Imágenes de las fotos que aparecen en el campo «fotos».")));
         openApi.info(new Info()
                 .title("API del Hotel Imperial — interoperación")

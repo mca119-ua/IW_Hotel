@@ -14,12 +14,16 @@ import es.ua.iw.hotel.comun.ReglaNegocioException;
 import es.ua.iw.hotel.disponibilidad.dto.PrecioDia;
 import es.ua.iw.hotel.modelo.NivelTemporada;
 import es.ua.iw.hotel.modelo.Temporada;
+import es.ua.iw.hotel.modelo.TemporadaPeriodo;
 
 class CalculadoraPreciosTest {
 
-    private static final List<Temporada> TEMPORADAS = List.of(
-            new Temporada(NivelTemporada.MEDIA, LocalDate.of(2027, 4, 1), LocalDate.of(2027, 6, 30)),
-            new Temporada(NivelTemporada.ALTA, LocalDate.of(2027, 7, 1), LocalDate.of(2027, 8, 31)));
+    private static final Temporada MEDIA = new Temporada(NivelTemporada.MEDIA, "Temporada media");
+    private static final Temporada ALTA = new Temporada(NivelTemporada.ALTA, "Temporada alta");
+
+    private static final List<TemporadaPeriodo> TEMPORADAS = List.of(
+            new TemporadaPeriodo(MEDIA, LocalDate.of(2027, 4, 1), LocalDate.of(2027, 6, 30)),
+            new TemporadaPeriodo(ALTA, LocalDate.of(2027, 7, 1), LocalDate.of(2027, 8, 31)));
 
     private static final Map<NivelTemporada, BigDecimal> TARIFAS = Map.of(
             NivelTemporada.BAJA, new BigDecimal("75.00"),

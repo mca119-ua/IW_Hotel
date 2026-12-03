@@ -77,7 +77,7 @@ public class SalaService {
         Sala s = new Sala(e);
         aplicar(s, p);
         s = salas.save(s);
-        datos.guardarTarifas(s.getId(), p.tarifas());
+        datos.guardarTarifasDeSala(s.getId(), p.tarifas());
         return aDtos(List.of(s)).getFirst();
     }
 
@@ -90,7 +90,7 @@ public class SalaService {
         if (p.activa() != null) {
             s.getEspacio().setActivo(p.activa());
         }
-        datos.guardarTarifas(id, p.tarifas());
+        datos.guardarTarifasDeSala(id, p.tarifas());
         return aDtos(List.of(s)).getFirst();
     }
 
@@ -107,6 +107,18 @@ public class SalaService {
         salas.flush();
         espacios.delete(e);
         return Optional.empty();
+    }
+
+    @Transactional(readOnly = true)
+    public TarifasDto tarifas(Long id) {
+        buscar(id);
+        return datos.tarifasDeSalas(List.of(id)).getOrDefault(id, new TarifasDto(null, null, null));
+    }
+
+    /** Cambia el precio por hora de la sala en cada temporada. Las reservas hechas no cambian (RF-27). */
+    public TarifasDto cambiarTarifas(Long id, TarifasDto tarifas) {
+        buscar(id);
+        return datos.guardarTarifasDeSala(id, tarifas);
     }
 
     Sala buscar(Long id) {
@@ -149,7 +161,7 @@ public class SalaService {
 
     public List<SalaDto> aDtos(List<Sala> lista) {
         List<Long> ids = lista.stream().map(Sala::getId).toList();
-        Map<Long, TarifasDto> tarifas = datos.tarifas(ids);
+        Map<Long, TarifasDto> tarifas = datos.tarifasDeSalas(ids);
         Map<Long, List<FotoDto>> fotos = datos.fotosDeEspacios(ids);
         return lista.stream().map(s -> new SalaDto(s.getId(), s.getNombre(), s.getAforo(), s.getDescripcion(),
                 s.getSuperficieM2(), s.isActiva(), s.getEquipamiento().stream().sorted().toList(),

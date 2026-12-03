@@ -10,7 +10,7 @@ import java.util.Map;
 import es.ua.iw.hotel.comun.ReglaNegocioException;
 import es.ua.iw.hotel.disponibilidad.dto.PrecioDia;
 import es.ua.iw.hotel.modelo.NivelTemporada;
-import es.ua.iw.hotel.modelo.Temporada;
+import es.ua.iw.hotel.modelo.TemporadaPeriodo;
 
 /** Calculo de precios por temporada. Sin estado ni acceso a datos, para poder probarlo aislado. */
 public final class CalculadoraPrecios {
@@ -21,27 +21,27 @@ public final class CalculadoraPrecios {
     private CalculadoraPrecios() {
     }
 
-    /** Nivel de temporada de una fecha. Si ninguna temporada la cubre no se puede calcular el precio. */
-    public static NivelTemporada nivelDe(LocalDate fecha, List<Temporada> temporadas) {
-        return temporadas.stream()
-                .filter(t -> t.contiene(fecha))
-                .map(Temporada::getNivel)
+    /** Temporada de una fecha. Si ningun periodo la cubre no se puede calcular el precio. */
+    public static NivelTemporada nivelDe(LocalDate fecha, List<TemporadaPeriodo> periodos) {
+        return periodos.stream()
+                .filter(p -> p.contiene(fecha))
+                .map(TemporadaPeriodo::getNivel)
                 .findFirst()
                 .orElseThrow(() -> new ReglaNegocioException(
                         "No hay temporada definida para el " + fecha + ": no se puede calcular el precio."));
     }
 
     /**
-     * Precio de cada noche de una estancia [entrada, salida): cada noche se cobra a la tarifa de la
-     * temporada de su fecha, aunque la estancia cruce temporadas (RF-16).
+     * Precio de cada noche de una estancia [entrada, salida): cada noche se cobra a la tarifa (del tipo
+     * de habitacion) de la temporada de su fecha, aunque la estancia cruce temporadas (RF-16).
      *
      * @return las noches, o null si al espacio le falta la tarifa de algun nivel necesario
      */
-    public static List<PrecioDia> noches(LocalDate entrada, LocalDate salida, List<Temporada> temporadas,
+    public static List<PrecioDia> noches(LocalDate entrada, LocalDate salida, List<TemporadaPeriodo> periodos,
             Map<NivelTemporada, BigDecimal> tarifas) {
         List<PrecioDia> lineas = new ArrayList<>();
         for (LocalDate d = entrada; d.isBefore(salida); d = d.plusDays(1)) {
-            NivelTemporada nivel = nivelDe(d, temporadas);
+            NivelTemporada nivel = nivelDe(d, periodos);
             BigDecimal precio = tarifas.get(nivel);
             if (precio == null) {
                 return null;

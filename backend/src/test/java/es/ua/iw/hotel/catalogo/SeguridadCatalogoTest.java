@@ -24,8 +24,8 @@ import org.springframework.security.test.web.servlet.request.SecurityMockMvcRequ
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import es.ua.iw.hotel.catalogo.dto.TemporadaDto;
-import es.ua.iw.hotel.catalogo.dto.TemporadaPeticion;
+import es.ua.iw.hotel.catalogo.dto.PeriodoTemporadaDto;
+import es.ua.iw.hotel.catalogo.dto.PeriodoTemporadaPeticion;
 import es.ua.iw.hotel.catalogo.dto.TipoHabitacionDto;
 import es.ua.iw.hotel.comun.RecursoNoEncontradoException;
 import es.ua.iw.hotel.modelo.NivelTemporada;
@@ -59,7 +59,7 @@ class SeguridadCatalogoTest {
 
     @Test
     void laLecturaEsPublica() throws Exception {
-        when(tipos.listar()).thenReturn(List.of(new TipoHabitacionDto(1L, "Doble vista mar", null)));
+        when(tipos.listar()).thenReturn(List.of(new TipoHabitacionDto(1L, "Doble vista mar", null, null)));
 
         mvc.perform(get("/api/v1/tipos-habitacion"))
                 .andExpect(status().isOk())
@@ -68,7 +68,7 @@ class SeguridadCatalogoTest {
 
     @Test
     void escribirSinTokenDevuelve401() throws Exception {
-        mvc.perform(post("/api/v1/temporadas").contentType(MediaType.APPLICATION_JSON).content(TEMPORADA))
+        mvc.perform(post("/api/v1/temporadas/periodos").contentType(MediaType.APPLICATION_JSON).content(TEMPORADA))
                 .andExpect(status().isUnauthorized())
                 .andExpect(header().string("WWW-Authenticate", "Bearer"))
                 .andExpect(jsonPath("$.title").value("No autenticado"));
@@ -76,32 +76,32 @@ class SeguridadCatalogoTest {
 
     @Test
     void unClienteNoPuedeEscribir() throws Exception {
-        mvc.perform(post("/api/v1/temporadas").with(token(Rol.CLIENTE))
+        mvc.perform(post("/api/v1/temporadas/periodos").with(token(Rol.CLIENTE))
                 .contentType(MediaType.APPLICATION_JSON).content(TEMPORADA))
                 .andExpect(status().isForbidden());
     }
 
     @Test
     void recepcionTampocoMantieneElCatalogo() throws Exception {
-        mvc.perform(delete("/api/v1/temporadas/1").with(token(Rol.RECEPCION)))
+        mvc.perform(delete("/api/v1/temporadas/periodos/1").with(token(Rol.RECEPCION)))
                 .andExpect(status().isForbidden());
     }
 
     @Test
     void elWebmasterCreaYRecibeLocation() throws Exception {
-        when(temporadas.crear(any(TemporadaPeticion.class))).thenReturn(new TemporadaDto(7L, NivelTemporada.ALTA,
+        when(temporadas.crearPeriodo(any(PeriodoTemporadaPeticion.class))).thenReturn(new PeriodoTemporadaDto(7L, NivelTemporada.ALTA,
                 LocalDate.of(2029, 7, 1), LocalDate.of(2029, 8, 31)));
 
-        mvc.perform(post("/api/v1/temporadas").with(token(Rol.WEBMASTER))
+        mvc.perform(post("/api/v1/temporadas/periodos").with(token(Rol.WEBMASTER))
                 .contentType(MediaType.APPLICATION_JSON).content(TEMPORADA))
                 .andExpect(status().isCreated())
-                .andExpect(header().string("Location", "http://localhost/api/v1/temporadas/7"))
+                .andExpect(header().string("Location", "http://localhost/api/v1/temporadas/periodos/7"))
                 .andExpect(jsonPath("$.id").value(7));
     }
 
     @Test
     void losDatosNoValidosDevuelven400ConLosCampos() throws Exception {
-        mvc.perform(post("/api/v1/temporadas").with(token(Rol.WEBMASTER))
+        mvc.perform(post("/api/v1/temporadas/periodos").with(token(Rol.WEBMASTER))
                 .contentType(MediaType.APPLICATION_JSON).content("{\"nivel\":\"ALTA\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errores[?(@.campo == 'fechaInicio')]").exists())

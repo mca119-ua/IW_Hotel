@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 import es.ua.iw.hotel.catalogo.dto.ResultadoBaja;
 import es.ua.iw.hotel.catalogo.dto.SalaDto;
 import es.ua.iw.hotel.catalogo.dto.SalaPeticion;
+import es.ua.iw.hotel.catalogo.dto.TarifasDto;
 import es.ua.iw.hotel.comun.Respuestas;
 import es.ua.iw.hotel.seguridad.Roles;
 import io.swagger.v3.oas.annotations.Operation;
@@ -79,6 +80,23 @@ public class SalaController {
     @ApiResponse(responseCode = "422", description = "Algún servicio no existe o no es de ámbito SALA")
     public SalaDto actualizar(@PathVariable Long id, @Valid @RequestBody SalaPeticion peticion) {
         return servicio.actualizar(id, peticion);
+    }
+
+    @GetMapping("/{id}/tarifas")
+    @Operation(summary = "Tarifas de una sala", description = "Precio por hora en cada temporada.")
+    @ApiResponse(responseCode = "404", description = "No existe o está desactivada")
+    public TarifasDto tarifas(@PathVariable Long id, Authentication auth) {
+        servicio.obtener(id, Roles.esPersonal(auth)); // 404 si no existe o, para el publico, si esta desactivada
+        return servicio.tarifas(id);
+    }
+
+    @PutMapping("/{id}/tarifas")
+    @Operation(summary = "Cambiar las tarifas de una sala",
+            description = "Sustituye el precio por hora de las tres temporadas. Las reservas ya hechas conservan su "
+                    + "precio (RF-27).")
+    @ApiResponse(responseCode = "404", description = "No existe")
+    public TarifasDto cambiarTarifas(@PathVariable Long id, @Valid @RequestBody TarifasDto tarifas) {
+        return servicio.cambiarTarifas(id, tarifas);
     }
 
     @DeleteMapping("/{id}")

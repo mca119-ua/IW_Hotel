@@ -24,6 +24,10 @@ tags:
   description: Regímenes de habitación y servicios de sala (O-2).
 - name: Autenticación
   description: Obtener un token de acceso para las operaciones protegidas.
+- name: Tarifas
+  description: "Precio de cada tipo de habitación (por noche) y de cada sala (por\
+    \ hora) en cada temporada (RF-11, RF-16). Se cambian en /tipos-habitacion/{id}/tarifas\
+    \ y /salas/{id}/tarifas."
 - name: Salas
   description: "Salas de conferencias con su aforo, equipamiento, servicios, tarifas\
     \ y fotos."
@@ -33,18 +37,16 @@ tags:
   description: "Fotos de habitaciones, salas e instalaciones (O-1). Se suben como\
     \ fichero (JPEG, PNG o WebP, máximo 5 MB) y se sirven en /api/v1/fotos/{id}/imagen."
 - name: Tipos de habitación
-  description: "Lo que reserva el cliente: el número concreto se asigna al reservar."
+  description: "Lo que reserva el cliente: el número concreto se asigna al reservar.\
+    \ El precio por noche depende del tipo y de la temporada."
 - name: Disponibilidad
   description: "Búsqueda de habitaciones y salas libres con su precio (CU-04, RF-04).\
     \ Un espacio está libre si está activo y no tiene bloqueos, reservas confirmadas\
     \ ni retenciones de pago en vigor que se solapen con lo pedido. Precios con IVA\
     \ incluido y sin suplementos."
-- name: Tarifas
-  description: "Precio de cada habitación (por noche) o sala (por hora) en cada nivel\
-    \ de temporada (RF-11, O-2)."
 - name: Temporadas
-  description: "Periodos de temporada baja, media y alta. El precio de cada noche\
-    \ u hora es la tarifa del nivel de su fecha (RF-16)."
+  description: "Temporadas baja, media y alta, y los periodos de fechas de cada una.\
+    \ El precio de cada noche u hora es la tarifa de la temporada de su fecha (RF-16)."
 paths:
   /api/v1/tipos-habitacion/{id}:
     get:
@@ -70,6 +72,8 @@ paths:
       tags:
       - Tipos de habitación
       summary: Modificar un tipo de habitación
+      description: Sustituye sus datos y tarifas. Las reservas hechas conservan su
+        precio (RF-27).
       operationId: actualizar
       parameters:
       - name: id
@@ -121,7 +125,8 @@ paths:
       tags:
       - Tipos de habitación
       summary: Borrar un tipo de habitación
-      description: Solo si ninguna habitación es de ese tipo.
+      description: Borra también sus tarifas. Solo si ninguna habitación es de ese
+        tipo.
       operationId: borrar
       parameters:
       - name: id
@@ -159,12 +164,81 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
       security:
       - bearer: []
-  /api/v1/temporadas/{id}:
+  /api/v1/tipos-habitacion/{id}/tarifas:
+    get:
+      tags:
+      - Tipos de habitación
+      summary: Tarifas de un tipo de habitación
+      description: Precio por noche en cada temporada.
+      operationId: tarifas
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "404":
+          description: No existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    put:
+      tags:
+      - Tipos de habitación
+      summary: Cambiar las tarifas de un tipo de habitación
+      description: Sustituye el precio por noche de las tres temporadas. Afecta a
+        todas las habitaciones del tipo; las reservas ya hechas conservan su precio
+        (RF-27).
+      operationId: cambiarTarifas
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TarifasDto"
+        required: true
+      responses:
+        "404":
+          description: No existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Datos no válidos (ver «errores»)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/temporadas/periodos/{id}:
     get:
       tags:
       - Temporadas
-      summary: Obtener una temporada
-      operationId: obtener_1
+      summary: Obtener un periodo de temporada
+      operationId: obtenerPeriodo
       parameters:
       - name: id
         in: path
@@ -182,8 +256,8 @@ paths:
     put:
       tags:
       - Temporadas
-      summary: Modificar una temporada
-      operationId: actualizar_1
+      summary: Modificar un periodo de temporada
+      operationId: actualizarPeriodo
       parameters:
       - name: id
         in: path
@@ -195,7 +269,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/TemporadaPeticion"
+              $ref: "#/components/schemas/PeriodoTemporadaPeticion"
         required: true
       responses:
         "404":
@@ -205,7 +279,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
         "409":
-          description: Se solapa con otra temporada
+          description: Se solapa con otro periodo
           content:
             application/problem+json:
               schema:
@@ -239,10 +313,10 @@ paths:
     delete:
       tags:
       - Temporadas
-      summary: Borrar una temporada
-      description: Las fechas que cubría quedan sin precio hasta que otra temporada
+      summary: Borrar un periodo de temporada
+      description: Las fechas que cubría quedan sin precio hasta que otro periodo
         las cubra.
-      operationId: borrar_1
+      operationId: borrarPeriodo
       parameters:
       - name: id
         in: path
@@ -252,7 +326,7 @@ paths:
           format: int64
       responses:
         "204":
-          description: Borrada
+          description: Borrado
         "404":
           description: No existe
           content:
@@ -278,7 +352,7 @@ paths:
       tags:
       - Suplementos
       summary: Obtener un suplemento
-      operationId: obtener_2
+      operationId: obtener_1
       parameters:
       - name: id
         in: path
@@ -299,7 +373,7 @@ paths:
       summary: Modificar un suplemento
       description: Las reservas ya hechas conservan el precio con el que se hicieron
         (RF-27).
-      operationId: actualizar_2
+      operationId: actualizar_1
       parameters:
       - name: id
         in: path
@@ -351,7 +425,7 @@ paths:
       - Suplementos
       summary: Borrar un suplemento
       description: Solo si no se ha usado en ninguna reserva.
-      operationId: borrar_2
+      operationId: borrar_1
       parameters:
       - name: id
         in: path
@@ -395,7 +469,7 @@ paths:
       summary: Obtener una sala
       description: Una sala desactivada solo la ve el personal (token de recepción
         o webmaster).
-      operationId: obtener_3
+      operationId: obtener_2
       parameters:
       - name: id
         in: path
@@ -415,7 +489,7 @@ paths:
       - Salas
       summary: Modificar una sala
       description: "Sustituye todos sus datos, equipamiento, servicios y tarifas."
-      operationId: actualizar_3
+      operationId: actualizar_2
       parameters:
       - name: id
         in: path
@@ -515,12 +589,80 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
       security:
       - bearer: []
+  /api/v1/salas/{id}/tarifas:
+    get:
+      tags:
+      - Salas
+      summary: Tarifas de una sala
+      description: Precio por hora en cada temporada.
+      operationId: tarifas_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "404":
+          description: No existe o está desactivada
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    put:
+      tags:
+      - Salas
+      summary: Cambiar las tarifas de una sala
+      description: Sustituye el precio por hora de las tres temporadas. Las reservas
+        ya hechas conservan su precio (RF-27).
+      operationId: cambiarTarifas_1
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TarifasDto"
+        required: true
+      responses:
+        "404":
+          description: No existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Datos no válidos (ver «errores»)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
   /api/v1/instalaciones/{id}:
     get:
       tags:
       - Instalaciones
       summary: Obtener una instalación
-      operationId: obtener_4
+      operationId: obtener_3
       parameters:
       - name: id
         in: path
@@ -540,7 +682,7 @@ paths:
       - Instalaciones
       summary: Modificar una instalación
       description: Con activa = false se oculta sin borrarla.
-      operationId: actualizar_4
+      operationId: actualizar_3
       parameters:
       - name: id
         in: path
@@ -586,7 +728,7 @@ paths:
       - Instalaciones
       summary: Borrar una instalación
       description: "Borrado definitivo, con sus fotos."
-      operationId: borrar_3
+      operationId: borrar_2
       parameters:
       - name: id
         in: path
@@ -624,7 +766,7 @@ paths:
       summary: Obtener una habitación
       description: Una habitación desactivada solo la ve el personal (token de recepción
         o webmaster).
-      operationId: obtener_5
+      operationId: obtener_4
       parameters:
       - name: id
         in: path
@@ -645,7 +787,7 @@ paths:
       summary: Modificar una habitación
       description: Sustituye todos sus datos y tarifas. Las reservas ya hechas conservan
         su precio (RF-27).
-      operationId: actualizar_5
+      operationId: actualizar_4
       parameters:
       - name: id
         in: path
@@ -753,7 +895,7 @@ paths:
       summary: Cambiar el orden de una foto o si es la principal
       description: "La imagen no se cambia: para sustituirla, borrar la foto y subir\
         \ otra."
-      operationId: actualizar_6
+      operationId: actualizar_5
       parameters:
       - name: id
         in: path
@@ -799,7 +941,7 @@ paths:
       - Fotos
       summary: Borrar una foto
       description: Borra también su imagen.
-      operationId: borrar_4
+      operationId: borrar_3
       parameters:
       - name: id
         in: path
@@ -830,74 +972,6 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
       security:
       - bearer: []
-  /api/v1/espacios/{espacioId}/tarifas:
-    get:
-      tags:
-      - Tarifas
-      summary: Tarifas de una habitación o sala
-      operationId: obtener_6
-      parameters:
-      - name: espacioId
-        in: path
-        description: Id de la habitación o sala
-        required: true
-        schema:
-          type: integer
-          format: int64
-      responses:
-        "404":
-          description: El espacio no existe o está desactivado
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-    put:
-      tags:
-      - Tarifas
-      summary: Cambiar las tarifas de una habitación o sala
-      description: Sustituye las tres tarifas. Las reservas ya hechas conservan su
-        precio (RF-27).
-      operationId: actualizar_7
-      parameters:
-      - name: espacioId
-        in: path
-        required: true
-        schema:
-          type: integer
-          format: int64
-      requestBody:
-        content:
-          application/json:
-            schema:
-              $ref: "#/components/schemas/TarifasDto"
-        required: true
-      responses:
-        "404":
-          description: El espacio no existe
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-        "401":
-          description: Falta el token o no es válido
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-        "403":
-          description: El token no es de un usuario WEBMASTER
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-        "400":
-          description: Datos no válidos (ver «errores»)
-          content:
-            application/problem+json:
-              schema:
-                $ref: "#/components/schemas/ProblemDetail"
-      security:
-      - bearer: []
   /api/v1/tipos-habitacion:
     get:
       tags:
@@ -917,6 +991,7 @@ paths:
       tags:
       - Tipos de habitación
       summary: Crear un tipo de habitación
+      description: Con su precio por noche en cada temporada.
       operationId: crear
       requestBody:
         content:
@@ -957,14 +1032,14 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
       security:
       - bearer: []
-  /api/v1/temporadas:
+  /api/v1/temporadas/periodos:
     get:
       tags:
       - Temporadas
-      summary: Listar temporadas
-      description: "Ordenadas por fecha. Con desde/hasta, solo las que tienen algú\
+      summary: Listar los periodos de temporada
+      description: "Ordenados por fecha. Con desde/hasta, solo los que tienen algú\
         n día en ese rango."
-      operationId: listar_1
+      operationId: listarPeriodos
       parameters:
       - name: desde
         in: query
@@ -988,27 +1063,27 @@ paths:
               schema:
                 type: array
                 items:
-                  $ref: "#/components/schemas/TemporadaDto"
+                  $ref: "#/components/schemas/PeriodoTemporadaDto"
     post:
       tags:
       - Temporadas
-      summary: Crear una temporada
-      operationId: crear_1
+      summary: Crear un periodo de temporada
+      operationId: crearPeriodo
       requestBody:
         content:
           application/json:
             schema:
-              $ref: "#/components/schemas/TemporadaPeticion"
+              $ref: "#/components/schemas/PeriodoTemporadaPeticion"
         required: true
       responses:
         "201":
-          description: Creada; la cabecera Location tiene su URL
+          description: Creado; la cabecera Location tiene su URL
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/TemporadaDto"
+                $ref: "#/components/schemas/PeriodoTemporadaDto"
         "409":
-          description: Se solapa con otra temporada
+          description: Se solapa con otro periodo
           content:
             application/problem+json:
               schema:
@@ -1044,7 +1119,7 @@ paths:
       tags:
       - Suplementos
       summary: Listar suplementos
-      operationId: listar_2
+      operationId: listar_1
       parameters:
       - name: ambito
         in: query
@@ -1068,7 +1143,7 @@ paths:
       tags:
       - Suplementos
       summary: Crear un suplemento
-      operationId: crear_2
+      operationId: crear_1
       requestBody:
         content:
           application/json:
@@ -1115,7 +1190,7 @@ paths:
       summary: Listar salas
       description: "Por defecto solo las activas. Para saber cuáles están libres en\
         \ una fecha, usar /api/v1/disponibilidad/salas."
-      operationId: listar_3
+      operationId: listar_2
       parameters:
       - name: aforoMin
         in: query
@@ -1155,7 +1230,7 @@ paths:
       - Salas
       summary: Crear una sala
       description: "Crea la sala con su equipamiento, servicios y tarifas por hora."
-      operationId: crear_3
+      operationId: crear_2
       requestBody:
         content:
           application/json:
@@ -1207,7 +1282,7 @@ paths:
       - Instalaciones
       summary: Listar instalaciones
       description: "En el orden del escaparate. Por defecto, solo las visibles."
-      operationId: listar_4
+      operationId: listar_3
       parameters:
       - name: incluirOcultas
         in: query
@@ -1230,7 +1305,7 @@ paths:
       tags:
       - Instalaciones
       summary: Crear una instalación
-      operationId: crear_4
+      operationId: crear_3
       requestBody:
         content:
           application/json:
@@ -1380,7 +1455,7 @@ paths:
       summary: Listar habitaciones
       description: "Por defecto solo las activas. Los filtros son opcionales y se\
         \ combinan. Para saber cuáles están libres en unas fechas, usar /api/v1/disponibilidad/habitaciones."
-      operationId: listar_5
+      operationId: listar_4
       parameters:
       - name: tipoId
         in: query
@@ -1431,7 +1506,7 @@ paths:
       - Habitaciones
       summary: Crear una habitación
       description: Crea la habitación con sus tres tarifas por noche.
-      operationId: crear_5
+      operationId: crear_4
       requestBody:
         content:
           application/json:
@@ -1621,6 +1696,59 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/temporadas:
+    get:
+      tags:
+      - Temporadas
+      summary: Listar las temporadas
+      description: Las tres temporadas con sus periodos de fechas.
+      operationId: listar_5
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TemporadaDto"
+  /api/v1/temporadas/{id}:
+    get:
+      tags:
+      - Temporadas
+      summary: Obtener una temporada
+      description: Con sus periodos de fechas.
+      operationId: obtener_5
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "404":
+          description: No existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/tarifas:
+    get:
+      tags:
+      - Tarifas
+      summary: Listar todas las tarifas
+      description: Una fila por tipo de habitación o sala y temporada.
+      operationId: listar_6
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TarifaDto"
   /api/v1/fotos/{id}/imagen:
     get:
       tags:
@@ -1838,8 +1966,32 @@ paths:
       - bearer: []
 components:
   schemas:
+    TarifasDto:
+      type: object
+      description: "Precio en cada temporada, IVA incluido: por noche en los tipos\
+        \ de habitación y por hora en las salas (una sala por día completo cuesta\
+        \ 8 horas, RF-17)."
+      properties:
+        baja:
+          type: number
+          example: 75.0
+          minimum: 0
+        media:
+          type: number
+          example: 95.0
+          minimum: 0
+        alta:
+          type: number
+          example: 125.0
+          minimum: 0
+      required:
+      - alta
+      - baja
+      - media
     TipoHabitacionPeticion:
       type: object
+      description: "Datos de un tipo de habitación. Sus tarifas son obligatorias:\
+        \ todas las habitaciones del tipo se cobran a ese precio (RF-11)."
       properties:
         nombre:
           type: string
@@ -1851,28 +2003,38 @@ components:
           example: Habitación para tres personas con vistas al jardín.
           maxLength: 500
           minLength: 0
+        tarifas:
+          $ref: "#/components/schemas/TarifasDto"
+          description: Precio por noche en cada temporada.
       required:
       - nombre
+      - tarifas
     TipoHabitacionDto:
       type: object
       description: Tipo de habitación. El cliente reserva un tipo y el número concreto
-        se asigna al reservar.
+        se asigna al reservar. El precio por noche depende del tipo y de la temporada.
       properties:
         id:
           type: integer
           format: int64
-          example: 2
+          example: 3
         nombre:
           type: string
           example: Doble vista mar
         descripcion:
           type: string
           example: "Habitación con cama king, balcón y vistas al mar."
-    TemporadaPeticion:
+        tarifas:
+          $ref: "#/components/schemas/TarifasDto"
+          description: Precio por noche en cada temporada.
+    PeriodoTemporadaPeticion:
       type: object
+      description: Periodo de fechas (ambas incluidas) de una temporada. No puede
+        solaparse con otro periodo.
       properties:
         nivel:
           type: string
+          description: Temporada a la que pertenece.
           enum:
           - BAJA
           - MEDIA
@@ -1889,16 +2051,17 @@ components:
       - fechaFin
       - fechaInicio
       - nivel
-    TemporadaDto:
+    PeriodoTemporadaDto:
       type: object
-      description: Periodo con un nivel de temporada; ambas fechas incluidas.
+      description: Periodo de fechas (ambas incluidas) de una temporada.
       properties:
         id:
           type: integer
           format: int64
-          example: 9
+          example: 14
         nivel:
           type: string
+          description: Temporada a la que pertenece.
           enum:
           - BAJA
           - MEDIA
@@ -2019,28 +2182,6 @@ components:
       - descripcion
       - nombre
       - tarifas
-    TarifasDto:
-      type: object
-      description: "Precio del espacio en cada nivel de temporada, IVA incluido: por\
-        \ noche en las habitaciones y por hora en las salas (una sala por día completo\
-        \ cuesta 8 horas, RF-17)."
-      properties:
-        baja:
-          type: number
-          example: 75.0
-          minimum: 0
-        media:
-          type: number
-          example: 95.0
-          minimum: 0
-        alta:
-          type: number
-          example: 125.0
-          minimum: 0
-      required:
-      - alta
-      - baja
-      - media
     FotoDto:
       type: object
       description: "Foto de una habitación, sala o instalación."
@@ -2191,8 +2332,8 @@ components:
             $ref: "#/components/schemas/FotoDto"
     HabitacionPeticion:
       type: object
-      description: "Datos de una habitación. Toda habitación tiene tarifa (RF-11),\
-        \ así que es obligatoria."
+      description: "Datos de una habitación. No lleva tarifas: se cobra al precio\
+        \ de su tipo."
       properties:
         numero:
           type: integer
@@ -2208,7 +2349,7 @@ components:
         tipoId:
           type: integer
           format: int64
-          example: 1
+          example: 2
         plazas:
           type: integer
           format: int32
@@ -2228,17 +2369,14 @@ components:
         activa:
           type: boolean
           description: Por defecto true.
-        tarifas:
-          $ref: "#/components/schemas/TarifasDto"
       required:
       - numero
       - planta
       - plazas
-      - tarifas
       - tipoId
     HabitacionDto:
       type: object
-      description: Habitación concreta del hotel.
+      description: Habitación concreta del hotel. Su precio es el de su tipo (tipo.tarifas).
       properties:
         id:
           type: integer
@@ -2255,6 +2393,7 @@ components:
           example: 2
         tipo:
           $ref: "#/components/schemas/TipoHabitacionDto"
+          description: "Tipo de la habitación, con sus tarifas por temporada."
         plazas:
           type: integer
           format: int32
@@ -2269,9 +2408,6 @@ components:
         activa:
           type: boolean
           description: "Si es false, no aparece en la web ni se puede reservar (RF-28)."
-        tarifas:
-          $ref: "#/components/schemas/TarifasDto"
-          description: Precio por noche en cada temporada.
         fotos:
           type: array
           items:
@@ -2348,6 +2484,69 @@ components:
           - CLIENTE
           - RECEPCION
           - WEBMASTER
+    TemporadaDto:
+      type: object
+      description: "Temporada (baja, media o alta) con los periodos de fechas que\
+        \ abarca. El precio de cada noche u hora es la tarifa de la temporada de su\
+        \ fecha (RF-16)."
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 3
+        nivel:
+          type: string
+          enum:
+          - BAJA
+          - MEDIA
+          - ALTA
+        nombre:
+          type: string
+          example: Temporada alta
+        periodos:
+          type: array
+          description: "Periodos de fechas, ordenados."
+          items:
+            $ref: "#/components/schemas/PeriodoTemporadaDto"
+    TarifaDto:
+      type: object
+      description: "Precio de un tipo de habitación (por noche) o de una sala (por\
+        \ hora) en una temporada. Lleva tipoHabitacionId o salaId, nunca ambos."
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 4
+        temporadaId:
+          type: integer
+          format: int64
+          example: 1
+        temporada:
+          type: string
+          enum:
+          - BAJA
+          - MEDIA
+          - ALTA
+        tipoHabitacionId:
+          type: integer
+          format: int64
+          description: Tipo de habitación; nulo si es de una sala.
+          example: 3
+        salaId:
+          type: integer
+          format: int64
+          description: Sala; nulo si es de un tipo de habitación.
+          example: null
+        precio:
+          type: number
+          example: 95.0
+        unidad:
+          type: string
+          description: "NOCHE en los tipos de habitación, HORA en las salas."
+          enum:
+          - NOCHE
+          - PERSONA
+          - HORA
     DisponibilidadSalas:
       type: object
       description: "Resultado de la búsqueda de salas libres, ordenado por precio."
