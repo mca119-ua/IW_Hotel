@@ -12,7 +12,9 @@ Escribidnos para pedir acceso a otros datos, avisar de un error o acordar cambio
 
 | | |
 |---|---|
-| URL base | `http://localhost:8080/api/v1` (de momento, en local; os avisaremos de la URL pública al desplegar) |
+| URL base | `https://hotel-imperial-api.onrender.com/api/v1` |
+| Probarla en el navegador | Swagger UI en <https://hotel-imperial-api.onrender.com/swagger-ui.html> («Try it out» en cada operación) |
+| Primera petición | El servidor se duerme tras 15 minutos sin uso: si tarda, la primera respuesta puede llegar en **alrededor de un minuto**; las siguientes son inmediatas |
 | Autenticación | **Ninguna.** Todas las operaciones de esta guía son `GET` públicos: sin token ni clave |
 | CORS | Abierto a cualquier origen: se puede llamar desde el navegador de vuestra web |
 | Formato | JSON en UTF-8. Errores en `application/problem+json` (RFC 9457) |
@@ -25,14 +27,14 @@ Escribidnos para pedir acceso a otros datos, avisar de un error o acordar cambio
 El caso típico es **buscar disponibilidad para unas fechas y mostrar los resultados**:
 
 1. **Buscar** con `GET /disponibilidad/habitaciones` o `GET /disponibilidad/salas`. Cada resultado ya trae todo lo necesario para mostrarlo: nombre, descripción, capacidad, precio total, desglose y foto.
-2. **Mostrar las fotos** anteponiendo la dirección del servidor a su campo `url` (por ejemplo, `http://localhost:8080` + `/api/v1/fotos/53/imagen`). Se puede usar directamente en `<img src>`.
+2. **Mostrar las fotos** anteponiendo la dirección del servidor a su campo `url` (por ejemplo, `https://hotel-imperial-api.onrender.com` + `/api/v1/fotos/53/imagen`). Se puede usar directamente en `<img src>`.
 3. **Opcional**: consultar el catálogo completo (tipos de habitación, salas, tarifas, suplementos y temporadas) para montar filtros o fichas.
 
 **Cómo se calcula el precio**: depende del **tipo de habitación** (o de la sala) y de la **temporada** (baja, media o alta). Cada noche se cobra a la tarifa del tipo en la temporada de esa fecha; las salas, por horas a la tarifa de la sala.
 
 ```js
 // Ejemplo desde el navegador
-const r = await fetch('http://localhost:8080/api/v1/disponibilidad/habitaciones'
+const r = await fetch('https://hotel-imperial-api.onrender.com/api/v1/disponibilidad/habitaciones'
   + '?entrada=2027-06-29&salida=2027-07-02&huespedes=2');
 const datos = await r.json();
 if (!r.ok) throw new Error(datos.detail);          // los errores traen el motivo en "detail"

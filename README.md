@@ -128,11 +128,12 @@ El backend expone una API REST en `/api/v1`: catálogo del hotel (habitaciones, 
 |---|---|
 | Guía de interoperación (para otros grupos) | [docs/API-interoperacion.md](docs/API-interoperacion.md) · [OpenAPI](docs/api/openapi-interoperacion.yaml) |
 | Documentación completa de la API (equipo) | [docs/API.md](docs/API.md) · [OpenAPI](docs/api/openapi.yaml) |
-| Swagger UI (con el backend arrancado) | http://localhost:8080/swagger-ui.html |
+| API publicada (Render) | https://hotel-imperial-api.onrender.com/api/v1 · [Swagger UI](https://hotel-imperial-api.onrender.com/swagger-ui.html) |
+| Swagger UI en local (con el backend arrancado) | http://localhost:8080/swagger-ui.html |
 
 ## Despliegue (API pública en Render)
 
-La API está pensada para desplegarse en [Render](https://render.com) con el plan gratuito, desde la rama `develop`. Lo describe [render.yaml](render.yaml): una base de datos PostgreSQL y un servicio web que construye la imagen de [backend/Dockerfile](backend/Dockerfile). Solo se despliega la API, no el frontend.
+La API está **publicada en <https://hotel-imperial-api.onrender.com>** (Swagger en <https://hotel-imperial-api.onrender.com/swagger-ui.html>). Se despliega en [Render](https://render.com) con el plan gratuito, desde la rama `develop`. Lo describe [render.yaml](render.yaml): una base de datos PostgreSQL y un servicio web que construye la imagen de [backend/Dockerfile](backend/Dockerfile). Solo se despliega la API, no el frontend.
 
 **Datos de la API desplegada**: el esquema y el catálogo de prueba, **sin las cuentas de prueba** (su contraseña es pública). El único usuario es un webmaster cuyo correo y contraseña se definen en Render con variables de entorno, y que no se publican.
 
