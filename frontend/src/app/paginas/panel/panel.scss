@@ -1,0 +1,80 @@
+:host {
+  display: block;
+  padding-block: 2rem 3rem;
+}
+
+.zona {
+  margin: 0 0 0.25rem;
+  color: var(--color-dorado);
+  font-size: 0.85rem;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+h1 {
+  font-size: 2.5rem;
+}
+
+.subtitulo {
+  margin: 0 0 2rem;
+  color: var(--color-gris);
+
+  &::first-letter {
+    text-transform: uppercase;
+  }
+}
+
+.accesos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.acceso {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  height: 100%;
+  padding: 1.25rem 1.4rem;
+  border: 1px solid var(--color-borde);
+  border-radius: 10px;
+  background: #fff;
+  color: var(--color-texto);
+  text-decoration: none;
+
+  &:hover {
+    border-color: var(--color-dorado);
+    box-shadow: 0 4px 14px rgb(0 0 0 / 0.08);
+
+    .titulo {
+      text-decoration: underline;
+    }
+  }
+}
+
+.titulo {
+  color: var(--color-marino);
+  font-family: var(--fuente-titulos);
+  font-size: 1.3rem;
+}
+
+.descripcion {
+  color: var(--color-gris);
+  font-size: 0.95rem;
+}
+
+/* Texto además del color (RNF-09) */
+.proximamente {
+  align-self: flex-start;
+  margin-top: auto;
+  padding: 0.15rem 0.55rem;
+  border-radius: 999px;
+  background: var(--color-dorado-claro);
+  color: #5a4612;
+  font-size: 0.8rem;
+  font-weight: 600;
+}

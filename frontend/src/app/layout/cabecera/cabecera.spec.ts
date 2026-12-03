@@ -58,6 +58,20 @@ describe('Cabecera', () => {
     expect(html.querySelector('#menu-cuenta')).toBeNull();
   });
 
+  it('el menú del webmaster ofrece las tres zonas (RNF-02)', async () => {
+    TestBed.inject(AuthService).iniciarSesion('elena@hotel.example', 'secreta', false).subscribe();
+    http.expectOne(API_TOKEN).flush(respuestaToken(false, { ...LUCIA, nombre: 'Elena', rol: 'WEBMASTER' }));
+    const fixture = TestBed.createComponent(Cabecera);
+    await fixture.whenStable();
+    const html = fixture.nativeElement as HTMLElement;
+
+    html.querySelector<HTMLButtonElement>('.usuario')!.click();
+    TestBed.tick();
+
+    const opciones = [...html.querySelectorAll('#menu-cuenta li')].map((li) => li.textContent?.trim());
+    expect(opciones).toEqual(['Administración', 'Recepción', 'Mi cuenta', 'Cerrar sesión']);
+  });
+
   it('cerrar sesión avisa al servidor y lleva al acceso con el mensaje «Has cerrado sesión»', async () => {
     const html = await conSesion();
     const navegar = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);

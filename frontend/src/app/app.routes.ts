@@ -1,9 +1,13 @@
 import { Route, Routes } from '@angular/router';
+import { AccesoDenegado } from './paginas/acceso-denegado/acceso-denegado';
 import { EnConstruccion } from './paginas/en-construccion/en-construccion';
 import { Estado } from './paginas/estado/estado';
 import { IniciarSesion } from './paginas/iniciar-sesion/iniciar-sesion';
 import { Inicio } from './paginas/inicio/inicio';
 import { NoEncontrada } from './paginas/no-encontrada/no-encontrada';
+import { Area, AREAS, Panel } from './paginas/panel/panel';
+import { Rol } from './seguridad/auth.modelos';
+import { conRol } from './seguridad/guards';
 
 const HOTEL = 'Hotel Imperial';
 
@@ -12,7 +16,25 @@ function pendiente(path: string, titulo: string): Route {
   return { path, component: EnConstruccion, title: `${titulo} · ${HOTEL}`, data: { titulo } };
 }
 
+/**
+ * Zona privada de un rol (RF-03, RF-13): su panel y sus secciones, todas protegidas por el mismo guard.
+ * Las secciones son, de momento, las «Próximamente» del panel.
+ */
+function zonaPrivada(path: string, area: Area, rol: Rol): Route {
+  const config = AREAS[area];
+  const secciones = config.accesos
+    .filter((a) => a.ruta.startsWith(`/${path}/`))
+    .map((a) => pendiente(a.ruta.slice(path.length + 2), a.titulo));
+  return {
+    path,
+    canActivate: [conRol(rol)],
+    canActivateChild: [conRol(rol)],
+    children: [{ path: '', component: Panel, title: `${config.nombre} · ${HOTEL}`, data: { area } }, ...secciones],
+  };
+}
+
 export const routes: Routes = [
+  // ───────────── Web pública: accesible sin iniciar sesión (RF-12) ─────────────
   { path: '', component: Inicio, title: HOTEL },
   pendiente('habitaciones', 'Habitaciones'),
   pendiente('salas', 'Salas de conferencias'),
@@ -24,10 +46,13 @@ export const routes: Routes = [
   pendiente('aviso-legal', 'Aviso legal'),
   pendiente('privacidad', 'Política de privacidad'),
   pendiente('cookies', 'Política de cookies'),
-  // Paneles de cada rol (RF-13): el control de acceso y su contenido llegan en #11
-  pendiente('mi-cuenta', 'Mi cuenta'),
-  pendiente('recepcion', 'Recepción'),
-  pendiente('admin', 'Administración'),
   { path: 'estado', component: Estado, title: `Estado del sistema · ${HOTEL}` },
+
+  // ───────────── Zonas privadas, por rol (RNF-02, RNF-04) ─────────────
+  zonaPrivada('mi-cuenta', 'cliente', 'CLIENTE'),
+  zonaPrivada('recepcion', 'recepcion', 'RECEPCION'),
+  zonaPrivada('admin', 'admin', 'WEBMASTER'),
+  { path: 'acceso-denegado', component: AccesoDenegado, title: `Acceso denegado · ${HOTEL}` },
+
   { path: '**', component: NoEncontrada, title: `Página no encontrada · ${HOTEL}` },
 ];

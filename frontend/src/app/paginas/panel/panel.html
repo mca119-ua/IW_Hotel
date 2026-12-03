@@ -1,0 +1,17 @@
+<p class="zona">{{ config().nombre }}</p>
+<h1>Hola, {{ usuario()?.nombre }}</h1>
+<p class="subtitulo">Hoy es {{ hoy }}. {{ config().descripcion }}</p>
+
+<ul class="accesos">
+  @for (acceso of config().accesos; track acceso.ruta) {
+    <li>
+      <a [routerLink]="acceso.ruta" class="acceso">
+        <span class="titulo">{{ acceso.titulo }}</span>
+        <span class="descripcion">{{ acceso.descripcion }}</span>
+        @if (!acceso.disponible) {
+          <span class="proximamente">Próximamente</span>
+        }
+      </a>
+    </li>
+  }
+</ul>
