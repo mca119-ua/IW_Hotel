@@ -8,11 +8,11 @@ API del sitio web del Hotel Imperial (Ingeniería Web). Expone el catálogo del 
 
 | | |
 |---|---|
-| URL base | `http://localhost:8080/api/v1` |
+| URL base | Publicada: `https://hotel-imperial-api.onrender.com/api/v1` · En local: `http://localhost:8080/api/v1` |
 | Formato | JSON (UTF-8). Errores en `application/problem+json` (RFC 9457) |
 | Autenticación | Token JWT en la cabecera `Authorization: Bearer <token>` (solo para escribir) |
 | Especificación OpenAPI 3 | Completa: [`docs/api/openapi.yaml`](api/openapi.yaml) · Interoperación: [`docs/api/openapi-interoperacion.yaml`](api/openapi-interoperacion.yaml) (se pueden abrir en <https://editor.swagger.io>) |
-| Documentación interactiva | Swagger UI en `http://localhost:8080/swagger-ui.html` con el backend arrancado (selector arriba a la derecha: «Interoperación» o «Completa») |
+| Documentación interactiva | Swagger UI en <https://hotel-imperial-api.onrender.com/swagger-ui.html> (o `http://localhost:8080/swagger-ui.html` en local). Selector arriba a la derecha: «Interoperación» o «Completa» |
 | CORS | Abierto a cualquier origen (sin cookies), para que la usen otras webs |
 
 ## Índice
@@ -32,7 +32,7 @@ API del sitio web del Hotel Imperial (Ingeniería Web). Expone el catálogo del 
 ## 1. Cómo probarla
 
 1. Arrancar la base de datos y el backend como indica el [README](../README.md) (`docker compose up -d` y `mvnw spring-boot:run` en `backend/`).
-2. Abrir **http://localhost:8080/swagger-ui.html**. Cada operación tiene el botón *Try it out*.
+2. Abrir **http://localhost:8080/swagger-ui.html** (o la API publicada, <https://hotel-imperial-api.onrender.com/swagger-ui.html>; ahí no existen las cuentas de prueba, solo el webmaster del despliegue). Cada operación tiene el botón *Try it out*.
 3. Para las operaciones protegidas: ejecutar `POST /api/v1/auth/token` con una cuenta de prueba, copiar `accessToken`, pulsar **Authorize** (arriba a la derecha) y pegarlo.
 
 Cuentas de los datos de prueba (contraseña de todas: `Imperial2026!`):
