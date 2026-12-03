@@ -30,10 +30,33 @@
           </li>
         }
       </ul>
-      <ul class="cuenta">
-        <li><a routerLink="/iniciar-sesion" (click)="cerrarMenu()">Iniciar sesión</a></li>
-        <li><a class="boton" routerLink="/registro" (click)="cerrarMenu()">Registrarse</a></li>
-      </ul>
+      @if (auth.usuario(); as usuario) {
+        <div class="cuenta-usuario">
+          <button
+            type="button"
+            class="usuario"
+            aria-haspopup="true"
+            aria-controls="menu-cuenta"
+            [attr.aria-expanded]="cuentaAbierta()"
+            (click)="alternarCuenta()"
+          >
+            <span class="inicial" aria-hidden="true">{{ inicial() }}</span>
+            {{ usuario.nombre }}
+            <span aria-hidden="true">▾</span>
+          </button>
+          @if (cuentaAbierta()) {
+            <ul id="menu-cuenta" class="menu-cuenta">
+              <li><a [routerLink]="auth.panel()" (click)="cerrarMenu()">Mi cuenta</a></li>
+              <li><button type="button" (click)="cerrarSesion()">Cerrar sesión</button></li>
+            </ul>
+          }
+        </div>
+      } @else {
+        <ul class="cuenta">
+          <li><a routerLink="/iniciar-sesion" (click)="cerrarMenu()">Iniciar sesión</a></li>
+          <li><a class="boton" routerLink="/registro" (click)="cerrarMenu()">Registrarse</a></li>
+        </ul>
+      }
     </nav>
   </div>
 </header>

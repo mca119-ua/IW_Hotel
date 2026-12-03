@@ -66,6 +66,75 @@ a.activo {
   color: var(--color-marino-oscuro);
 }
 
+/* Menú de la cuenta del usuario con la sesión iniciada */
+.cuenta-usuario {
+  position: relative;
+}
+
+.usuario {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.5rem;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover,
+  &[aria-expanded='true'] {
+    background: rgb(255 255 255 / 0.1);
+  }
+}
+
+.inicial {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--color-dorado-claro);
+  color: var(--color-marino-oscuro);
+}
+
+.menu-cuenta {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 0.4rem);
+  right: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  min-width: 12rem;
+  padding: 0.35rem 0;
+  border: 1px solid var(--color-borde);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.15);
+
+  a,
+  button {
+    display: block;
+    width: 100%;
+    padding: 0.6rem 1rem;
+    border: 0;
+    background: none;
+    color: var(--color-marino);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--color-gris-claro);
+      color: var(--color-marino);
+      text-decoration: underline;
+    }
+  }
+}
+
 .menu-boton {
   display: none;
   padding: 0.5rem 0.75rem;
