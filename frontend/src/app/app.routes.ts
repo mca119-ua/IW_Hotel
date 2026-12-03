@@ -4,6 +4,9 @@ import { EnConstruccion } from './paginas/en-construccion/en-construccion';
 import { Estado } from './paginas/estado/estado';
 import { IniciarSesion } from './paginas/iniciar-sesion/iniciar-sesion';
 import { Inicio } from './paginas/inicio/inicio';
+import { AvisoLegal } from './paginas/legal/aviso-legal';
+import { Cookies } from './paginas/legal/cookies';
+import { Privacidad } from './paginas/legal/privacidad';
 import { NoEncontrada } from './paginas/no-encontrada/no-encontrada';
 import { Area, AREAS, Panel } from './paginas/panel/panel';
 import { Rol } from './seguridad/auth.modelos';
@@ -43,9 +46,9 @@ export const routes: Routes = [
   { path: 'iniciar-sesion', component: IniciarSesion, title: `Iniciar sesión · ${HOTEL}` },
   pendiente('recuperar-contrasena', 'Recuperar acceso'),
   pendiente('registro', 'Registrarse'),
-  pendiente('aviso-legal', 'Aviso legal'),
-  pendiente('privacidad', 'Política de privacidad'),
-  pendiente('cookies', 'Política de cookies'),
+  { path: 'aviso-legal', component: AvisoLegal, title: `Aviso legal · ${HOTEL}` },
+  { path: 'privacidad', component: Privacidad, title: `Política de privacidad · ${HOTEL}` },
+  { path: 'cookies', component: Cookies, title: `Política de cookies · ${HOTEL}` },
   { path: 'estado', component: Estado, title: `Estado del sistema · ${HOTEL}` },
 
   // ───────────── Zonas privadas, por rol (RNF-02, RNF-04) ─────────────
