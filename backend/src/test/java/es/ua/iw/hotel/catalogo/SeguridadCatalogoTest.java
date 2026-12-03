@@ -32,6 +32,7 @@ import es.ua.iw.hotel.modelo.NivelTemporada;
 import es.ua.iw.hotel.modelo.Rol;
 import es.ua.iw.hotel.seguridad.Roles;
 import es.ua.iw.hotel.seguridad.SeguridadConfig;
+import es.ua.iw.hotel.seguridad.SesionService;
 
 /** Autorizacion por rol y formato de errores, sin base de datos (servicios simulados). */
 @WebMvcTest({ TemporadaController.class, TipoHabitacionController.class, HabitacionController.class })
@@ -43,6 +44,10 @@ class SeguridadCatalogoTest {
 
     @Autowired
     private MockMvc mvc;
+
+    /** La configuracion de seguridad valida la sesion de cada token (#9). */
+    @MockitoBean
+    private SesionService sesiones;
 
     @MockitoBean
     private TemporadaService temporadas;

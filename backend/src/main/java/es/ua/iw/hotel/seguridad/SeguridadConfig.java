@@ -18,6 +18,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
@@ -76,7 +77,8 @@ public class SeguridadConfig {
             throws IOException {
         res.setHeader("WWW-Authenticate", "Bearer");
         escribirProblema(res, HttpStatus.UNAUTHORIZED, "No autenticado",
-                "Falta el token de acceso o no es válido. Obtén uno con POST /api/v1/auth/token.");
+                "Falta el token de acceso, no es válido o su sesión se ha cerrado o ha caducado. "
+                        + "Obtén uno con POST /api/v1/auth/token.");
     }
 
     private static void accesoDenegado(HttpServletRequest req, HttpServletResponse res, Exception e)
@@ -116,10 +118,12 @@ public class SeguridadConfig {
         return NimbusJwtEncoder.withSecretKey(clave).algorithm(MacAlgorithm.HS256).build();
     }
 
+    /** Ademas de la firma, el emisor y la caducidad, cada token debe tener su sesion abierta (#9). */
     @Bean
-    JwtDecoder jwtDecoder(SecretKey clave) {
+    JwtDecoder jwtDecoder(SecretKey clave, SesionService sesiones) {
         NimbusJwtDecoder decoder = NimbusJwtDecoder.withSecretKey(clave).macAlgorithm(MacAlgorithm.HS256).build();
-        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(TokenService.EMISOR));
+        decoder.setJwtValidator(new DelegatingOAuth2TokenValidator<>(
+                JwtValidators.createDefaultWithIssuer(TokenService.EMISOR), new SesionValidador(sesiones)));
         return decoder;
     }
 

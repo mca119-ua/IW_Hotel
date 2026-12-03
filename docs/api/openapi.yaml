@@ -24,8 +24,6 @@ tags:
   description: "Habitaciones concretas del hotel, con sus tarifas y fotos."
 - name: Suplementos
   description: Regímenes de habitación y servicios de sala (O-2).
-- name: Autenticación
-  description: Obtener un token de acceso para las operaciones protegidas.
 - name: Tarifas
   description: "Precio de cada tipo de habitación (por noche) y de cada sala (por\
     \ hora) en cada temporada (RF-11, RF-16). Se cambian en /tipos-habitacion/{id}/tarifas\
@@ -49,6 +47,10 @@ tags:
 - name: Temporadas
   description: "Temporadas baja, media y alta, y los periodos de fechas de cada una.\
     \ El precio de cada noche u hora es la tarifa de la temporada de su fecha (RF-16)."
+- name: Autenticación
+  description: "Iniciar y cerrar sesión. Cada token pertenece a una sesión: deja de\
+    \ valer al cerrarla, al caducar o, sin «Recordarme», tras un tiempo sin actividad\
+    \ (RNF-06)."
 paths:
   /api/v1/tipos-habitacion/{id}:
     get:
@@ -1668,10 +1670,11 @@ paths:
     post:
       tags:
       - Autenticación
-      summary: Obtener un token de acceso
-      description: "Devuelve un JWT para un usuario con la cuenta activada. Si el\
-        \ correo no existe, la contraseña es incorrecta o la cuenta no está activa,\
-        \ el error es el mismo (RNF-07)."
+      summary: Iniciar sesión
+      description: "Abre una sesión y devuelve su token (JWT). Con «recordar» la sesió\
+        n dura 30 días; sin él, dura unas horas y se cierra tras un tiempo sin actividad.\
+        \ Si el correo no existe, la contraseña es incorrecta o la cuenta no está\
+        \ activa, el error es el mismo (RNF-07)."
       operationId: token
       requestBody:
         content:
@@ -1681,7 +1684,7 @@ paths:
         required: true
       responses:
         "200":
-          description: Token emitido
+          description: Sesión abierta y token emitido
           content:
             '*/*':
               schema:
@@ -1698,6 +1701,31 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/auth/logout:
+    post:
+      tags:
+      - Autenticación
+      summary: Cerrar sesión
+      description: "Cierra la sesión del token enviado: a partir de ese momento el\
+        \ token devuelve 401."
+      operationId: logout
+      responses:
+        "204":
+          description: Sesión cerrada
+        "401":
+          description: Sin token o con un token que ya no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Datos no válidos (ver «errores»)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
   /api/v1/temporadas:
     get:
       tags:
@@ -1948,8 +1976,9 @@ paths:
     get:
       tags:
       - Autenticación
-      summary: Usuario del token
-      description: Datos del usuario al que pertenece el token enviado.
+      summary: Usuario de la sesión
+      description: "Datos del usuario al que pertenece el token, con su rol y el estado\
+        \ de su cuenta."
       operationId: yo
       responses:
         "200":
@@ -2442,9 +2471,32 @@ components:
           type: string
           example: Imperial2026!
           minLength: 1
+        recordar:
+          type: boolean
+          description: "«Recordarme 30 días»: la sesión dura 30 días y no se cierra\
+            \ por inactividad. Por defecto, false."
       required:
       - email
       - password
+    SesionInfo:
+      type: object
+      description: "Datos de la sesión abierta, para que la web sepa cuándo caduca\
+        \ y si se cierra por inactividad."
+      properties:
+        recordar:
+          type: boolean
+          description: Si se marcó «Recordarme 30 días».
+        caducaEn:
+          type: string
+          format: date-time
+          description: Cuándo caduca la sesión (y el token).
+          example: 2026-12-03T18:30:00Z
+        inactividadMaximaSegundos:
+          type: integer
+          format: int64
+          description: Segundos sin actividad tras los que se cierra la sesión; nulo
+            con «Recordarme» (RNF-06). La web debe avisar un minuto antes.
+          example: 1800
     TokenRespuesta:
       type: object
       description: "Token de acceso. Se envía en la cabecera «Authorization: Bearer\
@@ -2452,20 +2504,23 @@ components:
       properties:
         accessToken:
           type: string
-          description: JWT firmado (HS256).
+          description: "JWT firmado (HS256), ligado a la sesión abierta."
         tokenType:
           type: string
           example: Bearer
         expiresIn:
           type: integer
           format: int64
-          description: Segundos de validez del token.
-          example: 3600
+          description: Segundos de validez del token (los mismos que la sesión).
+          example: 28800
         usuario:
           $ref: "#/components/schemas/UsuarioActual"
+        sesion:
+          $ref: "#/components/schemas/SesionInfo"
     UsuarioActual:
       type: object
-      description: Datos básicos del usuario autenticado.
+      description: Datos básicos del usuario autenticado. El rol sirve para llevarlo
+        a su panel.
       properties:
         id:
           type: integer
@@ -2486,6 +2541,13 @@ components:
           - CLIENTE
           - RECEPCION
           - WEBMASTER
+        estado:
+          type: string
+          description: Estado de la cuenta.
+          enum:
+          - PENDIENTE_ACTIVACION
+          - ACTIVO
+          - DESACTIVADO
     TemporadaDto:
       type: object
       description: "Temporada (baja, media o alta) con los periodos de fechas que\
