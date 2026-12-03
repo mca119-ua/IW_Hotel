@@ -20,13 +20,17 @@ IW_Hotel/
 │   └── src/main/resources/
 │       ├── application.properties
 │       ├── db/migration/      migraciones Flyway (V1__esquema_inicial.sql, V2__..., ...)
-│       └── db/seed/           datos de prueba (R__datos_de_prueba.sql)
+│       ├── db/catalogo/       catálogo de prueba (también en la API desplegada)
+│       └── db/seed/           cuentas, bloqueos y reservas de prueba (solo en local)
+│   ├── Dockerfile             imagen de la API para el despliegue
+│   └── arranque.sh            arranque de la imagen (convierte la conexión de Render a JDBC)
 ├── frontend/             aplicación Angular
 │   ├── src/app/layout/        cabecera y pie del layout principal
 │   ├── src/app/paginas/       una carpeta por página
 │   └── proxy.conf.json        /api → http://localhost:8080 en desarrollo
 ├── docs/                 especificación, planificación, diagramas (Mermaid) y mockups
 ├── docker-compose.yml    PostgreSQL + Adminer
+├── render.yaml           despliegue de la API en Render (Blueprint)
 └── README.md
 ```
 
@@ -90,7 +94,10 @@ El esquema lo crea **Flyway** al arrancar el backend, a partir de los scripts de
 
 ## Datos de prueba (seeds)
 
-La primera vez que arranca el backend sobre una base de datos vacía se carga `db/seed/R__datos_de_prueba.sql`: usuarios, 40 habitaciones, 3 salas, temporadas, tarifas, suplementos, instalaciones, bloqueos, reservas y pagos, según los mockups. Las fechas de reservas y bloqueos son relativas al día de la carga.
+La primera vez que arranca el backend sobre una base de datos vacía se cargan, según los mockups:
+
+- `db/catalogo/R__catalogo_de_prueba.sql`: 40 habitaciones, 3 salas, periodos de temporada, tarifas, suplementos e instalaciones. También se carga en la API desplegada.
+- `db/seed/R__datos_de_prueba.sql`: usuarios, bloqueos, reservas y pagos. Solo en local. Las fechas de reservas y bloqueos son relativas al día de la carga.
 
 Cuentas de prueba (contraseña de todas: `Imperial2026!`). En la web todavía no hay pantalla de inicio de sesión; con la API se obtiene un token (ver [API REST](#api-rest)).
 
@@ -100,7 +107,7 @@ Cuentas de prueba (contraseña de todas: `Imperial2026!`). En la web todavía no
 | Recepción | `maria.gil@hotelimperial.example` |
 | Cliente | `lucia.martinez@example.com` |
 
-- El seed solo carga datos si no hay usuarios. Para recargarlo (por ejemplo, tras cambiarlo o para actualizar las fechas): `docker compose down -v`, `docker compose up -d` y arrancar el backend.
+- El catálogo solo se carga si no hay espacios, y el resto si no hay usuarios. Para recargarlo (por ejemplo, tras cambiarlo o para actualizar las fechas): `docker compose down -v`, `docker compose up -d` y arrancar el backend.
 - Para arrancar sin datos de prueba: variable de entorno `FLYWAY_LOCATIONS=classpath:db/migration`, sobre una base de datos nueva.
 
 ## Comprobación del entorno («hola mundo»)
@@ -122,6 +129,50 @@ El backend expone una API REST en `/api/v1`: catálogo del hotel (habitaciones, 
 | Guía de interoperación (para otros grupos) | [docs/API-interoperacion.md](docs/API-interoperacion.md) · [OpenAPI](docs/api/openapi-interoperacion.yaml) |
 | Documentación completa de la API (equipo) | [docs/API.md](docs/API.md) · [OpenAPI](docs/api/openapi.yaml) |
 | Swagger UI (con el backend arrancado) | http://localhost:8080/swagger-ui.html |
+
+## Despliegue (API pública en Render)
+
+La API está pensada para desplegarse en [Render](https://render.com) con el plan gratuito, desde la rama `develop`. Lo describe [render.yaml](render.yaml): una base de datos PostgreSQL y un servicio web que construye la imagen de [backend/Dockerfile](backend/Dockerfile). Solo se despliega la API, no el frontend.
+
+**Datos de la API desplegada**: el esquema y el catálogo de prueba, **sin las cuentas de prueba** (su contraseña es pública). El único usuario es un webmaster cuyo correo y contraseña se definen en Render con variables de entorno, y que no se publican.
+
+### Primera vez
+
+1. Entrar en https://dashboard.render.com con la cuenta de GitHub y dar acceso al repositorio.
+2. **New → Blueprint**, elegir este repositorio y la rama `develop`. Render lee `render.yaml`.
+3. Rellenar las variables que pide:
+   - `HOTEL_WEBMASTER_EMAIL`: correo del webmaster de la API desplegada.
+   - `HOTEL_WEBMASTER_PASSWORD`: su contraseña (al menos 12 caracteres). No se publica en ningún sitio.
+4. **Apply**. La primera construcción tarda unos minutos. Al terminar, el servicio `hotel-imperial-api` tiene una URL `https://….onrender.com`: la API está en `/api/v1` y Swagger en `/swagger-ui.html`.
+
+Cada cambio que entra en `develop` se vuelve a desplegar solo.
+
+### Variables de entorno
+
+| Variable | Valor |
+|---|---|
+| `SPRING_PROFILES_ACTIVE` | `prod` (sin cuentas de prueba, detalles de salud ocultos) |
+| `DATABASE_URL` | La conexión a la BD, que pone Render. En otro hosting se pueden usar `DB_URL`, `DB_USER` y `DB_PASSWORD` |
+| `HOTEL_JWT_SECRETO` | Secreto de los tokens; Render lo genera |
+| `HOTEL_WEBMASTER_EMAIL` / `HOTEL_WEBMASTER_PASSWORD` | Cuenta del webmaster. Al cambiar la contraseña y volver a desplegar, se actualiza |
+| `HOTEL_URL_PUBLICA` | Opcional: URL pública para Swagger. En Render se toma sola de `RENDER_EXTERNAL_URL` |
+
+### Limitaciones del plan gratuito
+
+- El servicio **se duerme tras 15 minutos sin peticiones**; la siguiente tarda alrededor de un minuto en responder.
+- La **base de datos gratuita caduca a los 30 días** (Render la borra 14 días después). Para seguir, crear otra desde el panel y volver a aplicar el Blueprint, o usar otro PostgreSQL definiendo `DATABASE_URL`. Al arrancar sobre una BD vacía, Flyway crea el esquema y carga el catálogo.
+- Las fotos subidas se guardan en la base de datos, así que no se pierden al dormirse o redesplegar el servicio.
+
+### Probar la imagen en local
+
+`ash
+docker build -t hotel-api backend
+docker run --rm -p 10000:10000 -e PORT=10000 \
+  -e DATABASE_URL=postgresql://hotel:hotel@host.docker.internal:5432/hotel \
+  -e HOTEL_JWT_SECRETO=un-secreto-de-al-menos-32-caracteres-para-probar \
+  -e HOTEL_WEBMASTER_EMAIL=webmaster@prueba.example -e HOTEL_WEBMASTER_PASSWORD=una-clave-larga \
+  hotel-api
+`
 
 ## Pruebas
 

@@ -9,6 +9,7 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 import org.springdoc.core.customizers.GlobalOpenApiCustomizer;
+import org.springframework.beans.factory.annotation.Value;
 import org.springdoc.core.models.GroupedOpenApi;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -65,7 +66,7 @@ public class OpenApiConfig {
     private static final Pattern REFERENCIA_ESQUEMA = Pattern.compile("#/components/schemas/([\\w.-]+)");
 
     @Bean
-    OpenAPI apiHotel() {
+    OpenAPI apiHotel(@Value("${hotel.api.url-publica:}") String urlPublica) {
         return new OpenAPI()
                 .info(new Info()
                         .title("API del Hotel Imperial")
@@ -85,7 +86,7 @@ public class OpenApiConfig {
 
                                 Documentación completa con ejemplos: `docs/API.md` en el repositorio.""")
                         .contact(new Contact().name(CONTACTO_NOMBRE).email(CONTACTO_EMAIL)))
-                .servers(List.of(new Server().url("http://localhost:8080").description("Desarrollo local")))
+                .servers(servidores(urlPublica))
                 .components(new Components()
                         .addSecuritySchemes(ESQUEMA_SEGURIDAD, new SecurityScheme()
                                 .type(SecurityScheme.Type.HTTP)
@@ -229,6 +230,15 @@ public class OpenApiConfig {
 
     private static List<String> referencias(String json) {
         return REFERENCIA_ESQUEMA.matcher(json).results().map(m -> m.group(1)).toList();
+    }
+
+    /** La API publicada (si se ha configurado su URL) y la local. */
+    private static List<Server> servidores(String urlPublica) {
+        Server local = new Server().url("http://localhost:8080").description("Desarrollo local");
+        if (urlPublica == null || urlPublica.isBlank()) {
+            return List.of(local);
+        }
+        return List.of(new Server().url(urlPublica.strip().replaceAll("/+$", "")).description("API publicada"), local);
     }
 
     private static void anadirRespuesta(Operation op, String codigo, String descripcion) {

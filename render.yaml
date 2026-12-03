@@ -1,0 +1,39 @@
+# Despliegue de la API del Hotel Imperial en Render (Blueprint).
+# En Render: New → Blueprint → elegir este repositorio. Crea la base de datos y el servicio web.
+# Pasos completos en la seccion «Despliegue» del README.
+
+databases:
+  - name: hotel-imperial-db
+    plan: free                 # caduca a los 30 dias: ver el README para recrearla o usar otra BD
+    region: frankfurt
+    databaseName: hotel
+    user: hotel
+    postgresMajorVersion: "17" # la misma version que en local (docker-compose.yml)
+    ipAllowList: []            # solo accesible desde los servicios de Render, no desde internet
+
+services:
+  - type: web
+    name: hotel-imperial-api
+    runtime: docker
+    plan: free                 # se duerme tras 15 min sin peticiones; la primera tarda ~1 min en responder
+    region: frankfurt
+    branch: develop
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /actuator/health
+    autoDeployTrigger: commit  # se vuelve a desplegar con cada cambio en develop
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: DATABASE_URL
+        fromDatabase:
+          name: hotel-imperial-db
+          property: connectionString
+      - key: HOTEL_JWT_SECRETO
+        generateValue: true
+      # Se piden en el panel de Render al crear el Blueprint (no se guardan en el repositorio)
+      - key: HOTEL_WEBMASTER_EMAIL
+        sync: false
+      - key: HOTEL_WEBMASTER_PASSWORD
+        sync: false
+      # La URL publica (para Swagger) la da Render en RENDER_EXTERNAL_URL: no hace falta definirla
