@@ -1,6 +1,7 @@
 import { Route, Routes } from '@angular/router';
 import { AccesoDenegado } from './paginas/acceso-denegado/acceso-denegado';
 import { Contacto } from './paginas/contacto/contacto';
+import { Disponibilidad } from './paginas/disponibilidad/disponibilidad';
 import { EnConstruccion } from './paginas/en-construccion/en-construccion';
 import { Estado } from './paginas/estado/estado';
 import { IniciarSesion } from './paginas/iniciar-sesion/iniciar-sesion';
@@ -43,7 +44,7 @@ export const routes: Routes = [
   pendiente('habitaciones', 'Habitaciones'),
   pendiente('salas', 'Salas de conferencias'),
   pendiente('instalaciones', 'Instalaciones'),
-  pendiente('disponibilidad', 'Disponibilidad'),
+  { path: 'disponibilidad', component: Disponibilidad, title: `Disponibilidad · ${HOTEL}` },
   { path: 'contacto', component: Contacto, title: `Contacto · ${HOTEL}` },
   { path: 'iniciar-sesion', component: IniciarSesion, title: `Iniciar sesión · ${HOTEL}` },
   pendiente('recuperar-contrasena', 'Recuperar acceso'),

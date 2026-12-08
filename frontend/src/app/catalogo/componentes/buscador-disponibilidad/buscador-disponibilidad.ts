@@ -1,4 +1,4 @@
-import { Component, computed, inject, output, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { hoyISO, nochesEntre, sumarDias } from '../../formato';
@@ -22,11 +22,13 @@ interface ErroresBusqueda {
   templateUrl: './buscador-disponibilidad.html',
   styleUrl: './buscador-disponibilidad.scss',
 })
-export class BuscadorDisponibilidad {
+export class BuscadorDisponibilidad implements OnInit {
   protected readonly hoy = hoyISO();
   protected readonly modo = signal<ModoBusqueda>('habitacion');
   protected readonly errores = signal<ErroresBusqueda>({});
 
+  /** Búsqueda con la que se abre el buscador (por ejemplo, al editar desde los resultados). */
+  readonly inicial = input<BusquedaDisponibilidad | null>(null);
   readonly buscar = output<BusquedaDisponibilidad>();
 
   protected readonly formulario = inject(NonNullableFormBuilder).group({
@@ -45,6 +47,31 @@ export class BuscadorDisponibilidad {
   protected readonly noches = computed(() =>
     nochesEntre(this.valores().entrada, this.valores().salida),
   );
+
+  ngOnInit(): void {
+    const inicial = this.inicial();
+    if (!inicial) {
+      return;
+    }
+
+    this.modo.set(inicial.modo);
+    if (inicial.modo === 'habitacion') {
+      this.formulario.patchValue({
+        entrada: inicial.entrada,
+        salida: inicial.salida,
+        huespedes: inicial.huespedes,
+      });
+      return;
+    }
+
+    this.formulario.patchValue({
+      fecha: inicial.fecha,
+      horaInicio: inicial.horaInicio ?? '09:00',
+      horaFin: inicial.horaFin ?? '18:00',
+      diaCompleto: inicial.diaCompleto,
+      asistentes: inicial.asistentes,
+    });
+  }
 
   constructor() {
     this.formulario.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
