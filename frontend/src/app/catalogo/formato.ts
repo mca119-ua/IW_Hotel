@@ -47,6 +47,24 @@ export function rangoFechas(desde: string, hasta: string): string {
   return `${FECHA.format(inicio)} – ${FECHA.format(fin)}`;
 }
 
+/** Fecha de hoy como AAAA-MM-DD, en hora local. */
+export function hoyISO(): string {
+  return aISO(new Date());
+}
+
+/** Suma (o resta, con un número negativo) días a una fecha AAAA-MM-DD. */
+export function sumarDias(iso: string, dias: number): string {
+  const dia = fechaLocal(iso);
+  dia.setDate(dia.getDate() + dias);
+  return aISO(dia);
+}
+
+/** Noches entre dos fechas AAAA-MM-DD; 0 si la salida no es posterior a la entrada. */
+export function nochesEntre(entrada: string, salida: string): number {
+  const milisegundos = fechaLocal(salida).getTime() - fechaLocal(entrada).getTime();
+  return Math.max(0, Math.round(milisegundos / 86_400_000));
+}
+
 /** Temporada a la que pertenece una fecha, o null si no cae en ningún periodo. */
 export function temporadaDe(dia: string, temporadas: Temporada[]): NivelTemporada | null {
   for (const temporada of temporadas) {
@@ -84,4 +102,11 @@ export function unidadTexto(unidad: Unidad): string {
 /** Nombre legible del ámbito de un suplemento. */
 export function ambitoTexto(ambito: Ambito): string {
   return AMBITOS[ambito];
+}
+
+/** Fecha local en AAAA-MM-DD, sin pasar por UTC. */
+function aISO(dia: Date): string {
+  const mes = String(dia.getMonth() + 1).padStart(2, '0');
+  const numero = String(dia.getDate()).padStart(2, '0');
+  return `${dia.getFullYear()}-${mes}-${numero}`;
 }
