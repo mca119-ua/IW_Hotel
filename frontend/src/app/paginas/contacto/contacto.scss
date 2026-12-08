@@ -1,0 +1,178 @@
+.contacto {
+  padding-block: 2.5rem;
+}
+
+.intro {
+  max-width: 44rem;
+  margin-bottom: 2rem;
+
+  p {
+    margin: 0;
+    color: var(--color-gris);
+  }
+}
+
+h1 {
+  font-size: clamp(2rem, 5vw, 2.75rem);
+}
+
+.rejilla {
+  display: grid;
+  grid-template-columns: minmax(16rem, 22rem) 1fr;
+  gap: 2rem;
+  align-items: start;
+}
+
+.datos {
+  padding: 1.5rem;
+  border: 1px solid var(--color-borde);
+  border-radius: 12px;
+  background: #fff;
+
+  h2 {
+    margin-top: 0;
+    font-size: 1.35rem;
+  }
+
+  address {
+    margin-bottom: 1rem;
+    font-style: normal;
+  }
+
+  dl {
+    margin: 0 0 1.25rem;
+
+    div {
+      display: flex;
+      gap: 0.5rem;
+      padding: 0.3rem 0;
+      border-bottom: 1px solid var(--color-gris-claro);
+    }
+
+    dt {
+      min-width: 6rem;
+      font-weight: 600;
+    }
+
+    dd {
+      margin: 0;
+    }
+  }
+}
+
+.mapa {
+  width: 100%;
+  height: 13rem;
+  margin-top: 1rem;
+  border: 1px solid var(--color-borde);
+  border-radius: 8px;
+}
+
+.formulario {
+  padding: clamp(1.25rem, 4vw, 2.25rem);
+  border: 1px solid var(--color-borde);
+  border-radius: 12px;
+  background: #fff;
+
+  h2 {
+    margin-top: 0;
+  }
+}
+
+.campo {
+  margin-bottom: 1.1rem;
+}
+
+label {
+  display: block;
+  margin-bottom: 0.35rem;
+  font-weight: 600;
+}
+
+.obligatorio {
+  color: var(--color-error);
+}
+
+input[type='text'],
+input[type='email'],
+textarea {
+  width: 100%;
+  padding: 0.7rem 0.85rem;
+  border: 1px solid #a9b0bc;
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+  resize: vertical;
+
+  &[aria-invalid='true'] {
+    border-color: var(--color-error);
+    border-width: 2px;
+  }
+}
+
+.mensaje-campo {
+  margin: 0.35rem 0 0;
+  color: var(--color-error);
+  font-size: 0.9rem;
+}
+
+.ayuda {
+  margin: 0.25rem 0 0;
+  color: var(--color-gris);
+  font-size: 0.85rem;
+}
+
+.casilla {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  margin: 0.25rem 0 1.25rem;
+  font-weight: 400;
+
+  input {
+    width: 1.1rem;
+    height: 1.1rem;
+    margin-top: 0.15rem;
+  }
+}
+
+.enviar {
+  width: 100%;
+  padding: 0.85rem;
+  border: 0;
+  border-radius: 6px;
+  background: var(--color-marino);
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.7;
+    cursor: progress;
+  }
+}
+
+.error {
+  margin: 0 0 1.25rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--color-error);
+  border-radius: 8px;
+  background: #fbe9e7;
+  color: #7a1c16;
+}
+
+.correcto {
+  padding: 2rem 1rem;
+  text-align: center;
+
+  h2 {
+    color: var(--color-exito);
+  }
+}
+
+@media (max-width: 52rem) {
+  .rejilla {
+    grid-template-columns: 1fr;
+  }
+}

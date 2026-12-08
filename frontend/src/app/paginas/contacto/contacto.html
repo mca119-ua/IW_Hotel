@@ -1,0 +1,134 @@
+<section class="contacto" aria-labelledby="titulo-contacto">
+  <header class="intro">
+    <h1 id="titulo-contacto">Contacto</h1>
+    <p>¿Tienes alguna duda sobre tu estancia o sobre una reserva? Escríbenos y te responderemos lo antes posible.</p>
+  </header>
+
+  <div class="rejilla">
+    <aside class="datos" aria-label="Datos del hotel">
+      <h2>Hotel Imperial</h2>
+      <address>
+        Calle Mayor, 25<br />
+        03600 Elda (Alicante)
+      </address>
+      <dl>
+        <div><dt>Recepción</dt><dd>24 horas</dd></div>
+        <div><dt>Teléfono</dt><dd><a href="tel:+34965123456">965 12 34 56</a></dd></div>
+        <div>
+          <dt>Correo</dt>
+          <dd><a href="mailto:recepcion@hotelimperial.example">recepcion&#64;hotelimperial.example</a></dd>
+        </div>
+      </dl>
+      <a
+        class="boton"
+        href="https://www.openstreetmap.org/?mlat=38.4778&amp;mlon=-0.7918#map=17/38.4778/-0.7918"
+        target="_blank"
+        rel="noopener"
+        >Cómo llegar</a
+      >
+      <iframe
+        class="mapa"
+        title="Mapa del Hotel Imperial en Elda"
+        loading="lazy"
+        src="https://www.openstreetmap.org/export/embed.html?bbox=-0.8018%2C38.4728%2C-0.7818%2C38.4828&layer=mapnik&marker=38.4778%2C-0.7918"
+      ></iframe>
+    </aside>
+
+    <div class="formulario">
+      @if (enviado()) {
+        <div class="correcto" role="status">
+          <h2>¡Mensaje enviado!</h2>
+          <p>Gracias por escribirnos. Hemos recibido tu mensaje y te responderemos a la mayor brevedad.</p>
+          <button type="button" class="boton" (click)="otroMensaje()">Enviar otro mensaje</button>
+        </div>
+      } @else {
+        <h2>Escríbenos</h2>
+
+        @if (error(); as texto) {
+          <div class="error" role="alert"><span aria-hidden="true">⚠</span> {{ texto }}</div>
+        }
+
+        <form [formGroup]="formulario" (ngSubmit)="enviar()" novalidate>
+          <div class="campo">
+            <label for="nombre">Nombre <span class="obligatorio" aria-hidden="true">*</span></label>
+            <input
+              id="nombre"
+              type="text"
+              formControlName="nombre"
+              autocomplete="name"
+              required
+              [attr.aria-invalid]="invalido('nombre')"
+              [attr.aria-describedby]="invalido('nombre') ? 'nombre-error' : null"
+            />
+            @if (invalido('nombre')) {
+              <p id="nombre-error" class="mensaje-campo">
+                @if (formulario.controls.nombre.hasError('required')) {
+                  Escribe tu nombre.
+                } @else {
+                  El nombre no puede superar los 100 caracteres.
+                }
+              </p>
+            }
+          </div>
+
+          <div class="campo">
+            <label for="email">Correo electrónico <span class="obligatorio" aria-hidden="true">*</span></label>
+            <input
+              id="email"
+              type="email"
+              formControlName="email"
+              autocomplete="email"
+              required
+              [attr.aria-invalid]="invalido('email')"
+              [attr.aria-describedby]="invalido('email') ? 'email-error' : null"
+            />
+            @if (invalido('email')) {
+              <p id="email-error" class="mensaje-campo">
+                @if (formulario.controls.email.hasError('required')) {
+                  Escribe tu correo electrónico.
+                } @else {
+                  El correo no tiene un formato válido (por ejemplo, nombre&#64;dominio.com).
+                }
+              </p>
+            }
+          </div>
+
+          <div class="campo">
+            <label for="mensaje">Mensaje <span class="obligatorio" aria-hidden="true">*</span></label>
+            <textarea
+              id="mensaje"
+              formControlName="mensaje"
+              rows="5"
+              maxlength="2000"
+              required
+              [attr.aria-invalid]="invalido('mensaje')"
+              [attr.aria-describedby]="invalido('mensaje') ? 'mensaje-error' : 'mensaje-ayuda'"
+            ></textarea>
+            @if (invalido('mensaje')) {
+              <p id="mensaje-error" class="mensaje-campo">
+                @if (formulario.controls.mensaje.hasError('required')) {
+                  Escribe tu mensaje.
+                } @else {
+                  El mensaje no puede superar los 2000 caracteres.
+                }
+              </p>
+            }
+            <p id="mensaje-ayuda" class="ayuda">Te quedan {{ restantes() }} caracteres.</p>
+          </div>
+
+          <label class="casilla">
+            <input type="checkbox" formControlName="privacidad" />
+            He leído y acepto la <a routerLink="/privacidad">política de privacidad</a>.
+          </label>
+          @if (invalido('privacidad')) {
+            <p class="mensaje-campo">Debes aceptar la política de privacidad para enviar el mensaje.</p>
+          }
+
+          <button type="submit" class="enviar" [disabled]="enviando()">
+            {{ enviando() ? 'Enviando…' : 'Enviar mensaje' }}
+          </button>
+        </form>
+      }
+    </div>
+  </div>
+</section>
