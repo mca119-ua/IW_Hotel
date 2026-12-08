@@ -43,6 +43,7 @@ export const routes: Routes = [
   pendiente('habitaciones', 'Habitaciones'),
   pendiente('salas', 'Salas de conferencias'),
   pendiente('instalaciones', 'Instalaciones'),
+  pendiente('disponibilidad', 'Disponibilidad'),
   { path: 'contacto', component: Contacto, title: `Contacto · ${HOTEL}` },
   { path: 'iniciar-sesion', component: IniciarSesion, title: `Iniciar sesión · ${HOTEL}` },
   pendiente('recuperar-contrasena', 'Recuperar acceso'),

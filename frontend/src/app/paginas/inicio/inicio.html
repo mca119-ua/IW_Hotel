@@ -1,0 +1,124 @@
+<section class="portada">
+  <div class="contenedor">
+    <div class="hero">
+      <div class="hero-texto">
+        <p class="etiqueta">Hotel Imperial · Elda</p>
+        <h1>Descansa en el centro de la ciudad</h1>
+        <p class="entradilla">Habitaciones y salas con vistas, a pasos de todo.</p>
+      </div>
+
+      <div class="hero-foto" aria-hidden="true">
+        <img src="img/logo-corona.svg" alt="" width="120" height="90" />
+        <span>Desde 1898</span>
+      </div>
+    </div>
+
+    <app-buscador-disponibilidad (buscar)="buscar($event)" />
+  </div>
+</section>
+
+@if (cargando()) {
+  <div class="contenedor estado">
+    <app-estado-carga texto="Cargando el catálogo…" />
+  </div>
+} @else if (error()) {
+  <div class="contenedor estado">
+    <app-estado-error
+      mensaje="No se ha podido cargar el catálogo. Comprueba tu conexión e inténtalo de nuevo."
+      (reintentar)="cargar()"
+    />
+  </div>
+} @else {
+  <section class="seccion" aria-labelledby="titulo-habitaciones">
+    <div class="contenedor">
+      <header class="seccion-cabecera">
+        <div>
+          <p class="etiqueta">Alojamiento</p>
+          <h2 id="titulo-habitaciones">Nuestras habitaciones</h2>
+        </div>
+        <a class="enlace" routerLink="/habitaciones">Ver todas <span aria-hidden="true">→</span></a>
+      </header>
+
+      <div class="rejilla">
+        @for (tipo of tipos(); track tipo.id) {
+          <a
+            class="enlace-tarjeta"
+            routerLink="/habitaciones"
+            [attr.aria-label]="'Ver ' + tipo.nombre"
+          >
+            <app-tarjeta-espacio
+              [titulo]="tipo.nombre"
+              [descripcion]="tipo.descripcion"
+              [precio]="'Desde ' + euros(precioDesde(tipo.tarifas)) + ' / noche'"
+            />
+          </a>
+        } @empty {
+          <p class="vacio">Todavía no hay tipos de habitación publicados.</p>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="seccion seccion-alt" aria-labelledby="titulo-salas">
+    <div class="contenedor">
+      <header class="seccion-cabecera">
+        <div>
+          <p class="etiqueta">Eventos y reuniones</p>
+          <h2 id="titulo-salas">Salas de conferencias</h2>
+        </div>
+        <a class="enlace" routerLink="/salas">Ver salas <span aria-hidden="true">→</span></a>
+      </header>
+
+      <div class="rejilla">
+        @for (sala of salas(); track sala.id) {
+          <a class="enlace-tarjeta" routerLink="/salas" [attr.aria-label]="'Ver ' + sala.nombre">
+            <app-tarjeta-espacio
+              [titulo]="sala.nombre"
+              [subtitulo]="sala.aforo + ' personas · ' + sala.superficieM2 + ' m²'"
+              [descripcion]="sala.descripcion"
+              [foto]="sala.fotos[0]?.url"
+              [etiquetas]="sala.equipamiento"
+              [precio]="'Desde ' + euros(precioDesde(sala.tarifas)) + ' / hora'"
+            />
+          </a>
+        } @empty {
+          <p class="vacio">Todavía no hay salas publicadas.</p>
+        }
+      </div>
+    </div>
+  </section>
+
+  <section class="seccion" aria-labelledby="titulo-instalaciones">
+    <div class="contenedor">
+      <header class="seccion-cabecera">
+        <div>
+          <p class="etiqueta">En el hotel</p>
+          <h2 id="titulo-instalaciones">Instalaciones</h2>
+        </div>
+        <a class="enlace" routerLink="/instalaciones"
+          >Ver instalaciones <span aria-hidden="true">→</span></a
+        >
+      </header>
+
+      <div class="rejilla">
+        @for (instalacion of instalaciones(); track instalacion.id) {
+          <a
+            class="enlace-tarjeta"
+            routerLink="/instalaciones"
+            [attr.aria-label]="'Ver ' + instalacion.nombre"
+          >
+            <app-tarjeta-espacio
+              [titulo]="instalacion.nombre"
+              [subtitulo]="accesoTexto(instalacion.acceso)"
+              [descripcion]="instalacion.descripcion"
+              [foto]="instalacion.fotos[0]?.url"
+              [etiquetas]="[instalacion.horario]"
+            />
+          </a>
+        } @empty {
+          <p class="vacio">Todavía no hay instalaciones publicadas.</p>
+        }
+      </div>
+    </div>
+  </section>
+}

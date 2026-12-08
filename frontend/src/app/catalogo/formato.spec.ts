@@ -4,9 +4,12 @@ import {
   euros,
   fecha,
   fechaCorta,
+  hoyISO,
   nivelTexto,
+  nochesEntre,
   precioDesde,
   rangoFechas,
+  sumarDias,
   temporadaDe,
   unidadTexto,
   urlFoto,
@@ -44,6 +47,18 @@ describe('formato', () => {
     const rango = rangoFechas('2027-06-28', '2027-07-02');
     expect(rango).toContain('28');
     expect(rango).toContain('2027');
+  });
+
+  it('suma días y cuenta las noches de la estancia', () => {
+    expect(sumarDias('2027-12-30', 3)).toBe('2028-01-02');
+    expect(sumarDias('2027-03-01', -1)).toBe('2027-02-28');
+    expect(nochesEntre('2027-06-28', '2027-07-02')).toBe(4);
+    expect(nochesEntre('2027-06-28', '2027-06-28')).toBe(0);
+    expect(nochesEntre('2027-07-02', '2027-06-28')).toBe(0);
+  });
+
+  it('devuelve la fecha de hoy como AAAA-MM-DD', () => {
+    expect(hoyISO()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
 
   it('encuentra la temporada de una fecha', () => {

@@ -1,0 +1,137 @@
+<form class="buscador" [formGroup]="formulario" (ngSubmit)="enviar()" novalidate>
+  <div class="pestanas" role="tablist" aria-label="Tipo de espacio">
+    <button
+      type="button"
+      role="tab"
+      [class.activa]="modo() === 'habitacion'"
+      [attr.aria-selected]="modo() === 'habitacion'"
+      (click)="cambiarModo('habitacion')"
+    >
+      Habitación
+    </button>
+    <button
+      type="button"
+      role="tab"
+      [class.activa]="modo() === 'sala'"
+      [attr.aria-selected]="modo() === 'sala'"
+      (click)="cambiarModo('sala')"
+    >
+      Sala
+    </button>
+  </div>
+
+  @if (modo() === 'habitacion') {
+    <div class="campos">
+      <div class="campo">
+        <label for="entrada">Entrada</label>
+        <input
+          id="entrada"
+          type="date"
+          formControlName="entrada"
+          [min]="hoy"
+          [attr.aria-invalid]="errores().entrada ? true : null"
+          [attr.aria-describedby]="errores().entrada ? 'entrada-error' : null"
+        />
+        @if (errores().entrada; as texto) {
+          <p id="entrada-error" class="mensaje-campo" role="alert">{{ texto }}</p>
+        }
+      </div>
+
+      <div class="campo">
+        <label for="salida">Salida</label>
+        <input
+          id="salida"
+          type="date"
+          formControlName="salida"
+          [min]="hoy"
+          [attr.aria-invalid]="errores().salida ? true : null"
+          [attr.aria-describedby]="errores().salida ? 'salida-error' : null"
+        />
+        @if (errores().salida; as texto) {
+          <p id="salida-error" class="mensaje-campo" role="alert">{{ texto }}</p>
+        }
+      </div>
+
+      <div class="campo">
+        <label for="huespedes">Huéspedes</label>
+        <select id="huespedes" formControlName="huespedes">
+          @for (numero of [1, 2, 3, 4, 5, 6]; track numero) {
+            <option [ngValue]="numero">
+              {{ numero }} {{ numero === 1 ? 'huésped' : 'huéspedes' }}
+            </option>
+          }
+        </select>
+      </div>
+
+      <p class="resumen" aria-live="polite">
+        @if (noches() > 0) {
+          <strong>{{ noches() }}</strong> {{ noches() === 1 ? 'noche' : 'noches' }}
+        } @else {
+          Elige las fechas
+        }
+      </p>
+    </div>
+  } @else {
+    <div class="campos">
+      <div class="campo">
+        <label for="fecha">Fecha</label>
+        <input
+          id="fecha"
+          type="date"
+          formControlName="fecha"
+          [min]="hoy"
+          [attr.aria-invalid]="errores().fecha ? true : null"
+          [attr.aria-describedby]="errores().fecha ? 'fecha-error' : null"
+        />
+        @if (errores().fecha; as texto) {
+          <p id="fecha-error" class="mensaje-campo" role="alert">{{ texto }}</p>
+        }
+      </div>
+
+      <div class="campo casilla">
+        <label for="diaCompleto">
+          <input id="diaCompleto" type="checkbox" formControlName="diaCompleto" />
+          Día completo (8 h)
+        </label>
+      </div>
+
+      @if (!valores().diaCompleto) {
+        <div class="campo">
+          <label for="horaInicio">Desde</label>
+          <input id="horaInicio" type="time" formControlName="horaInicio" />
+        </div>
+
+        <div class="campo">
+          <label for="horaFin">Hasta</label>
+          <input
+            id="horaFin"
+            type="time"
+            formControlName="horaFin"
+            [attr.aria-invalid]="errores().horaFin ? true : null"
+            [attr.aria-describedby]="errores().horaFin ? 'horaFin-error' : null"
+          />
+          @if (errores().horaFin; as texto) {
+            <p id="horaFin-error" class="mensaje-campo" role="alert">{{ texto }}</p>
+          }
+        </div>
+      }
+
+      <div class="campo">
+        <label for="asistentes">Asistentes</label>
+        <input
+          id="asistentes"
+          type="number"
+          formControlName="asistentes"
+          min="1"
+          max="500"
+          inputmode="numeric"
+        />
+      </div>
+    </div>
+  }
+
+  <div class="acciones">
+    <p class="aviso">Precios con IVA incluido · Cancelación gratuita hasta 48 h antes</p>
+    <button type="submit" class="boton">Buscar disponibilidad</button>
+  </div>
+</form>
