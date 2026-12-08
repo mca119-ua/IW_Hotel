@@ -11,6 +11,7 @@ import { Cookies } from './paginas/legal/cookies';
 import { Privacidad } from './paginas/legal/privacidad';
 import { NoEncontrada } from './paginas/no-encontrada/no-encontrada';
 import { Area, AREAS, Panel } from './paginas/panel/panel';
+import { Salas } from './paginas/salas/salas';
 import { Rol } from './seguridad/auth.modelos';
 import { conRol } from './seguridad/guards';
 
@@ -42,7 +43,7 @@ export const routes: Routes = [
   // ───────────── Web pública: accesible sin iniciar sesión (RF-12) ─────────────
   { path: '', component: Inicio, title: HOTEL },
   pendiente('habitaciones', 'Habitaciones'),
-  pendiente('salas', 'Salas de conferencias'),
+  { path: 'salas', component: Salas, title: `Salas de conferencias · ${HOTEL}` },
   pendiente('instalaciones', 'Instalaciones'),
   { path: 'disponibilidad', component: Disponibilidad, title: `Disponibilidad · ${HOTEL}` },
   { path: 'contacto', component: Contacto, title: `Contacto · ${HOTEL}` },
