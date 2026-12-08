@@ -1,0 +1,268 @@
+<div class="contenedor pagina">
+  <nav class="pasos" aria-label="Pasos de la reserva">
+    <ol>
+      <li class="activo"><span aria-hidden="true">1</span> Buscar</li>
+      <li><span aria-hidden="true">2</span> Identificarse</li>
+      <li><span aria-hidden="true">3</span> Confirmar y pagar</li>
+      <li><span aria-hidden="true">4</span> Listo</li>
+    </ol>
+  </nav>
+
+  @if (busqueda(); as b) {
+    <header class="resumen-busqueda">
+      <div>
+        <p class="etiqueta">{{ b.modo === 'habitacion' ? 'Habitación' : 'Sala' }}</p>
+        <h1>{{ resumen() }}</h1>
+      </div>
+      <button
+        type="button"
+        class="boton-secundario"
+        [attr.aria-expanded]="editando()"
+        (click)="alternarEdicion()"
+      >
+        {{ editando() ? 'Cerrar búsqueda' : 'Editar búsqueda' }}
+      </button>
+    </header>
+
+    @if (editando()) {
+      <div class="editor">
+        <app-buscador-disponibilidad [inicial]="b" (buscar)="buscar($event)" />
+      </div>
+    }
+
+    @if (error(); as texto) {
+      @if (errorValidacion()) {
+        <div class="aviso-error" role="alert"><span aria-hidden="true">⚠</span> {{ texto }}</div>
+      } @else {
+        <app-estado-error [mensaje]="texto" (reintentar)="recargar()" />
+      }
+    } @else if (cargando() && !datosHabitaciones() && !datosSalas()) {
+      <app-estado-carga texto="Buscando disponibilidad…" />
+    } @else if (b.modo === 'habitacion' && datosHabitaciones(); as datos) {
+      <div class="resultados">
+        <aside class="filtros" aria-label="Filtros">
+          <div class="filtros-cabecera">
+            <h2>Filtros</h2>
+            @if (hayFiltros()) {
+              <button type="button" (click)="limpiarFiltros()">Limpiar</button>
+            }
+          </div>
+
+          <div class="campo">
+            <label for="vistas">Vistas</label>
+            <select id="vistas" [value]="filtros().vistas" (change)="cambiarVistas($event)">
+              <option value="">Todas</option>
+              @for (vista of vistas(); track vista) {
+                <option [value]="vista">{{ vista }}</option>
+              }
+            </select>
+          </div>
+
+          <div class="campo">
+            <label for="planta">Planta</label>
+            <select id="planta" [value]="filtros().planta" (change)="cambiarPlanta($event)">
+              <option value="">Todas</option>
+              @for (planta of plantas(); track planta) {
+                <option [value]="planta">{{ planta }}ª planta</option>
+              }
+            </select>
+          </div>
+
+          <div class="campo">
+            <label for="precioMax">Precio máximo por noche</label>
+            <input
+              id="precioMax"
+              type="number"
+              min="0"
+              step="10"
+              placeholder="Sin límite"
+              [value]="filtros().precioMax"
+              (change)="cambiarPrecioMax($event)"
+            />
+          </div>
+        </aside>
+
+        <div class="lista">
+          <div class="lista-cabecera">
+            <p>
+              <strong>{{ datos.resultados.length }}</strong>
+              {{ datos.resultados.length === 1 ? 'tipo disponible' : 'tipos disponibles' }}
+            </p>
+            <label class="ordenar">
+              Ordenar:
+              <select [value]="orden()" (change)="cambiarOrden($event)">
+                <option value="asc">precio de menor a mayor</option>
+                <option value="desc">precio de mayor a menor</option>
+              </select>
+            </label>
+          </div>
+
+          @if (cargando()) {
+            <p class="actualizando" role="status">Actualizando resultados…</p>
+          }
+
+          @for (opcion of habitacionesOrdenadas(); track opcion.tipo.id) {
+            <article class="resultado">
+              <img [src]="urlFoto(opcion.foto)" [alt]="opcion.tipo.nombre" loading="lazy" />
+
+              <div class="resultado-cuerpo">
+                <h2>{{ opcion.tipo.nombre }}</h2>
+                <p class="caracteristicas">
+                  {{ opcion.plazas }} plazas · {{ opcion.vistas }} · {{ opcion.superficieM2 }} m²
+                </p>
+                <p class="disponibles">
+                  {{ opcion.habitacionesDisponibles }}
+                  {{
+                    opcion.habitacionesDisponibles === 1
+                      ? 'habitación libre'
+                      : 'habitaciones libres'
+                  }}
+                </p>
+
+                <details>
+                  <summary>Desglose por noche</summary>
+                  <ul class="desglose">
+                    @for (dia of opcion.desglose; track dia.fecha) {
+                      <li>
+                        <span>{{ fechaCorta(dia.fecha) }}</span>
+                        <span>{{ nivelTexto(dia.temporada) }}</span>
+                        <strong>{{ euros(dia.precio) }}</strong>
+                      </li>
+                    }
+                  </ul>
+                </details>
+              </div>
+
+              <div class="precio">
+                <p class="total">{{ euros(opcion.precioTotal) }}</p>
+                <p class="detalle">{{ euros(opcion.precioMedioNoche) }} / noche de media</p>
+                <a class="boton" routerLink="/iniciar-sesion">Reservar</a>
+              </div>
+            </article>
+          } @empty {
+            <div class="vacio" role="status">
+              <h2>No hay habitaciones libres con esos filtros</h2>
+              <p>
+                Prueba otras fechas
+                @if (hayFiltros()) {
+                  , quita algún filtro
+                }
+                o consulta más adelante.
+              </p>
+              @if (hayFiltros()) {
+                <button type="button" class="boton" (click)="limpiarFiltros()">
+                  Quitar filtros
+                </button>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    } @else if (b.modo === 'sala' && datosSalas(); as datos) {
+      <div class="resultados">
+        <aside class="filtros" aria-label="Filtros">
+          <div class="filtros-cabecera">
+            <h2>Filtros</h2>
+            @if (hayFiltros()) {
+              <button type="button" (click)="limpiarFiltros()">Limpiar</button>
+            }
+          </div>
+
+          <fieldset>
+            <legend>Equipamiento</legend>
+            @for (equipo of equipos(); track equipo) {
+              <label class="casilla">
+                <input
+                  type="checkbox"
+                  [checked]="equipamiento().includes(equipo)"
+                  (change)="alternarEquipamiento(equipo, $any($event.target).checked)"
+                />
+                {{ equipo }}
+              </label>
+            } @empty {
+              <p class="ayuda">No hay equipamiento que filtrar.</p>
+            }
+          </fieldset>
+        </aside>
+
+        <div class="lista">
+          <div class="lista-cabecera">
+            <p>
+              <strong>{{ datos.resultados.length }}</strong>
+              {{ datos.resultados.length === 1 ? 'sala disponible' : 'salas disponibles' }}
+            </p>
+            <label class="ordenar">
+              Ordenar:
+              <select [value]="orden()" (change)="cambiarOrden($event)">
+                <option value="asc">precio de menor a mayor</option>
+                <option value="desc">precio de mayor a menor</option>
+              </select>
+            </label>
+          </div>
+
+          @if (cargando()) {
+            <p class="actualizando" role="status">Actualizando resultados…</p>
+          }
+
+          @for (opcion of salasOrdenadas(); track opcion.sala.id) {
+            <article class="resultado">
+              <img
+                [src]="urlFoto(opcion.sala.fotos[0]?.url)"
+                [alt]="opcion.sala.nombre"
+                loading="lazy"
+              />
+
+              <div class="resultado-cuerpo">
+                <h2>{{ opcion.sala.nombre }}</h2>
+                <p class="caracteristicas">
+                  {{ opcion.sala.aforo }} personas · {{ opcion.sala.superficieM2 }} m² ·
+                  {{ nivelTexto(opcion.temporada) }}
+                </p>
+                <p class="descripcion">{{ opcion.sala.descripcion }}</p>
+                <ul class="etiquetas" aria-label="Equipamiento">
+                  @for (equipo of opcion.sala.equipamiento; track equipo) {
+                    <li>{{ equipo }}</li>
+                  }
+                </ul>
+              </div>
+
+              <div class="precio">
+                <p class="total">{{ euros(opcion.precioTotal) }}</p>
+                <p class="detalle">
+                  {{ euros(opcion.precioHora) }} / hora · {{ datos.horasFacturadas }} h
+                </p>
+                <a class="boton" routerLink="/iniciar-sesion">Reservar sala</a>
+              </div>
+            </article>
+          } @empty {
+            <div class="vacio" role="status">
+              <h2>No hay salas libres con esos filtros</h2>
+              <p>
+                Prueba otra fecha u horario
+                @if (hayFiltros()) {
+                  , o quita algún filtro
+                }
+                .
+              </p>
+              @if (hayFiltros()) {
+                <button type="button" class="boton" (click)="limpiarFiltros()">
+                  Quitar filtros
+                </button>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    }
+  } @else {
+    <header class="intro">
+      <p class="etiqueta">Reserva</p>
+      <h1>Buscar disponibilidad</h1>
+      <p>
+        Elige las fechas de tu estancia o la franja de tu reunión y te mostramos lo que está libre.
+      </p>
+    </header>
+
+    <app-buscador-disponibilidad (buscar)="buscar($event)" />
+  }
+</div>

@@ -1,0 +1,150 @@
+<div class="contenedor pagina">
+  <header class="intro">
+    <p class="etiqueta">Eventos y reuniones</p>
+    <h1>Salas de conferencias</h1>
+    <p>
+      Espacios para reuniones, formación y eventos, con cátering y asistentes opcionales. Se
+      reservan por horas completas o por día completo.
+    </p>
+  </header>
+
+  @if (cargando()) {
+    <app-estado-carga texto="Cargando las salas…" />
+  } @else if (error()) {
+    <app-estado-error
+      mensaje="No se han podido cargar las salas. Comprueba tu conexión e inténtalo de nuevo."
+      (reintentar)="cargar()"
+    />
+  } @else {
+    <div class="filtros" role="group" aria-label="Filtros de salas">
+      <div class="campo">
+        <label for="aforo">Asistentes</label>
+        <select id="aforo" [value]="aforoMin()" (change)="cambiarAforo($event)">
+          <option value="0">Todos</option>
+          <option value="10">10 o más</option>
+          <option value="20">20 o más</option>
+          <option value="30">30 o más</option>
+          <option value="50">50 o más</option>
+          <option value="80">80 o más</option>
+          <option value="100">100 o más</option>
+        </select>
+      </div>
+
+      <div class="campo">
+        <label for="equipo">Equipamiento</label>
+        <select id="equipo" [value]="equipo()" (change)="cambiarEquipo($event)">
+          <option value="">Todo</option>
+          @for (equipo of equipos(); track equipo) {
+            <option [value]="equipo">{{ equipo }}</option>
+          }
+        </select>
+      </div>
+
+      <p class="cuenta" aria-live="polite">
+        <strong>{{ filtradas().length }}</strong>
+        {{ filtradas().length === 1 ? 'sala disponible' : 'salas disponibles' }} para tu consulta
+      </p>
+
+      @if (hayFiltros()) {
+        <button type="button" class="limpiar" (click)="limpiarFiltros()">Limpiar filtros</button>
+      }
+    </div>
+
+    @if (filtradas().length > 0) {
+      <div class="rejilla">
+        @for (sala of filtradas(); track sala.id) {
+          <app-tarjeta-espacio
+            [titulo]="sala.nombre"
+            [subtitulo]="'Aforo hasta ' + sala.aforo + ' personas · ' + sala.superficieM2 + ' m²'"
+            [descripcion]="sala.descripcion"
+            [foto]="foto(sala)"
+            [etiquetas]="sala.equipamiento"
+            [precio]="'Desde ' + euros(precioDesde(sala.tarifas)) + ' / hora'"
+          >
+            <p class="dia-completo">
+              Día completo (8 h): <strong>{{ euros(precioDiaCompleto(sala)) }}</strong>
+            </p>
+
+            @if (auth.usuario()) {
+              <button
+                type="button"
+                class="boton reservar"
+                disabled
+                title="La reserva de salas llegará próximamente"
+              >
+                Próximamente
+              </button>
+            } @else {
+              <a class="boton reservar" routerLink="/iniciar-sesion">Reservar sala</a>
+            }
+          </app-tarjeta-espacio>
+        }
+      </div>
+    } @else {
+      <div class="vacio" role="status">
+        <h2>No hay salas que cumplan esos filtros</h2>
+        <p>Prueba con menos asistentes o quita el equipamiento exigido.</p>
+        @if (hayFiltros()) {
+          <button type="button" class="boton" (click)="limpiarFiltros()">Quitar filtros</button>
+        }
+      </div>
+    }
+
+    <div class="informacion">
+      <section aria-labelledby="titulo-incluye">
+        <h2 id="titulo-incluye">Qué incluye</h2>
+        <ul class="incluye">
+          <li>Espacio reservado en exclusiva durante tu franja.</li>
+          <li>WiFi, climatización y el equipamiento indicado en cada sala.</li>
+          <li>Atención del equipo para montar la sala antes de tu llegada.</li>
+        </ul>
+      </section>
+
+      <section aria-labelledby="titulo-tarifa">
+        <h2 id="titulo-tarifa">Tarifa por horas</h2>
+        <p>
+          Las salas se cobran por horas completas. El <strong>día completo</strong> son
+          <strong>8 horas</strong> al precio de la tarifa horaria.
+        </p>
+        <div class="tabla-envoltorio">
+          <table>
+            <caption class="visualmente-oculto">
+              Precio por hora y por día completo de cada sala
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Sala</th>
+                <th scope="col">Por hora</th>
+                <th scope="col">Día completo (8 h)</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (sala of salas(); track sala.id) {
+                <tr>
+                  <th scope="row">{{ sala.nombre }}</th>
+                  <td>desde {{ euros(precioDesde(sala.tarifas)) }}</td>
+                  <td>{{ euros(precioDiaCompleto(sala)) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section aria-labelledby="titulo-servicios">
+        <h2 id="titulo-servicios">Servicios opcionales</h2>
+        <ul class="servicios">
+          @for (servicio of servicios(); track servicio.id) {
+            <li>
+              <span>{{ servicio.nombre }}</span>
+              <strong>{{ precioServicio(servicio) }}</strong>
+            </li>
+          } @empty {
+            <li>Consulta los servicios disponibles en recepción.</li>
+          }
+        </ul>
+        <p class="nota">Los servicios se eligen al reservar la sala.</p>
+      </section>
+    </div>
+  }
+</div>
