@@ -122,6 +122,23 @@ public class ServicioCorreo {
         return enviar(correo);
     }
 
+    /** Aviso de que han cambiado las fechas de una reserva (CU-15). */
+    public boolean enviarModificacionReserva(String destinatario, String nombre, DatosReserva reserva) {
+        String enlace = enlaceReserva(reserva.localizador());
+        String saludo = saludo(nombre);
+        String aviso = "Puedes cancelarla o volver a cambiarla desde tu cuenta hasta el " + reserva.cancelableHasta()
+                + "; después, llama a recepción.";
+        List<String[]> filas = filas(reserva);
+        Correo correo = new Correo(destinatario, "Reserva modificada " + reserva.localizador() + " · Hotel Imperial",
+                texto(saludo, "Hemos cambiado las fechas de tu reserva en el Hotel Imperial.\n\n" + textoFilas(filas)
+                        + "\nPuedes consultarla en:", enlace, aviso),
+                html(saludo, "Reserva modificada", "Hemos cambiado las fechas de tu reserva en el "
+                        + "<strong>Hotel Imperial</strong>. Estos son los datos nuevos:", filas, enlace, "Ver mi reserva",
+                        aviso),
+                enlace);
+        return enviar(correo);
+    }
+
     /** Aviso de que una reserva se ha cancelado (RF-25). */
     public boolean enviarCancelacionReserva(String destinatario, String nombre, DatosReserva reserva) {
         String enlace = enlaceReserva(reserva.localizador());

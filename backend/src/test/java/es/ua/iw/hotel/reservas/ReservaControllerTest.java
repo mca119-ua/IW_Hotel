@@ -54,7 +54,7 @@ class ReservaControllerTest {
             null, null, 2, new BigDecimal("315.00"), List.of(), new BigDecimal("387.00"),
             new ReservaDto.PagoReserva(MetodoPago.EN_HOTEL, EstadoPago.PENDIENTE, new BigDecimal("387.00")),
             OffsetDateTime.parse("2027-06-27T15:00:00+02:00"), true, OffsetDateTime.parse("2026-12-08T11:00:00+01:00"),
-            null, null);
+            null, null, null);
 
     @Autowired
     private MockMvc mvc;

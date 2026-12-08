@@ -58,6 +58,10 @@ public class ReservaSuplemento {
         return suplemento;
     }
 
+    void setCantidad(int cantidad) {
+        this.cantidad = cantidad;
+    }
+
     public int getCantidad() {
         return cantidad;
     }

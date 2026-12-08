@@ -22,6 +22,18 @@ servers:
 tags:
 - name: Habitaciones
   description: "Habitaciones concretas del hotel, con sus tarifas y fotos."
+- name: "Área de cliente: perfil"
+  description: "Datos personales, ofertas, contraseña y sesiones del usuario de la\
+    \ sesión, y descarga o eliminación de sus datos (CU-18, CU-19, RF-31 a RF-34)."
+- name: Contacto
+  description: Mensajes del formulario de contacto (RF-30).
+- name: Tipos de habitación
+  description: "Lo que reserva el cliente: el número concreto se asigna al reservar.\
+    \ El precio por noche depende del tipo y de la temporada."
+- name: Autenticación
+  description: "Iniciar y cerrar sesión. Cada token pertenece a una sesión: deja de\
+    \ valer al cerrarla, al caducar o, sin «Recordarme», tras un tiempo sin actividad\
+    \ (RNF-06)."
 - name: Suplementos
   description: Regímenes de habitación y servicios de sala (O-2).
 - name: Tarifas
@@ -36,11 +48,6 @@ tags:
 - name: Fotos
   description: "Fotos de habitaciones, salas e instalaciones (O-1). Se suben como\
     \ fichero (JPEG, PNG o WebP, máximo 5 MB) y se sirven en /api/v1/fotos/{id}/imagen."
-- name: Contacto
-  description: Mensajes del formulario de contacto (RF-30).
-- name: Tipos de habitación
-  description: "Lo que reserva el cliente: el número concreto se asigna al reservar.\
-    \ El precio por noche depende del tipo y de la temporada."
 - name: Reservas
   description: "Reserva web de una habitación o una sala con pago en el hotel (CU-05).\
     \ Requiere sesión con la cuenta activada (RF-03, RF-40). Precios con IVA incluido."
@@ -52,10 +59,10 @@ tags:
 - name: Temporadas
   description: "Temporadas baja, media y alta, y los periodos de fechas de cada una.\
     \ El precio de cada noche u hora es la tarifa de la temporada de su fecha (RF-16)."
-- name: Autenticación
-  description: "Iniciar y cerrar sesión. Cada token pertenece a una sesión: deja de\
-    \ valer al cerrarla, al caducar o, sin «Recordarme», tras un tiempo sin actividad\
-    \ (RNF-06)."
+- name: "Área de cliente: mis reservas"
+  description: "Reservas del usuario de la sesión: consultarlas, buscarlas, cambiar\
+    \ sus fechas o cancelarlas hasta 48 h antes de la entrada, y descargar el justificante\
+    \ y el evento de calendario (CU-15, CU-16, RF-35)."
 paths:
   /api/v1/tipos-habitacion/{id}:
     get:
@@ -1398,6 +1405,91 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
       security:
       - bearer: []
+  /api/v1/perfil/cambio-contrasena:
+    post:
+      tags:
+      - "Área de cliente: perfil"
+      summary: Pedir el enlace para cambiar la contraseña
+      description: Envía al correo del usuario un enlace de un solo uso que caduca
+        en 15 minutos. La contraseña nueva se elige con POST /api/v1/auth/contrasena;
+        entonces se cierran todas las sesiones (RF-31).
+      operationId: pedirCambioContrasena
+      responses:
+        "202":
+          description: Enlace enviado
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Datos no válidos (ver «errores»)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/mis-reservas/{localizador}/cancelar:
+    post:
+      tags:
+      - "Área de cliente: mis reservas"
+      summary: Cancelar una de mis reservas
+      description: "Con un motivo opcional. Libera el espacio, anula el pago pendiente\
+        \ o reembolsa lo pagado por el mismo método (RF-25) y envía un correo. Solo\
+        \ hasta 48 h antes de la entrada; después, hay que llamar a recepción."
+      operationId: cancelar_1
+      parameters:
+      - name: localizador
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelacionPeticion"
+      responses:
+        "200":
+          description: Reserva cancelada
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ReservaDto"
+        "404":
+          description: No existe o no es tuya
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: Ya estaba cancelada
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: Quedan menos de 48 horas para la entrada
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Datos no válidos (ver «errores»)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
   /api/v1/instalaciones:
     get:
       tags:
@@ -1892,6 +1984,255 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
       security:
       - bearer: []
+  /api/v1/auth/enlace:
+    post:
+      tags:
+      - Autenticación
+      summary: Comprobar un enlace de contraseña
+      description: "Para la página que abre el enlace del correo: indica si sigue\
+        \ valiendo, para qué es y de quién, antes de pedir la contraseña. No requiere\
+        \ sesión."
+      operationId: comprobarEnlace
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EnlacePeticion"
+        required: true
+      responses:
+        "200":
+          description: El enlace vale
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/EnlaceInfo"
+        "410":
+          description: "El enlace ha caducado, ya se ha usado o no existe"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Datos no válidos (ver «errores»)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/auth/contrasena:
+    post:
+      tags:
+      - Autenticación
+      summary: Elegir la contraseña con un enlace
+      description: "Guarda la contraseña elegida desde un enlace de un solo uso (CU-17)\
+        \ y lo gasta. Confirma el correo y activa la cuenta pendiente. Si el enlace\
+        \ es de cambio o recuperación, cierra todas las sesiones abiertas: hay que\
+        \ volver a iniciar sesión. No requiere sesión."
+      operationId: elegirContrasena
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NuevaContrasenaPeticion"
+        required: true
+      responses:
+        "204":
+          description: Contraseña guardada
+        "400":
+          description: "La contraseña no cumple la regla (8-72 caracteres, letra y\
+            \ número)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "410":
+          description: "El enlace ha caducado, ya se ha usado o no existe"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/perfil:
+    get:
+      tags:
+      - "Área de cliente: perfil"
+      summary: Mi perfil
+      operationId: consultar
+      responses:
+        "200":
+          description: Datos personales
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PerfilDto"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+    delete:
+      tags:
+      - "Área de cliente: perfil"
+      summary: Eliminar mi cuenta
+      description: "Solo clientes sin reservas pendientes (no canceladas y sin terminar).\
+        \ Borra los datos personales, cierra todas las sesiones y conserva las reservas\
+        \ pasadas sin nombre (RF-34)."
+      operationId: eliminar
+      responses:
+        "204":
+          description: Cuenta eliminada
+        "409":
+          description: Tiene reservas pendientes (se indican en el mensaje)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: Es una cuenta del personal del hotel
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+    patch:
+      tags:
+      - "Área de cliente: perfil"
+      summary: Editar mi perfil
+      description: "Cambia solo los campos enviados; un dato opcional enviado vací\
+        o se borra. Incluye activar o desactivar las ofertas (aceptaBoletin, RF-32).\
+        \ El correo no se cambia aquí."
+      operationId: actualizar_6
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PerfilPeticion"
+        required: true
+      responses:
+        "200":
+          description: Perfil actualizado
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PerfilDto"
+        "400":
+          description: Algún campo no es válido (ver «errores»)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/mis-reservas/{localizador}:
+    get:
+      tags:
+      - "Área de cliente: mis reservas"
+      summary: Una de mis reservas
+      description: "Si no existe o es de otro cliente, responde 404."
+      operationId: consultar_1
+      parameters:
+      - name: localizador
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: La reserva
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ReservaDto"
+        "404":
+          description: No existe o no es tuya
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+    patch:
+      tags:
+      - "Área de cliente: mis reservas"
+      summary: Cambiar las fechas
+      description: "Comprueba que el espacio está libre en las fechas nuevas y recalcula\
+        \ el precio con las tarifas vigentes; los suplementos mantienen su precio.\
+        \ Con simular=true solo devuelve la diferencia de precio, para enseñarla antes\
+        \ de confirmar. Solo hasta 48 h antes de la entrada. Envía un correo al cliente."
+      operationId: modificar
+      parameters:
+      - name: localizador
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: simular
+        in: query
+        description: "Solo calcular, sin guardar"
+        required: false
+        schema:
+          type: boolean
+          default: false
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModificacionPeticion"
+        required: true
+      responses:
+        "200":
+          description: "Diferencia de precio y, si no es simulación, la reserva nueva"
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ModificacionReserva"
+        "404":
+          description: No existe o no es tuya
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: "El espacio no está libre en las fechas nuevas, o la reserva\
+            \ está cancelada"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: "Menos de 48 h para la entrada, fechas no válidas o iguales"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
   /api/v1/temporadas:
     get:
       tags:
@@ -1952,7 +2293,7 @@ paths:
       summary: Consultar una reserva
       description: "Una reserva propia por su localizador (recepción y el webmaster\
         \ ven cualquiera). Si es de otro cliente, responde 404."
-      operationId: consultar
+      operationId: consultar_2
       parameters:
       - name: localizador
         in: path
@@ -1975,6 +2316,172 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
         "404":
           description: No existe o no es tuya
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/perfil/sesiones:
+    get:
+      tags:
+      - "Área de cliente: perfil"
+      summary: Mis sesiones abiertas
+      description: Marca con «actual» la de esta petición.
+      operationId: sesiones
+      responses:
+        "200":
+          description: "Sesiones abiertas, la más reciente primero"
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/SesionDto"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+    delete:
+      tags:
+      - "Área de cliente: perfil"
+      summary: Cerrar las demás sesiones
+      description: "Cierra todas las sesiones abiertas menos la de esta petición (RF-31).\
+        \ Para cerrar también esta, POST /api/v1/auth/logout."
+      operationId: cerrarOtras
+      responses:
+        "204":
+          description: Sesiones cerradas
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/perfil/datos:
+    get:
+      tags:
+      - "Área de cliente: perfil"
+      summary: Descargar mis datos
+      description: Fichero JSON con los datos personales y todas las reservas (RF-33).
+      operationId: datos
+      responses:
+        "200":
+          description: Fichero mis-datos-hotel-imperial.json
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/DatosPersonales"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/mis-reservas:
+    get:
+      tags:
+      - "Área de cliente: mis reservas"
+      summary: Mis reservas
+      description: "Las reservas del usuario separadas en futuras (incluida la estancia\
+        \ en curso), pasadas y canceladas. Con «localizador» se filtran las que lo\
+        \ contienen, sin distinguir mayúsculas."
+      operationId: listar_8
+      parameters:
+      - name: localizador
+        in: query
+        description: Parte del localizador
+        required: false
+        schema:
+          type: string
+        example: IMP-2612
+      responses:
+        "200":
+          description: Reservas del usuario (las listas pueden estar vacías)
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/MisReservas"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/mis-reservas/{localizador}/justificante:
+    get:
+      tags:
+      - "Área de cliente: mis reservas"
+      summary: Descargar el justificante (PDF)
+      operationId: justificante
+      parameters:
+      - name: localizador
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Justificante en PDF
+          content:
+            application/pdf: {}
+        "404":
+          description: No existe o no es tuya
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/mis-reservas/{localizador}/calendario:
+    get:
+      tags:
+      - "Área de cliente: mis reservas"
+      summary: Añadir al calendario (.ics)
+      description: "Evento iCalendar con la estancia o el uso de la sala, para importarlo\
+        \ en cualquier calendario."
+      operationId: calendario
+      parameters:
+      - name: localizador
+        in: path
+        required: true
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Evento .ics
+          content:
+            text/calendar: {}
+        "404":
+          description: No existe o no es tuya
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: La reserva está cancelada
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
           content:
             application/problem+json:
               schema:
@@ -2191,6 +2698,37 @@ paths:
                 $ref: "#/components/schemas/UsuarioActual"
         "401":
           description: Sin token o token no válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/perfil/sesiones/{id}:
+    delete:
+      tags:
+      - "Área de cliente: perfil"
+      summary: Cerrar una sesión
+      description: Su token deja de valer. Puede ser la actual.
+      operationId: cerrarSesion
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: Sesión cerrada
+        "404":
+          description: No existe o no es tuya
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
           content:
             application/problem+json:
               schema:
@@ -2880,6 +3418,18 @@ components:
         canceladaEn:
           type: string
           format: date-time
+        motivoCancelacion:
+          type: string
+          description: "Motivo indicado al cancelar, si lo hay"
+    CancelacionPeticion:
+      type: object
+      description: Motivo opcional de la cancelación (CU-15).
+      properties:
+        motivo:
+          type: string
+          example: Cambio de planes
+          maxLength: 300
+          minLength: 0
     MensajeContactoPeticion:
       type: object
       properties:
@@ -3017,6 +3567,208 @@ components:
           - PENDIENTE_ACTIVACION
           - ACTIVO
           - DESACTIVADO
+    EnlacePeticion:
+      type: object
+      description: Token del enlace recibido por correo (el parámetro «token» de la
+        URL).
+      properties:
+        token:
+          type: string
+          minLength: 1
+      required:
+      - token
+    EnlaceInfo:
+      type: object
+      description: "Enlace vigente: para qué es, de quién y hasta cuándo vale."
+      properties:
+        tipo:
+          type: string
+          description: ACTIVACION (cuenta nueva) o RECUPERACION (cambio o recuperación)
+          enum:
+          - ACTIVACION
+          - RECUPERACION
+        nombre:
+          type: string
+          example: Lucía
+        email:
+          type: string
+          example: lucia.martinez@example.com
+        caducaEn:
+          type: string
+          format: date-time
+    NuevaContrasenaPeticion:
+      type: object
+      description: Contraseña elegida desde un enlace de un solo uso.
+      properties:
+        token:
+          type: string
+          minLength: 1
+        password:
+          type: string
+          description: "Entre 8 y 72 caracteres, con al menos una letra y un número"
+          example: Imperial2027!
+          minLength: 1
+          pattern: "^(?=.*\\p{L})(?=.*\\d).{8,72}$"
+      required:
+      - password
+      - token
+    PerfilPeticion:
+      type: object
+      description: "Cambios del perfil: solo se modifican los campos que se envían.\
+        \ Para borrar un dato opcional, se envía vacío (\"\"). El correo no se cambia\
+        \ aquí."
+      properties:
+        nombre:
+          type: string
+          maxLength: 80
+          minLength: 0
+          pattern: (?s).*\S.*
+        apellidos:
+          type: string
+          maxLength: 120
+          minLength: 0
+          pattern: (?s).*\S.*
+        telefono:
+          type: string
+          example: +34 612 345 678
+          maxLength: 25
+          minLength: 0
+          pattern: "^$|^\\+?[0-9 ()-]{6,25}$"
+        fechaNacimiento:
+          type: string
+          format: date
+        nacionalidad:
+          type: string
+          maxLength: 60
+          minLength: 0
+        paisResidencia:
+          type: string
+          maxLength: 60
+          minLength: 0
+        codigoPostal:
+          type: string
+          maxLength: 12
+          minLength: 0
+        ciudad:
+          type: string
+          maxLength: 80
+          minLength: 0
+        aceptaBoletin:
+          type: boolean
+          description: Activar o desactivar las ofertas y novedades (RF-32)
+    PerfilDto:
+      type: object
+      description: Datos personales del usuario de la sesión (RF-31).
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 4
+        nombre:
+          type: string
+          example: Lucía
+        apellidos:
+          type: string
+          example: Martínez Soler
+        email:
+          type: string
+          description: No se cambia desde el perfil
+          example: lucia.martinez@example.com
+        telefono:
+          type: string
+          example: +34 612 345 678
+        fechaNacimiento:
+          type: string
+          format: date
+          example: 1991-09-08
+        nacionalidad:
+          type: string
+          example: Española
+        paisResidencia:
+          type: string
+          example: España
+        codigoPostal:
+          type: string
+          example: "03600"
+        ciudad:
+          type: string
+          example: Elda
+        aceptaBoletin:
+          type: boolean
+          description: Recibir ofertas y novedades (RF-32); desactivado por defecto
+        rol:
+          type: string
+          enum:
+          - CLIENTE
+          - RECEPCION
+          - WEBMASTER
+        creadoEn:
+          type: string
+          format: date-time
+    ModificacionPeticion:
+      type: object
+      description: "Nuevas fechas de una reserva (CU-15). Habitación: entrada y salida.\
+        \ Sala: fecha y franja de horas completas, o el día completo. El espacio,\
+        \ las personas y los suplementos no cambian."
+      properties:
+        entrada:
+          type: string
+          format: date
+          description: "Habitación: nuevo día de entrada"
+          example: 2027-06-30
+        salida:
+          type: string
+          format: date
+          description: "Habitación: nuevo día de salida"
+          example: 2027-07-03
+        fecha:
+          type: string
+          format: date
+          description: "Sala: nuevo día"
+          example: 2027-07-11
+        horaInicio:
+          type: string
+          description: "Sala: hora de inicio, en punto"
+          example: 10:00
+        horaFin:
+          type: string
+          description: "Sala: hora de fin, en punto"
+          example: 14:00
+        diaCompleto:
+          type: boolean
+          description: "Sala: todo el día"
+    ModificacionReserva:
+      type: object
+      description: "Resultado de cambiar las fechas: la diferencia de precio y, si\
+        \ se ha aplicado, la reserva nueva."
+      properties:
+        reserva:
+          $ref: "#/components/schemas/ReservaDto"
+          description: La reserva ya modificada; nula si solo se ha simulado
+        aplicada:
+          type: boolean
+          description: Si el cambio se ha guardado (false con simular=true)
+        totalAnterior:
+          type: number
+          example: 387.0
+        totalNuevo:
+          type: number
+          example: 412.0
+        diferencia:
+          type: number
+          description: "Total nuevo menos el anterior: positivo, a pagar de más; negativo,\
+            \ a devolver"
+          example: 25.0
+        inicio:
+          type: string
+          format: date-time
+        fin:
+          type: string
+          format: date-time
+        espacio:
+          type: string
+          description: Espacio con las fechas nuevas (en una habitación puede cambiar)
+          example: Habitación 102
     TemporadaDto:
       type: object
       description: "Temporada (baja, media o alta) con los periodos de fechas que\
@@ -3080,6 +3832,67 @@ components:
           - NOCHE
           - PERSONA
           - HORA
+    SesionDto:
+      type: object
+      description: "Sesión abierta del usuario, para verlas y cerrarlas desde el perfil\
+        \ (RF-31)."
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 12
+        dispositivo:
+          type: string
+          description: Navegador y sistema
+          example: Chrome · Windows
+        recordar:
+          type: boolean
+          description: Si se marcó «Recordarme 30 días»
+        creadaEn:
+          type: string
+          format: date-time
+        ultimaActividad:
+          type: string
+          format: date-time
+        caducaEn:
+          type: string
+          format: date-time
+        actual:
+          type: boolean
+          description: Si es la sesión desde la que se hace la petición
+    DatosPersonales:
+      type: object
+      description: Copia de los datos personales y las reservas del usuario (RF-33).
+      properties:
+        exportadoEn:
+          type: string
+          format: date-time
+        perfil:
+          $ref: "#/components/schemas/PerfilDto"
+        reservas:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReservaDto"
+    MisReservas:
+      type: object
+      description: Reservas del cliente separadas por estado (CU-16).
+      properties:
+        futuras:
+          type: array
+          description: "No canceladas que aún no han terminado (también la estancia\
+            \ en curso), de la más próxima a la más lejana"
+          items:
+            $ref: "#/components/schemas/ReservaDto"
+        pasadas:
+          type: array
+          description: "Ya terminadas, de la más reciente a la más antigua"
+          items:
+            $ref: "#/components/schemas/ReservaDto"
+        canceladas:
+          type: array
+          description: "Canceladas, de la entrada más reciente a la más antigua"
+          items:
+            $ref: "#/components/schemas/ReservaDto"
     DisponibilidadSalas:
       type: object
       description: "Resultado de la búsqueda de salas libres, ordenado por precio."

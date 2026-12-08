@@ -27,6 +27,7 @@ public class OcupacionEspacios {
             SELECT espacio_id FROM reserva
              WHERE (estado = 'CONFIRMADA' OR (estado = 'PENDIENTE_PAGO' AND retenida_hasta > now()))
                AND inicio < :fin AND fin > :inicio
+               AND id <> :excluida
             """;
 
     private static final String SQL_TIENE_HISTORIA = """
@@ -47,7 +48,15 @@ public class OcupacionEspacios {
 
     /** Ids de los espacios que no se pueden reservar en algun momento de [inicio, fin). */
     public Set<Long> ocupados(OffsetDateTime inicio, OffsetDateTime fin) {
-        var params = new MapSqlParameterSource().addValue("inicio", inicio).addValue("fin", fin);
+        return ocupados(inicio, fin, null);
+    }
+
+    /**
+     * Igual, sin contar una reserva: al cambiar sus fechas, la propia reserva no ocupa su espacio (CU-15).
+     */
+    public Set<Long> ocupados(OffsetDateTime inicio, OffsetDateTime fin, Long reservaExcluida) {
+        var params = new MapSqlParameterSource().addValue("inicio", inicio).addValue("fin", fin)
+                .addValue("excluida", reservaExcluida == null ? -1L : reservaExcluida);
         return new HashSet<>(jdbc.queryForList(SQL_OCUPADOS, params, Long.class));
     }
 

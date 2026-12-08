@@ -11,7 +11,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
  */
 public class SesionValidador implements OAuth2TokenValidator<Jwt> {
 
-    static final String CLAIM_SESION = "sid";
+    public static final String CLAIM_SESION = "sid";
     private static final OAuth2Error SESION_NO_VALIDA = new OAuth2Error("invalid_token",
             "La sesión se ha cerrado o ha caducado.", null);
 

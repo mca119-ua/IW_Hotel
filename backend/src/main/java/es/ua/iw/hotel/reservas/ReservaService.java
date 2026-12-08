@@ -1,10 +1,13 @@
 package es.ua.iw.hotel.reservas;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
@@ -30,6 +33,7 @@ import es.ua.iw.hotel.correo.ServicioCorreo.DatosReserva;
 import es.ua.iw.hotel.disponibilidad.CalculadoraPrecios;
 import es.ua.iw.hotel.disponibilidad.PeriodoReserva;
 import es.ua.iw.hotel.disponibilidad.dto.PrecioDia;
+import es.ua.iw.hotel.modelo.Espacio;
 import es.ua.iw.hotel.modelo.EstadoReserva;
 import es.ua.iw.hotel.modelo.EstadoUsuario;
 import es.ua.iw.hotel.modelo.Habitacion;
@@ -43,6 +47,8 @@ import es.ua.iw.hotel.modelo.Suplemento;
 import es.ua.iw.hotel.modelo.TipoEspacio;
 import es.ua.iw.hotel.modelo.TipoHabitacion;
 import es.ua.iw.hotel.modelo.Usuario;
+import es.ua.iw.hotel.reservas.dto.ModificacionPeticion;
+import es.ua.iw.hotel.reservas.dto.ModificacionReserva;
 import es.ua.iw.hotel.reservas.dto.ReservaDto;
 import es.ua.iw.hotel.reservas.dto.ReservaPeticion;
 import es.ua.iw.hotel.repositorio.HabitacionRepository;
@@ -124,8 +130,7 @@ public class ReservaService {
         }
 
         Descripcion d = describir(reserva);
-        eventos.publishEvent(new AvisoReserva(AvisoReserva.Tipo.CONFIRMADA, cliente.getEmail(), cliente.getNombre(),
-                datosCorreo(reserva, d)));
+        avisar(AvisoReserva.Tipo.CONFIRMADA, reserva, d);
         return aDto(reserva, d, false);
     }
 
@@ -136,56 +141,152 @@ public class ReservaService {
         return aDto(reserva, describir(reserva), personal);
     }
 
+    /** Reservas del cliente, de la entrada mas reciente a la mas antigua (CU-16). */
+    @Transactional(readOnly = true)
+    public List<ReservaDto> deCliente(Long usuarioId) {
+        return reservas.findByClienteIdOrderByInicioDesc(usuarioId).stream()
+                .map(r -> aDto(r, describir(r), false))
+                .toList();
+    }
+
+    public ReservaDto cancelar(String localizador, Long usuarioId, boolean personal) {
+        return cancelar(localizador, usuarioId, personal, null);
+    }
+
     /**
      * Cancela una reserva y libera el espacio. El cliente solo puede hacerlo hasta 48 h antes de la entrada;
      * el personal, siempre (CU-15). Lo pagado se devuelve y lo pendiente ya no se cobra (RF-25).
      */
-    public ReservaDto cancelar(String localizador, Long usuarioId, boolean personal) {
+    public ReservaDto cancelar(String localizador, Long usuarioId, boolean personal, String motivo) {
         Reserva reserva = buscar(localizador, usuarioId, personal);
         if (reserva.getEstado() == EstadoReserva.CANCELADA) {
             throw new ConflictoException("La reserva " + reserva.getLocalizador() + " ya está cancelada.");
         }
         Instant ahora = reloj.instant();
+        comprobarPlazo(reserva, personal, ahora);
+        reserva.cancelar(ahora, motivo == null || motivo.isBlank() ? null : motivo.strip());
+        reserva.getPagos().forEach(Pago::anularPorCancelacion);
+
+        Descripcion d = describir(reserva);
+        avisar(AvisoReserva.Tipo.CANCELADA, reserva, d);
+        return aDto(reserva, d, personal);
+    }
+
+    /**
+     * Cambia las fechas de una reserva confirmada (CU-15): comprueba que el espacio esta libre (sin contar la
+     * propia reserva) y recalcula el precio. En una habitacion se mantiene la misma si esta libre; si no, se
+     * asigna otra del mismo tipo. Con {@code simular} solo calcula la diferencia de precio, sin guardar.
+     */
+    public ModificacionReserva modificar(String localizador, Long usuarioId, boolean personal,
+            ModificacionPeticion p, boolean simular) {
+        Reserva reserva = buscar(localizador, usuarioId, personal);
+        if (reserva.getEstado() != EstadoReserva.CONFIRMADA) {
+            throw new ConflictoException("Solo se pueden cambiar las reservas confirmadas.");
+        }
+        Instant ahora = reloj.instant();
+        comprobarPlazo(reserva, personal, ahora);
+
+        Plan plan;
+        if (reserva.getEspacio().getTipo() == TipoEspacio.HABITACION) {
+            if (p.entrada() == null || p.salida() == null) {
+                throw new ReglaNegocioException("Indica las nuevas fechas de entrada y salida.");
+            }
+            Habitacion actual = habitaciones.findById(reserva.getEspacio().getId()).orElseThrow();
+            plan = planHabitacion(actual.getTipo(), p.entrada(), p.salida(), reserva.getPersonas(), reserva.getId(),
+                    actual.getId());
+        } else {
+            if (p.fecha() == null) {
+                throw new ReglaNegocioException("Indica la nueva fecha de la sala.");
+            }
+            Sala sala = salas.findById(reserva.getEspacio().getId()).orElseThrow();
+            plan = planSala(sala, p.fecha(), p.horaInicio(), p.horaFin(), Boolean.TRUE.equals(p.diaCompleto()),
+                    reserva.getPersonas(), reserva.getId());
+        }
+        if (plan.periodo().inicio().toInstant().equals(reserva.getInicio())
+                && plan.periodo().fin().toInstant().equals(reserva.getFin())) {
+            throw new ReglaNegocioException("Las fechas nuevas son las mismas que las de la reserva.");
+        }
+
+        BigDecimal totalAnterior = reserva.getTotal();
+        BigDecimal totalNuevo = plan.precioEspacio();
+        for (var linea : reserva.getSuplementos()) {
+            totalNuevo = totalNuevo.add(linea.getPrecioUnitario()
+                    .multiply(BigDecimal.valueOf(cantidad(linea.getSuplemento(), plan.periodo(), reserva.getPersonas()))));
+        }
+        totalNuevo = totalNuevo.setScale(2, RoundingMode.HALF_UP);
+
+        if (!simular) {
+            reserva.cambiarPeriodo(plan.espacio(), plan.periodo().inicio().toInstant(), plan.periodo().fin().toInstant(),
+                    plan.precioEspacio(), s -> cantidad(s, plan.periodo(), reserva.getPersonas()), ahora);
+            try {
+                reservas.saveAndFlush(reserva);
+            } catch (DataIntegrityViolationException e) {
+                throw new ConflictoException("El espacio ya no está libre en esas fechas.");
+            }
+        }
+        Descripcion d = describir(reserva);
+        if (!simular) {
+            avisar(AvisoReserva.Tipo.MODIFICADA, reserva, d);
+        }
+        return new ModificacionReserva(simular ? null : aDto(reserva, d, personal), !simular, totalAnterior,
+                totalNuevo, totalNuevo.subtract(totalAnterior), enHotel(plan.periodo().inicio().toInstant()),
+                enHotel(plan.periodo().fin().toInstant()), nombreEspacio(plan.espacio()));
+    }
+
+    /** El cliente no puede cancelar ni cambiar con menos de 48 h; el personal, si (CU-15). */
+    private static void comprobarPlazo(Reserva reserva, boolean personal, Instant ahora) {
         if (!personal && !ahora.isBefore(limiteCancelacion(reserva))) {
             throw new ReglaNegocioException("Quedan menos de 48 horas para la entrada: para cancelar o cambiar la "
                     + "reserva, llama a recepción.");
         }
-        reserva.cancelar(ahora);
-        reserva.getPagos().forEach(Pago::anularPorCancelacion);
-
-        Descripcion d = describir(reserva);
-        Usuario cliente = reserva.getCliente();
-        eventos.publishEvent(new AvisoReserva(AvisoReserva.Tipo.CANCELADA, cliente.getEmail(), cliente.getNombre(),
-                datosCorreo(reserva, d)));
-        return aDto(reserva, d, personal);
     }
 
     // ───────────── Habitaciones ─────────────
 
+    /** Espacio, periodo y precio del espacio que resultan de reservar (o cambiar a) unas fechas. */
+    private record Plan(Espacio espacio, PeriodoReserva periodo, BigDecimal precioEspacio) {
+    }
+
     private Reserva reservarHabitacion(ReservaPeticion p, Usuario cliente, List<Suplemento> elegidos, Instant ahora) {
         TipoHabitacion tipo = tipos.findById(p.tipoHabitacionId())
                 .orElseThrow(() -> new RecursoNoEncontradoException("Tipo de habitación", p.tipoHabitacionId()));
-        PeriodoReserva periodo = PeriodoReserva.estancia(p.entrada(), p.salida(), reloj);
         validarSuplementos(elegidos, TipoEspacio.HABITACION, null);
+        Plan plan = planHabitacion(tipo, p.entrada(), p.salida(), p.personas(), null, null);
 
+        Reserva reserva = new Reserva(nuevoLocalizador(ahora), cliente, cliente, plan.espacio(), OrigenReserva.WEB,
+                plan.periodo().inicio().toInstant(), plan.periodo().fin().toInstant(), p.personas(),
+                plan.precioEspacio(), ahora);
+        elegidos.forEach(s -> reserva.anadirSuplemento(s, cantidad(s, plan.periodo(), p.personas())));
+        return reserva;
+    }
+
+    /**
+     * Elige una habitacion libre del tipo con plazas suficientes y calcula el precio de cada noche (RF-16).
+     * Bloquea las habitaciones candidatas hasta el final de la transaccion antes de comprobar la ocupacion.
+     *
+     * @param reservaExcluida reserva que no cuenta como ocupacion (la que se esta modificando), o null
+     * @param preferida       habitacion que se mantiene si esta libre (la que ya tenia), o null
+     */
+    private Plan planHabitacion(TipoHabitacion tipo, LocalDate entrada, LocalDate salida, int personas,
+            Long reservaExcluida, Long preferida) {
+        PeriodoReserva periodo = PeriodoReserva.estancia(entrada, salida, reloj);
         List<Habitacion> delTipo = habitaciones.findAllByOrderByNumeroAsc().stream()
                 .filter(Habitacion::isActiva)
                 .filter(h -> h.getTipo().getId().equals(tipo.getId()))
                 .toList();
         if (delTipo.isEmpty()) {
-            throw new RecursoNoEncontradoException("Tipo de habitación", p.tipoHabitacionId());
+            throw new RecursoNoEncontradoException("Tipo de habitación", tipo.getId());
         }
-        List<Habitacion> conPlazas = delTipo.stream().filter(h -> h.getPlazas() >= p.personas()).toList();
+        List<Habitacion> conPlazas = delTipo.stream().filter(h -> h.getPlazas() >= personas).toList();
         if (conPlazas.isEmpty()) {
             throw new ReglaNegocioException("Las habitaciones «" + tipo.getNombre() + "» admiten como máximo "
                     + delTipo.stream().mapToInt(Habitacion::getPlazas).max().orElse(0) + " huéspedes.");
         }
 
-        // Precio de cada noche segun su temporada (RF-16)
         Map<NivelTemporada, BigDecimal> tarifas = datos.preciosDeTipos(List.of(tipo.getId()))
                 .getOrDefault(tipo.getId(), Map.of());
-        List<PrecioDia> noches = CalculadoraPrecios.noches(p.entrada(), p.salida(),
-                periodos.findSolapados(p.entrada(), p.salida().minusDays(1)), tarifas);
+        List<PrecioDia> noches = CalculadoraPrecios.noches(entrada, salida,
+                periodos.findSolapados(entrada, salida.minusDays(1)), tarifas);
         if (noches == null) {
             throw new ReglaNegocioException("El tipo «" + tipo.getNombre() + "» no tiene tarifa para todas las "
                     + "temporadas de esas fechas.");
@@ -193,18 +294,15 @@ public class ReservaService {
 
         // Comprobacion definitiva con las habitaciones bloqueadas hasta el final de la transaccion
         ocupacion.bloquear(conPlazas.stream().map(Habitacion::getId).toList());
-        Set<Long> ocupadas = ocupacion.ocupados(periodo.inicio(), periodo.fin());
-        Habitacion asignada = conPlazas.stream()
-                .filter(h -> !ocupadas.contains(h.getId()))
-                .min(Comparator.comparingInt(Habitacion::getPlazas).thenComparingInt(Habitacion::getNumero))
-                .orElseThrow(() -> new ConflictoException("Ya no quedan habitaciones «" + tipo.getNombre()
+        Set<Long> ocupadas = reservaExcluida == null ? ocupacion.ocupados(periodo.inicio(), periodo.fin())
+                : ocupacion.ocupados(periodo.inicio(), periodo.fin(), reservaExcluida);
+        List<Habitacion> libres = conPlazas.stream().filter(h -> !ocupadas.contains(h.getId())).toList();
+        Habitacion asignada = libres.stream().filter(h -> h.getId().equals(preferida)).findFirst()
+                .or(() -> libres.stream()
+                        .min(Comparator.comparingInt(Habitacion::getPlazas).thenComparingInt(Habitacion::getNumero)))
+                .orElseThrow(() -> new ConflictoException("No quedan habitaciones «" + tipo.getNombre()
                         + "» libres en esas fechas. Vuelve a buscar disponibilidad."));
-
-        Reserva reserva = new Reserva(nuevoLocalizador(ahora), cliente, cliente, asignada.getEspacio(),
-                OrigenReserva.WEB, periodo.inicio().toInstant(), periodo.fin().toInstant(), p.personas(),
-                CalculadoraPrecios.total(noches), ahora);
-        elegidos.forEach(s -> reserva.anadirSuplemento(s, cantidad(s, periodo, p.personas())));
-        return reserva;
+        return new Plan(asignada.getEspacio(), periodo, CalculadoraPrecios.total(noches));
     }
 
     // ───────────── Salas ─────────────
@@ -212,14 +310,25 @@ public class ReservaService {
     private Reserva reservarSala(ReservaPeticion p, Usuario cliente, List<Suplemento> elegidos, Instant ahora) {
         Sala sala = salas.findById(p.salaId()).filter(Sala::isActiva)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Sala", p.salaId()));
-        PeriodoReserva periodo = PeriodoReserva.sala(p.fecha(), p.horaInicio(), p.horaFin(), p.esDiaCompleto(), reloj);
-        if (p.personas() > sala.getAforo()) {
+        Plan plan = planSala(sala, p.fecha(), p.horaInicio(), p.horaFin(), p.esDiaCompleto(), p.personas(), null);
+        validarSuplementos(elegidos, TipoEspacio.SALA, sala);
+
+        Reserva reserva = new Reserva(nuevoLocalizador(ahora), cliente, cliente, plan.espacio(), OrigenReserva.WEB,
+                plan.periodo().inicio().toInstant(), plan.periodo().fin().toInstant(), p.personas(),
+                plan.precioEspacio(), ahora);
+        elegidos.forEach(s -> reserva.anadirSuplemento(s, cantidad(s, plan.periodo(), p.personas())));
+        return reserva;
+    }
+
+    /** Comprueba aforo (RF-20), tarifa y que la sala este libre en la franja, con la sala bloqueada. */
+    private Plan planSala(Sala sala, LocalDate fecha, LocalTime horaInicio, LocalTime horaFin, boolean diaCompleto,
+            int personas, Long reservaExcluida) {
+        PeriodoReserva periodo = PeriodoReserva.sala(fecha, horaInicio, horaFin, diaCompleto, reloj);
+        if (personas > sala.getAforo()) {
             throw new ReglaNegocioException("La sala «" + sala.getNombre() + "» tiene un aforo de " + sala.getAforo()
                     + " personas."); // RF-20
         }
-        validarSuplementos(elegidos, TipoEspacio.SALA, sala);
-
-        NivelTemporada nivel = CalculadoraPrecios.nivelDe(p.fecha(), periodos.findSolapados(p.fecha(), p.fecha()));
+        NivelTemporada nivel = CalculadoraPrecios.nivelDe(fecha, periodos.findSolapados(fecha, fecha));
         BigDecimal precioHora = datos.preciosDeSalas(List.of(sala.getId())).getOrDefault(sala.getId(), Map.of())
                 .get(nivel);
         if (precioHora == null) {
@@ -227,16 +336,13 @@ public class ReservaService {
         }
 
         ocupacion.bloquear(List.of(sala.getId()));
-        if (ocupacion.ocupados(periodo.inicio(), periodo.fin()).contains(sala.getId())) {
+        Set<Long> ocupadas = reservaExcluida == null ? ocupacion.ocupados(periodo.inicio(), periodo.fin())
+                : ocupacion.ocupados(periodo.inicio(), periodo.fin(), reservaExcluida);
+        if (ocupadas.contains(sala.getId())) {
             throw new ConflictoException("La sala «" + sala.getNombre() + "» ya no está libre en esa franja. "
                     + "Vuelve a buscar disponibilidad.");
         }
-
-        Reserva reserva = new Reserva(nuevoLocalizador(ahora), cliente, cliente, sala.getEspacio(), OrigenReserva.WEB,
-                periodo.inicio().toInstant(), periodo.fin().toInstant(), p.personas(),
-                CalculadoraPrecios.precioSala(precioHora, periodo.horas()), ahora);
-        elegidos.forEach(s -> reserva.anadirSuplemento(s, cantidad(s, periodo, p.personas())));
-        return reserva;
+        return new Plan(sala.getEspacio(), periodo, CalculadoraPrecios.precioSala(precioHora, periodo.horas()));
     }
 
     // ───────────── Suplementos ─────────────
@@ -349,7 +455,7 @@ public class ReservaService {
                 r.getTotal(),
                 pago == null ? null : new ReservaDto.PagoReserva(pago.getMetodo(), pago.getEstado(), pago.getImporte()),
                 enHotel(limite), sePuedeCancelar, enHotel(r.getCreadaEn()), enHotel(r.getModificadaEn()),
-                enHotel(r.getCanceladaEn()));
+                enHotel(r.getCanceladaEn()), r.getMotivoCancelacion());
     }
 
     private static DatosReserva datosCorreo(Reserva r, Descripcion d) {
@@ -369,6 +475,19 @@ public class ReservaService {
         }
         return new DatosReserva(r.getLocalizador(), espacio, periodo, r.getTotal(),
                 DIA_Y_HORA.format(limiteCancelacion(r).atZone(PeriodoReserva.ZONA_HOTEL)));
+    }
+
+    /** Correo al cliente cuando la transaccion se confirme (CorreoReservas). */
+    private void avisar(AvisoReserva.Tipo tipo, Reserva reserva, Descripcion d) {
+        Usuario cliente = reserva.getCliente();
+        eventos.publishEvent(new AvisoReserva(tipo, cliente.getEmail(), cliente.getNombre(), datosCorreo(reserva, d)));
+    }
+
+    private String nombreEspacio(Espacio espacio) {
+        if (espacio.getTipo() == TipoEspacio.HABITACION) {
+            return habitaciones.findById(espacio.getId()).map(h -> "Habitación " + h.getNumero()).orElse("Habitación");
+        }
+        return salas.findById(espacio.getId()).map(Sala::getNombre).orElse("Sala");
     }
 
     private static OffsetDateTime enHotel(Instant instante) {

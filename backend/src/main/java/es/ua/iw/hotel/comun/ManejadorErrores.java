@@ -22,6 +22,7 @@ import org.springframework.web.multipart.support.MissingServletRequestPartExcept
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import es.ua.iw.hotel.seguridad.CredencialesInvalidasException;
+import es.ua.iw.hotel.seguridad.EnlacesAcceso;
 
 /**
  * Convierte las excepciones en respuestas application/problem+json (RFC 9457).
@@ -51,6 +52,11 @@ public class ManejadorErrores extends ResponseEntityExceptionHandler {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                 .header(HttpHeaders.WWW_AUTHENTICATE, "Bearer")
                 .body(problema(HttpStatus.UNAUTHORIZED, "No autenticado", e.getMessage()));
+    }
+
+    @ExceptionHandler(EnlacesAcceso.EnlaceNoValidoException.class)
+    ProblemDetail enlaceNoValido(EnlacesAcceso.EnlaceNoValidoException e) {
+        return problema(HttpStatus.GONE, "Enlace no válido", e.getMessage());
     }
 
     @ExceptionHandler(ImagenNoValidaException.class)

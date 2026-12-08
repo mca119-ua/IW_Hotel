@@ -37,7 +37,8 @@ public record ReservaDto(
         OffsetDateTime creadaEn,
         @Schema(description = "Último cambio (modificación o cancelación); nulo si no ha cambiado")
         OffsetDateTime modificadaEn,
-        OffsetDateTime canceladaEn) {
+        OffsetDateTime canceladaEn,
+        @Schema(description = "Motivo indicado al cancelar, si lo hay") String motivoCancelacion) {
 
     @Schema(description = "Espacio reservado: la habitación asignada o la sala.")
     public record EspacioReservado(

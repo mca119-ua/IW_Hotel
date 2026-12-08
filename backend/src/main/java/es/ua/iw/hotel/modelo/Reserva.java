@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.ToIntFunction;
 
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -89,6 +90,9 @@ public class Reserva {
     @Column(name = "cancelada_en")
     private Instant canceladaEn;
 
+    @Column(name = "motivo_cancelacion", length = 300)
+    private String motivoCancelacion;
+
     @OneToMany(mappedBy = "reserva", cascade = CascadeType.ALL, orphanRemoval = true)
     @OrderBy("id")
     private List<ReservaSuplemento> suplementos = new ArrayList<>();
@@ -132,10 +136,39 @@ public class Reserva {
 
     /** Cancela la reserva y libera el espacio (la restriccion de solapes solo mira las activas). */
     public void cancelar(Instant ahora) {
+        cancelar(ahora, null);
+    }
+
+    /** Cancela con un motivo opcional del cliente (CU-15). */
+    public void cancelar(Instant ahora, String motivo) {
         estado = EstadoReserva.CANCELADA;
         retenidaHasta = null;
         canceladaEn = ahora;
         modificadaEn = ahora;
+        motivoCancelacion = motivo;
+    }
+
+    /**
+     * Cambia las fechas (y, en una habitacion, puede cambiar la habitacion asignada) con el precio del
+     * espacio recalculado. Los suplementos conservan su precio congelado y solo cambia la cantidad
+     * (noches, personas u horas). Lo pendiente de pagar pasa a ser el total nuevo (CU-15).
+     */
+    public void cambiarPeriodo(Espacio espacio, Instant inicio, Instant fin, BigDecimal precioEspacio,
+            ToIntFunction<Suplemento> cantidad, Instant ahora) {
+        this.espacio = espacio;
+        this.inicio = inicio;
+        this.fin = fin;
+        this.precioEspacio = precioEspacio;
+        BigDecimal nuevoTotal = precioEspacio;
+        for (ReservaSuplemento linea : suplementos) {
+            linea.setCantidad(cantidad.applyAsInt(linea.getSuplemento()));
+            nuevoTotal = nuevoTotal.add(linea.getImporte());
+        }
+        this.total = nuevoTotal;
+        this.modificadaEn = ahora;
+        for (Pago p : pagos) {
+            p.ajustarImportePendiente(nuevoTotal);
+        }
     }
 
     public Long getId() {
@@ -200,6 +233,10 @@ public class Reserva {
 
     public Instant getCanceladaEn() {
         return canceladaEn;
+    }
+
+    public String getMotivoCancelacion() {
+        return motivoCancelacion;
     }
 
     public List<ReservaSuplemento> getSuplementos() {
