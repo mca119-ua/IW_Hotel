@@ -124,7 +124,9 @@ public class OpenApiConfig {
             openApi.getComponents().addSchemas(ESQUEMA_ERROR, esquemaError());
             openApi.getPaths().forEach((ruta, item) -> item.readOperationsMap().forEach((metodo, op) -> {
                 boolean protegida = ruta.equals("/api/v1/auth/yo")
-                        || (metodo != PathItem.HttpMethod.GET && !ruta.equals("/api/v1/auth/token"));
+                        || (metodo == PathItem.HttpMethod.GET && ruta.equals("/api/v1/contacto"))
+                        || (metodo != PathItem.HttpMethod.GET && !ruta.equals("/api/v1/auth/token")
+                                && !(metodo == PathItem.HttpMethod.POST && ruta.equals("/api/v1/contacto")));
                 if (protegida) {
                     op.addSecurityItem(new SecurityRequirement().addList(ESQUEMA_SEGURIDAD));
                     anadirRespuesta(op, "401", "Falta el token o no es válido");
