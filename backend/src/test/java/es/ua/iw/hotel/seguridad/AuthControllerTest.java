@@ -56,6 +56,45 @@ class AuthControllerTest {
     @MockitoBean
     private UsuarioRepository usuarios;
 
+    @MockitoBean
+    private EnlacesAcceso enlaces;
+
+    @Test
+    void comprobarUnEnlaceEsPublicoYSiNoValeDevuelve410() throws Exception {
+        Usuario u = EnlacesAccesoTest.usuario(EstadoUsuario.PENDIENTE_ACTIVACION);
+        es.ua.iw.hotel.modelo.TokenAcceso t = new es.ua.iw.hotel.modelo.TokenAcceso(4L, "hash",
+                es.ua.iw.hotel.modelo.TipoToken.ACTIVACION, java.time.Instant.parse("2026-12-09T10:00:00Z"));
+        when(enlaces.comprobar("bueno")).thenReturn(java.util.Optional.of(new EnlacesAcceso.EnlaceVigente(t, u)));
+
+        mvc.perform(post("/api/v1/auth/enlace").contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"bueno\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.tipo").value("ACTIVACION"))
+                .andExpect(jsonPath("$.nombre").value("Lucía"));
+        mvc.perform(post("/api/v1/auth/enlace").contentType(MediaType.APPLICATION_JSON).content("{\"token\":\"malo\"}"))
+                .andExpect(status().isGone());
+    }
+
+    @Test
+    void elegirLaContrasenaValidaLaReglaYUsaElEnlace() throws Exception {
+        mvc.perform(post("/api/v1/auth/contrasena").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"bueno\",\"password\":\"corta1\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores[?(@.campo == 'password')]").exists());
+        mvc.perform(post("/api/v1/auth/contrasena").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"bueno\",\"password\":\"sinnumeros\"}"))
+                .andExpect(status().isBadRequest());
+
+        mvc.perform(post("/api/v1/auth/contrasena").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"bueno\",\"password\":\"Imperial2027!\"}"))
+                .andExpect(status().isNoContent());
+        verify(enlaces).elegirContrasena("bueno", "Imperial2027!");
+
+        when(enlaces.elegirContrasena("malo", "Imperial2027!")).thenThrow(new EnlacesAcceso.EnlaceNoValidoException());
+        mvc.perform(post("/api/v1/auth/contrasena").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"malo\",\"password\":\"Imperial2027!\"}"))
+                .andExpect(status().isGone());
+    }
+
     /** Token real, firmado con la clave de la aplicacion, de la sesion «sid». */
     private String token(String sid) {
         JwtClaimsSet.Builder b = JwtClaimsSet.builder().issuer(TokenService.EMISOR).subject("7")

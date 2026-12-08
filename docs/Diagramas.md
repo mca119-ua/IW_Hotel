@@ -198,6 +198,7 @@ erDiagram
         timestamp creada_en
         timestamp cancelada_en
         timestamp modificada_en "último cambio o cancelación"
+        string motivo_cancelacion "opcional, CU-15"
     }
     RESERVA_SUPLEMENTO {
         bigint id PK

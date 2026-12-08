@@ -13,6 +13,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import es.ua.iw.hotel.comun.RecursoNoEncontradoException;
 import es.ua.iw.hotel.repositorio.UsuarioRepository;
+import es.ua.iw.hotel.seguridad.dto.EnlaceInfo;
+import es.ua.iw.hotel.seguridad.dto.EnlacePeticion;
+import es.ua.iw.hotel.seguridad.dto.NuevaContrasenaPeticion;
 import es.ua.iw.hotel.seguridad.dto.TokenPeticion;
 import es.ua.iw.hotel.seguridad.dto.TokenRespuesta;
 import es.ua.iw.hotel.seguridad.dto.UsuarioActual;
@@ -31,11 +34,14 @@ public class AuthController {
     private final TokenService tokens;
     private final SesionService sesiones;
     private final UsuarioRepository usuarios;
+    private final EnlacesAcceso enlaces;
 
-    public AuthController(TokenService tokens, SesionService sesiones, UsuarioRepository usuarios) {
+    public AuthController(TokenService tokens, SesionService sesiones, UsuarioRepository usuarios,
+            EnlacesAcceso enlaces) {
         this.tokens = tokens;
         this.sesiones = sesiones;
         this.usuarios = usuarios;
+        this.enlaces = enlaces;
     }
 
     @PostMapping("/token")
@@ -49,6 +55,32 @@ public class AuthController {
     public TokenRespuesta token(@Valid @RequestBody TokenPeticion peticion,
             @Parameter(hidden = true) @RequestHeader(value = HttpHeaders.USER_AGENT, required = false) String userAgent) {
         return tokens.emitir(peticion.email(), peticion.password(), peticion.recordarSesion(), userAgent);
+    }
+
+    @PostMapping("/enlace")
+    @Operation(summary = "Comprobar un enlace de contraseña",
+            description = "Para la página que abre el enlace del correo: indica si sigue valiendo, para qué es y de "
+                    + "quién, antes de pedir la contraseña. No requiere sesión.")
+    @ApiResponse(responseCode = "200", description = "El enlace vale")
+    @ApiResponse(responseCode = "410", description = "El enlace ha caducado, ya se ha usado o no existe")
+    public EnlaceInfo comprobarEnlace(@Valid @RequestBody EnlacePeticion peticion) {
+        return enlaces.comprobar(peticion.token())
+                .map(e -> new EnlaceInfo(e.token().getTipo(), e.usuario().getNombre(), e.usuario().getEmail(),
+                        e.token().getCaducaEn()))
+                .orElseThrow(EnlacesAcceso.EnlaceNoValidoException::new);
+    }
+
+    @PostMapping("/contrasena")
+    @Operation(summary = "Elegir la contraseña con un enlace",
+            description = "Guarda la contraseña elegida desde un enlace de un solo uso (CU-17) y lo gasta. Confirma el "
+                    + "correo y activa la cuenta pendiente. Si el enlace es de cambio o recuperación, cierra todas las "
+                    + "sesiones abiertas: hay que volver a iniciar sesión. No requiere sesión.")
+    @ApiResponse(responseCode = "204", description = "Contraseña guardada")
+    @ApiResponse(responseCode = "400", description = "La contraseña no cumple la regla (8-72 caracteres, letra y número)")
+    @ApiResponse(responseCode = "410", description = "El enlace ha caducado, ya se ha usado o no existe")
+    public ResponseEntity<Void> elegirContrasena(@Valid @RequestBody NuevaContrasenaPeticion peticion) {
+        enlaces.elegirContrasena(peticion.token(), peticion.password());
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/logout")

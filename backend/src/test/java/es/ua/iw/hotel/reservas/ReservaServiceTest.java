@@ -3,6 +3,7 @@ package es.ua.iw.hotel.reservas;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -55,6 +56,8 @@ import es.ua.iw.hotel.repositorio.SuplementoRepository;
 import es.ua.iw.hotel.repositorio.TemporadaPeriodoRepository;
 import es.ua.iw.hotel.repositorio.TipoHabitacionRepository;
 import es.ua.iw.hotel.repositorio.UsuarioRepository;
+import es.ua.iw.hotel.reservas.dto.ModificacionPeticion;
+import es.ua.iw.hotel.reservas.dto.ModificacionReserva;
 import es.ua.iw.hotel.reservas.dto.ReservaDto;
 import es.ua.iw.hotel.reservas.dto.ReservaPeticion;
 
@@ -159,7 +162,7 @@ class ReservaServiceTest {
         when(ocupacion.ocupados(any(), any())).thenReturn(Set.of(10L, 11L));
 
         assertThatThrownBy(() -> servicio.crear(habitacion(LocalDate.of(2027, 6, 29), LocalDate.of(2027, 7, 2), 2), 7L))
-                .isInstanceOf(ConflictoException.class).hasMessageContaining("Ya no quedan habitaciones");
+                .isInstanceOf(ConflictoException.class).hasMessageContaining("No quedan habitaciones");
         verify(reservas, never()).saveAndFlush(any());
         verify(eventos, never()).publishEvent(any());
     }
@@ -306,6 +309,86 @@ class ReservaServiceTest {
                 .isInstanceOf(ConflictoException.class).hasMessageContaining("ya está cancelada");
     }
 
+    // ───────────── Cambio de fechas ─────────────
+
+    @Test
+    void cambiarFechasMantieneLaHabitacionYRecalculaElPrecio() {
+        Reserva propia = reservaConDesayuno(); // 29/06 a 02/07: 315 + desayuno 24 x 3 = 387
+        when(reservas.findByLocalizador("IMP-2612-AAAAAA")).thenReturn(Optional.of(propia));
+
+        // 30/06 (media, 95) + 1/07 y 2/07 (alta, 125) = 345; desayuno 24 x 3 = 72
+        ModificacionReserva m = servicio.modificar("IMP-2612-AAAAAA", 7L, false,
+                new ModificacionPeticion(LocalDate.of(2027, 6, 30), LocalDate.of(2027, 7, 3), null, null, null, null),
+                false);
+
+        assertThat(m.aplicada()).isTrue();
+        assertThat(m.totalAnterior()).isEqualByComparingTo("387.00");
+        assertThat(m.totalNuevo()).isEqualByComparingTo("417.00");
+        assertThat(m.diferencia()).isEqualByComparingTo("30.00");
+        assertThat(m.espacio()).isEqualTo("Habitación 101");
+        assertThat(m.reserva().inicio()).isEqualTo(OffsetDateTime.parse("2027-06-30T15:00:00+02:00"));
+        assertThat(m.reserva().total()).isEqualByComparingTo("417.00");
+        assertThat(m.reserva().pago().importe()).isEqualByComparingTo("417.00");
+        assertThat(m.reserva().modificadaEn()).isNotNull();
+        verify(ocupacion).ocupados(any(), any(), eq(50L)); // la propia reserva no cuenta como ocupacion
+        ArgumentCaptor<AvisoReserva> aviso = ArgumentCaptor.forClass(AvisoReserva.class);
+        verify(eventos).publishEvent(aviso.capture());
+        assertThat(aviso.getValue().tipo()).isEqualTo(AvisoReserva.Tipo.MODIFICADA);
+    }
+
+    @Test
+    void siSuHabitacionEstaOcupadaSeAsignaOtraDelMismoTipo() {
+        when(reservas.findByLocalizador("IMP-2612-AAAAAA")).thenReturn(Optional.of(reservaConDesayuno()));
+        when(ocupacion.ocupados(any(), any(), eq(50L))).thenReturn(Set.of(10L));
+
+        ModificacionReserva m = servicio.modificar("IMP-2612-AAAAAA", 7L, false,
+                new ModificacionPeticion(LocalDate.of(2027, 6, 30), LocalDate.of(2027, 7, 3), null, null, null, null),
+                false);
+
+        assertThat(m.espacio()).isEqualTo("Habitación 102");
+    }
+
+    @Test
+    void simularSoloCalculaLaDiferenciaSinGuardar() {
+        Reserva propia = reservaConDesayuno();
+        when(reservas.findByLocalizador("IMP-2612-AAAAAA")).thenReturn(Optional.of(propia));
+
+        ModificacionReserva m = servicio.modificar("IMP-2612-AAAAAA", 7L, false,
+                new ModificacionPeticion(LocalDate.of(2027, 6, 30), LocalDate.of(2027, 7, 3), null, null, null, null),
+                true);
+
+        assertThat(m.aplicada()).isFalse();
+        assertThat(m.reserva()).isNull();
+        assertThat(m.diferencia()).isEqualByComparingTo("30.00");
+        assertThat(propia.getTotal()).isEqualByComparingTo("387.00");
+        assertThat(propia.getModificadaEn()).isNull();
+        verify(reservas, never()).saveAndFlush(any());
+        verify(eventos, never()).publishEvent(any());
+    }
+
+    @Test
+    void noSeCambiaConMenosDe48HorasNiALasMismasFechas() {
+        Reserva cercana = reserva(lucia, Instant.parse("2026-12-09T14:00:00Z"));
+        when(reservas.findByLocalizador("IMP-2612-AAAAAA")).thenReturn(Optional.of(cercana));
+        assertThatThrownBy(() -> servicio.modificar("IMP-2612-AAAAAA", 7L, false,
+                new ModificacionPeticion(LocalDate.of(2027, 6, 30), LocalDate.of(2027, 7, 3), null, null, null, null),
+                false)).isInstanceOf(ReglaNegocioException.class).hasMessageContaining("llama a recepción");
+
+        when(reservas.findByLocalizador("IMP-2612-BBBBBB")).thenReturn(Optional.of(reservaConDesayuno()));
+        assertThatThrownBy(() -> servicio.modificar("IMP-2612-BBBBBB", 7L, false,
+                new ModificacionPeticion(LocalDate.of(2027, 6, 29), LocalDate.of(2027, 7, 2), null, null, null, null),
+                false)).isInstanceOf(ReglaNegocioException.class).hasMessageContaining("las mismas");
+    }
+
+    @Test
+    void cancelarGuardaElMotivo() {
+        when(reservas.findByLocalizador("IMP-2612-AAAAAA")).thenReturn(Optional.of(reservaConDesayuno()));
+
+        ReservaDto r = servicio.cancelar("IMP-2612-AAAAAA", 7L, false, "  Cambio de planes ");
+
+        assertThat(r.motivoCancelacion()).isEqualTo("Cambio de planes");
+    }
+
     // ───────────── Datos de prueba ─────────────
 
     private static ReservaPeticion habitacion(LocalDate entrada, LocalDate salida, int personas, Long... suplementos) {
@@ -322,6 +405,17 @@ class ReservaServiceTest {
         Reserva r = new Reserva("IMP-2612-AAAAAA", cliente, cliente, h101.getEspacio(), OrigenReserva.WEB, inicio,
                 inicio.plusSeconds(3 * 86400 - 3 * 3600), 2, new BigDecimal("315.00"), RELOJ.instant());
         r.anadirPago(MetodoPago.EN_HOTEL, RELOJ.instant());
+        return r;
+    }
+
+    /** Reserva de la 101 del 29/06 (15:00) al 02/07 (12:00) de 2027, con desayuno; id 50. */
+    private Reserva reservaConDesayuno() {
+        Reserva r = new Reserva("IMP-2612-AAAAAA", lucia, lucia, h101.getEspacio(), OrigenReserva.WEB,
+                Instant.parse("2027-06-29T13:00:00Z"), Instant.parse("2027-07-02T10:00:00Z"), 2,
+                new BigDecimal("315.00"), RELOJ.instant());
+        r.anadirSuplemento(desayuno, 3);
+        r.anadirPago(MetodoPago.EN_HOTEL, RELOJ.instant());
+        ReflectionTestUtils.setField(r, "id", 50L);
         return r;
     }
 

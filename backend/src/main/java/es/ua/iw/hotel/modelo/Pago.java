@@ -77,6 +77,13 @@ public class Pago {
         }
     }
 
+    /** Si aun no se ha cobrado, el importe pasa a ser el total nuevo de la reserva modificada. */
+    void ajustarImportePendiente(BigDecimal total) {
+        if (estado == EstadoPago.PENDIENTE) {
+            importe = total;
+        }
+    }
+
     public Long getId() {
         return id;
     }

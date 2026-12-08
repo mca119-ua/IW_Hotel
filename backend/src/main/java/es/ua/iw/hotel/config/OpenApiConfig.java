@@ -47,6 +47,9 @@ public class OpenApiConfig {
     public static final String CONTACTO_TELEFONO = "+34 651 496 950";
 
     private static final String ESQUEMA_SEGURIDAD = "bearer";
+    /** Operaciones de /auth que no requieren sesion: iniciarla y elegir la contrasena con un enlace. */
+    private static final java.util.Set<String> RUTAS_AUTH_PUBLICAS = java.util.Set.of("/api/v1/auth/token",
+            "/api/v1/auth/enlace", "/api/v1/auth/contrasena");
     private static final String ESQUEMA_ERROR = "ProblemDetail";
 
     /** Rutas de la documentacion de interoperacion; de ellas solo se publican los GET. */
@@ -123,11 +126,14 @@ public class OpenApiConfig {
         return openApi -> {
             openApi.getComponents().addSchemas(ESQUEMA_ERROR, esquemaError());
             openApi.getPaths().forEach((ruta, item) -> item.readOperationsMap().forEach((metodo, op) -> {
-                boolean reservas = ruta.startsWith("/api/v1/reservas");
-                boolean protegida = ruta.equals("/api/v1/auth/yo") || reservas
+                // Reservas y area de cliente: cualquier sesion (sin 403 de webmaster)
+                boolean reservas = ruta.startsWith("/api/v1/reservas") || ruta.startsWith("/api/v1/mis-reservas")
+                        || ruta.startsWith("/api/v1/perfil");
+                boolean publica = RUTAS_AUTH_PUBLICAS.contains(ruta)
+                        || (metodo == PathItem.HttpMethod.POST && ruta.equals("/api/v1/contacto"));
+                boolean protegida = !publica && (ruta.equals("/api/v1/auth/yo") || reservas
                         || (metodo == PathItem.HttpMethod.GET && ruta.equals("/api/v1/contacto"))
-                        || (metodo != PathItem.HttpMethod.GET && !ruta.equals("/api/v1/auth/token")
-                                && !(metodo == PathItem.HttpMethod.POST && ruta.equals("/api/v1/contacto")));
+                        || metodo != PathItem.HttpMethod.GET);
                 if (protegida) {
                     op.addSecurityItem(new SecurityRequirement().addList(ESQUEMA_SEGURIDAD));
                     anadirRespuesta(op, "401", "Falta el token o no es válido");

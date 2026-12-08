@@ -9,6 +9,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.HexFormat;
+import java.util.List;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -18,6 +19,7 @@ import es.ua.iw.hotel.modelo.EstadoUsuario;
 import es.ua.iw.hotel.modelo.Sesion;
 import es.ua.iw.hotel.repositorio.SesionRepository;
 import es.ua.iw.hotel.repositorio.UsuarioRepository;
+import es.ua.iw.hotel.seguridad.dto.SesionDto;
 import es.ua.iw.hotel.seguridad.dto.SesionInfo;
 
 /**
@@ -108,6 +110,46 @@ public class SesionService {
     @Transactional
     public int cerrarTodas(Long usuarioId) {
         return sesiones.cerrarTodas(usuarioId, reloj.instant());
+    }
+
+    /** Sesiones abiertas del usuario (sin las caducadas ni las cerradas por inactividad), la mas reciente primero. */
+    @Transactional(readOnly = true)
+    public List<SesionDto> abiertas(Long usuarioId, String sidActual) {
+        Instant ahora = reloj.instant();
+        String actual = sidActual == null ? null : hash(sidActual);
+        return sesiones.findByUsuarioIdAndCerradaEnIsNullOrderByUltimaActividadDesc(usuarioId).stream()
+                .filter(s -> s.estaAbierta(ahora))
+                .filter(s -> s.isRecordar() || !s.getUltimaActividad().plus(inactividadMaxima).isBefore(ahora))
+                .map(s -> new SesionDto(s.getId(), s.getDispositivo(), s.isRecordar(), s.getCreadaEn(),
+                        s.getUltimaActividad(), s.getCaducaEn(), s.getTokenHash().equals(actual)))
+                .toList();
+    }
+
+    /** Cierra una sesion del usuario. Devuelve false si no existe o es de otro usuario. */
+    @Transactional
+    public boolean cerrarDeUsuario(Long usuarioId, Long sesionId) {
+        return sesiones.findById(sesionId)
+                .filter(s -> s.getUsuarioId().equals(usuarioId))
+                .map(s -> {
+                    s.cerrar(reloj.instant());
+                    return true;
+                })
+                .orElse(false);
+    }
+
+    /** Cierra todas las sesiones del usuario menos la de la peticion (RF-31). */
+    @Transactional
+    public int cerrarOtras(Long usuarioId, String sidActual) {
+        String actual = sidActual == null ? "" : hash(sidActual);
+        Instant ahora = reloj.instant();
+        int cerradas = 0;
+        for (Sesion s : sesiones.findByUsuarioIdAndCerradaEnIsNullOrderByUltimaActividadDesc(usuarioId)) {
+            if (!s.getTokenHash().equals(actual)) {
+                s.cerrar(ahora);
+                cerradas++;
+            }
+        }
+        return cerradas;
     }
 
     public SesionInfo info(Sesion s) {

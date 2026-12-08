@@ -1,6 +1,6 @@
 # API REST del Hotel Imperial — Grupo 4
 
-API del sitio web del Hotel Imperial (Ingeniería Web). Expone el catálogo del hotel (habitaciones, salas, tarifas, temporadas, suplementos, instalaciones y fotos), la búsqueda de disponibilidad con precio, la reserva web con pago en el hotel y el mantenimiento del catálogo por el webmaster.
+API del sitio web del Hotel Imperial (Ingeniería Web). Expone el catálogo del hotel (habitaciones, salas, tarifas, temporadas, suplementos, instalaciones y fotos), la búsqueda de disponibilidad con precio, la reserva web con pago en el hotel, el área de cliente (sus reservas y su perfil) y el mantenimiento del catálogo por el webmaster.
 
 > Esta es la referencia **completa**, para el equipo. Para otros grupos que quieran usar la API está la [guía de interoperación](API-interoperacion.md), con solo las consultas públicas.
 
@@ -26,8 +26,9 @@ API del sitio web del Hotel Imperial (Ingeniería Web). Expone el catálogo del 
 7. [Catálogo](#7-catálogo)
 8. [Contacto](#8-contacto)
 9. [Reservas](#9-reservas)
-10. [Reglas de negocio que aplica la API](#10-reglas-de-negocio-que-aplica-la-api)
-11. [Mantener esta documentación](#11-mantener-esta-documentación)
+10. [Área de cliente](#10-área-de-cliente)
+11. [Reglas de negocio que aplica la API](#11-reglas-de-negocio-que-aplica-la-api)
+12. [Mantener esta documentación](#12-mantener-esta-documentación)
 
 ---
 
@@ -126,6 +127,29 @@ Devuelve los datos del usuario al que pertenece el token, con su `rol` (para lle
 
 > Un token de una sesión cerrada o caducada devuelve `401` **en cualquier petición, también en las públicas**. Si la web recibe un `401`, debe olvidar el token y seguir sin sesión.
 
+### Enlaces de un solo uso: elegir la contraseña
+
+Las contraseñas nunca se envían por correo (RF-06). El usuario recibe un enlace con un `token` de un solo uso (`/activar?token=…` o `/nueva-contrasena?token=…` en la web) y elige su contraseña con él (CU-17):
+
+- **Activación**: cuenta nueva; caduca en 24 h.
+- **Recuperación**: cambio de contraseña desde el perfil u olvido de la contraseña; caduca en 15 min.
+
+Pedir otro enlace del mismo tipo invalida el anterior. Estos dos endpoints **no requieren sesión**.
+
+#### `POST /api/v1/auth/enlace` — comprobar un enlace
+
+Cuerpo `{"token": "…"}`. Si el enlace vale, devuelve `{"tipo": "RECUPERACION", "nombre": "Lucía", "email": "…", "caducaEn": "…"}`; si ha caducado, ya se ha usado o no existe, `410 Gone`. La web lo usa al abrir el enlace, antes de pedir la contraseña.
+
+#### `POST /api/v1/auth/contrasena` — elegir la contraseña
+
+Cuerpo `{"token": "…", "password": "Imperial2027!"}`. Responde `204`.
+
+- La contraseña debe tener entre 8 y 72 caracteres, con al menos una letra y un número (`400` si no).
+- Se guarda cifrada (BCrypt), el enlace queda gastado y el correo, confirmado.
+- Una cuenta pendiente de activar pasa a `ACTIVO`.
+- Con un enlace de **recuperación** se cierran todas las sesiones del usuario.
+- Enlace caducado, usado o inexistente → `410`.
+
 ### Roles
 
 Cada rol incluye los permisos de los anteriores (RNF-02): `CLIENTE` < `RECEPCION` < `WEBMASTER`.
@@ -135,6 +159,8 @@ Cada rol incluye los permisos de los anteriores (RNF-02): `CLIENTE` < `RECEPCION
 | Leer el catálogo y buscar disponibilidad | ✔ | ✔ | ✔ | ✔ |
 | Reservar, y consultar y cancelar sus reservas (hasta 48 h antes) | — | ✔ | ✔ | ✔ |
 | Consultar y cancelar cualquier reserva, sin límite de tiempo | — | — | ✔ | ✔ |
+| Área de cliente: sus reservas, perfil, sesiones y datos | — | ✔ | ✔ | ✔ |
+| Eliminar su propia cuenta | — | ✔ | — | — |
 | Ver habitaciones/salas desactivadas e instalaciones ocultas | — | — | ✔ | ✔ |
 | Crear, modificar y borrar | — | — | — | ✔ |
 
@@ -191,6 +217,7 @@ Los errores de validación (`400`) añaden `errores`, con el campo y el motivo d
 | `POST` | `/auth/token` | 🔓 | Iniciar sesión (obtener un token) |
 | `POST` | `/auth/logout` | token | Cerrar sesión |
 | `GET` | `/auth/yo` | token | Usuario de la sesión |
+| `POST` | `/auth/enlace` · `/auth/contrasena` | 🔓 | Comprobar un enlace del correo / elegir la contraseña con él |
 | `GET` | `/disponibilidad/habitaciones` | 🔓 | Tipos de habitación libres entre dos fechas, con precio |
 | `GET` | `/disponibilidad/salas` | 🔓 | Salas libres en una franja o día completo, con precio |
 | `GET` | `/tipos-habitacion` · `/tipos-habitacion/{id}` | 🔓 | Listar / obtener tipos de habitación |
@@ -218,6 +245,14 @@ Los errores de validación (`400`) añaden `errores`, con el campo y el motivo d
 | `POST` | `/reservas` | token | Reservar una habitación o una sala (pago en el hotel) |
 | `GET` | `/reservas/{localizador}` | token | Consultar una reserva propia (el personal, cualquiera) |
 | `POST` | `/reservas/{localizador}/cancelar` | token | Cancelar una reserva |
+| `GET` | `/mis-reservas` · `/mis-reservas/{localizador}` | token | Mis reservas por estado / una de ellas |
+| `PATCH` | `/mis-reservas/{localizador}` | token | Cambiar las fechas (o simular el cambio) |
+| `POST` | `/mis-reservas/{localizador}/cancelar` | token | Cancelar con motivo |
+| `GET` | `/mis-reservas/{localizador}/justificante` · `/calendario` | token | Justificante PDF / evento `.ics` |
+| `GET` · `PATCH` · `DELETE` | `/perfil` | token | Ver / editar el perfil / eliminar la cuenta |
+| `POST` | `/perfil/cambio-contrasena` | token | Enviar el enlace para cambiar la contraseña |
+| `GET` · `DELETE` | `/perfil/sesiones` · `/perfil/sesiones/{id}` | token | Ver las sesiones / cerrar las demás o una |
+| `GET` | `/perfil/datos` | token | Descargar mis datos (JSON) |
 
 Todas las rutas cuelgan de `/api/v1`. El detalle de cada campo y respuesta está en la [especificación OpenAPI](api/openapi.yaml).
 
@@ -656,7 +691,79 @@ Sin cuerpo. Pasa la reserva a `CANCELADA`, guarda `canceladaEn` y `modificadaEn`
 
 ---
 
-## 10. Reglas de negocio que aplica la API
+## 10. Área de cliente
+
+Para el usuario de la sesión (cualquier rol). Todas las rutas requieren token y solo tratan **sus** datos: la reserva de otro cliente responde `404`.
+
+### Mis reservas — `/api/v1/mis-reservas`
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| `GET` | `/mis-reservas?localizador=` | Sus reservas separadas en `futuras` (no canceladas y sin terminar, incluida la estancia en curso), `pasadas` y `canceladas`. Con `localizador` se filtran las que lo contienen, sin distinguir mayúsculas (CU-16, RF-35) |
+| `GET` | `/mis-reservas/{localizador}` | Una reserva, con el formato de la [sección 9](#9-reservas) |
+| `PATCH` | `/mis-reservas/{localizador}?simular=` | Cambiar las fechas (CU-15) |
+| `POST` | `/mis-reservas/{localizador}/cancelar` | Cancelar, con motivo opcional |
+| `GET` | `/mis-reservas/{localizador}/justificante` | Justificante en PDF (`justificante-{localizador}.pdf`) |
+| `GET` | `/mis-reservas/{localizador}/calendario` | Evento de calendario `.ics` (RFC 5545) para añadir la estancia a cualquier calendario. `409` si está cancelada |
+
+**Cambiar las fechas.** Cuerpo: `{"entrada": "2027-06-30", "salida": "2027-07-03"}` en una habitación, o `{"fecha": "2027-07-11", "horaInicio": "10:00", "horaFin": "14:00"}` (o `"diaCompleto": true`) en una sala. Funciona así:
+
+- La API comprueba que el espacio está libre en las fechas nuevas; la propia reserva no cuenta como ocupación.
+- En una habitación se mantiene la misma si está libre; si no, se asigna otra del mismo tipo.
+- El precio del espacio se recalcula con las tarifas vigentes. Los suplementos conservan su precio congelado y solo cambia su cantidad.
+- Si el pago está pendiente, su importe pasa a ser el total nuevo.
+- Con `?simular=true` no se guarda nada: solo se devuelve la diferencia de precio, para enseñarla antes de confirmar.
+- Se envía un correo al cliente.
+
+```json
+{
+  "reserva": { "localizador": "IMP-2612-7KQ4ZP", "...": "la reserva ya cambiada (null si es una simulación)" },
+  "aplicada": true,
+  "totalAnterior": 387.00,
+  "totalNuevo": 417.00,
+  "diferencia": 30.00,
+  "inicio": "2027-06-30T15:00:00+02:00",
+  "fin": "2027-07-03T12:00:00+02:00",
+  "espacio": "Habitación 101"
+}
+```
+
+**Cancelar.** Cuerpo opcional `{"motivo": "Cambio de planes"}` (≤ 300). Funciona igual que `POST /reservas/{localizador}/cancelar` y guarda además el motivo (`motivoCancelacion`).
+
+**Plazo.** Cambiar las fechas o cancelar solo se puede hasta 48 h antes de la entrada; después responde `422` («llama a recepción»). Una reserva cancelada no se puede cambiar → `409`. Si las fechas nuevas no están libres → `409`. Si son pasadas, no válidas o iguales a las actuales → `422`.
+
+### Perfil — `/api/v1/perfil`
+
+| Método | Ruta | Descripción |
+|---|---|---|
+| `GET` | `/perfil` | Datos personales (RF-31) |
+| `PATCH` | `/perfil` | Editar los datos y las ofertas (`aceptaBoletin`, RF-32) |
+| `POST` | `/perfil/cambio-contrasena` | Enviar al correo un enlace para cambiar la contraseña → `202` |
+| `GET` | `/perfil/sesiones` | Sesiones abiertas; `actual: true` marca la de la petición |
+| `DELETE` | `/perfil/sesiones/{id}` | Cerrar una sesión → `204` (`404` si no es suya) |
+| `DELETE` | `/perfil/sesiones` | Cerrar todas las demás sesiones → `204` (RF-31). Para cerrar también la actual: `POST /auth/logout` |
+| `GET` | `/perfil/datos` | Descargar sus datos personales y todas sus reservas en JSON (`mis-datos-hotel-imperial.json`, RF-33) |
+| `DELETE` | `/perfil` | Eliminar la cuenta (RF-34) → `204` |
+
+**Editar.** Solo cambian los campos enviados:
+
+- Se pueden enviar `nombre`, `apellidos`, `telefono`, `fechaNacimiento`, `nacionalidad`, `paisResidencia`, `codigoPostal`, `ciudad` y `aceptaBoletin`.
+- Un dato opcional enviado vacío (`""`) se borra.
+- `nombre` y `apellidos` no pueden quedar vacíos, el teléfono debe tener un formato válido y la fecha de nacimiento debe ser pasada (si no, `400`).
+- El correo no se cambia desde el perfil.
+
+**Cambiar la contraseña.** El enlace es de un solo uso y caduca en 15 minutos. Al elegir la contraseña nueva con él (`POST /auth/contrasena`, sección 3), se cierran **todas** las sesiones y hay que volver a iniciar sesión.
+
+**Eliminar la cuenta.** Solo cuentas de cliente; el personal recibe `422`. Si tiene reservas pendientes (no canceladas y sin terminar), responde `409` con sus localizadores. Al eliminarla:
+
+- se borran sus datos personales y su contraseña;
+- la cuenta queda `DESACTIVADO`;
+- se cierran sus sesiones;
+- las reservas pasadas se conservan sin nombre.
+
+---
+
+## 11. Reglas de negocio que aplica la API
 
 | Requisito | Cómo lo aplica la API |
 |---|---|
@@ -673,10 +780,14 @@ Sin cuerpo. Pasa la reserva a `CANCELADA`, guarda `canceladaEn` y `modificadaEn`
 | RF-20 | Solo salas con aforo suficiente para los asistentes; reservar por encima del aforo → `422` |
 | RF-22 | La reserva devuelve el desglose (espacio y suplementos, IVA incluido) y `cancelableHasta` |
 | RF-24 | Localizador único (`IMP-AAMM-XXXXXX`) y correo de confirmación |
-| RF-25, CU-15 | Cancelar libera el espacio, anula o reembolsa el pago y avisa por correo; el cliente, hasta 48 h antes |
+| RF-25, CU-15 | Cancelar libera el espacio, anula o reembolsa el pago y avisa por correo; cambiar las fechas recomprueba la disponibilidad y muestra la diferencia de precio. El cliente, solo hasta 48 h antes |
 | RF-26 | Se guardan el origen (`WEB`), quién la creó y cuándo se creó, modificó o canceló |
+| RF-06, CU-17 | La contraseña se elige con un enlace de un solo uso y con caducidad; nunca se envía por correo |
 | RF-27 | Cambiar tarifas o suplementos no altera las reservas hechas: sus precios quedan congelados |
 | RF-28 | Una habitación o sala con reservas o bloqueos se desactiva en vez de borrarse |
+| RF-31, RF-32 | El cliente edita su perfil y las ofertas, cambia la contraseña por enlace y cierra sus sesiones |
+| RF-33, RF-34 | Descarga de sus datos en JSON; eliminar la cuenta solo sin reservas pendientes, conservando las pasadas sin nombre |
+| RF-35, CU-16 | Mis reservas por estado, búsqueda por localizador, justificante PDF y evento `.ics` |
 | RF-29 | Las instalaciones se ocultan con `activa: false` sin borrarlas |
 | RF-30 | El formulario de contacto es público; los mensajes solo los lee el WEBMASTER |
 | RF-41 | Una sala solo ofrece suplementos de ámbito `SALA`, y al reservarla solo se pueden elegir los suyos |
@@ -684,11 +795,11 @@ Sin cuerpo. Pasa la reserva a `CANCELADA`, guarda `canceladaEn` y `modificadaEn`
 | RNF-07 | Error de acceso genérico, exista o no el correo |
 | RNF-09 | Errores con el campo y el motivo, en formato RFC 9457 |
 
-Quedan fuera de esta versión, en los siguientes bloques de la [planificación](Planificacion.md): pago con tarjeta (TPVV), modificar reservas, reservas desde recepción, bloqueos, usuarios, informes y el área de cliente.
+Quedan fuera de esta versión, en los siguientes bloques de la [planificación](Planificacion.md): pago con tarjeta (TPVV), registro de clientes, reservas desde recepción, bloqueos, usuarios e informes.
 
 ---
 
-## 11. Mantener esta documentación
+## 12. Mantener esta documentación
 
 La especificación se genera desde el código con **springdoc-openapi**, a partir de las anotaciones de los controladores y DTO (`@Operation`, `@Schema`…), en dos grupos (`OpenApiConfig`):
 

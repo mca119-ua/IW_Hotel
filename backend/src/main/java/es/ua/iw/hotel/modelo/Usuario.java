@@ -1,5 +1,8 @@
 package es.ua.iw.hotel.modelo;
 
+import java.time.Instant;
+import java.time.LocalDate;
+
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -12,7 +15,7 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** Usuario del sistema (cliente, recepcion o webmaster). Solo se mapean los campos que usa la API. */
+/** Usuario del sistema (cliente, recepcion o webmaster), con sus datos personales. */
 @Entity
 @Table(name = "usuario")
 public class Usuario {
@@ -30,6 +33,24 @@ public class Usuario {
     @Column(nullable = false, unique = true, length = 160)
     private String email;
 
+    @Column(length = 25)
+    private String telefono;
+
+    @Column(name = "fecha_nacimiento")
+    private LocalDate fechaNacimiento;
+
+    @Column(length = 60)
+    private String nacionalidad;
+
+    @Column(name = "pais_residencia", length = 60)
+    private String paisResidencia;
+
+    @Column(name = "codigo_postal", length = 12)
+    private String codigoPostal;
+
+    @Column(length = 80)
+    private String ciudad;
+
     @Column(name = "password_hash", length = 100)
     private String passwordHash;
 
@@ -43,7 +64,49 @@ public class Usuario {
     @Column(nullable = false, columnDefinition = "estado_usuario")
     private EstadoUsuario estado;
 
+    @Column(name = "email_confirmado", nullable = false)
+    private boolean emailConfirmado;
+
+    /** Envio de ofertas y novedades, desactivado por defecto (RF-32). */
+    @Column(name = "acepta_boletin", nullable = false)
+    private boolean aceptaBoletin;
+
+    @Column(name = "creado_en", nullable = false, insertable = false, updatable = false)
+    private Instant creadoEn;
+
     protected Usuario() {
+    }
+
+    /**
+     * Guarda la contrasena elegida desde un enlace (CU-17): como el enlace llego a su correo, el correo
+     * queda confirmado y, si la cuenta estaba pendiente, se activa. Una cuenta desactivada sigue igual.
+     */
+    public void fijarContrasena(String passwordHash) {
+        this.passwordHash = passwordHash;
+        this.emailConfirmado = true;
+        if (estado == EstadoUsuario.PENDIENTE_ACTIVACION) {
+            estado = EstadoUsuario.ACTIVO;
+        }
+    }
+
+    /**
+     * Elimina la cuenta (RF-34): borra los datos personales y la desactiva. La fila se conserva sin
+     * nombre para que las reservas pasadas sigan teniendo cliente.
+     */
+    public void anonimizar() {
+        nombre = "Cliente";
+        apellidos = "eliminado";
+        email = "eliminado-" + id + "@anonimo.invalid";
+        telefono = null;
+        fechaNacimiento = null;
+        nacionalidad = null;
+        paisResidencia = null;
+        codigoPostal = null;
+        ciudad = null;
+        passwordHash = null;
+        emailConfirmado = false;
+        aceptaBoletin = false;
+        estado = EstadoUsuario.DESACTIVADO;
     }
 
     public Long getId() {
@@ -54,12 +117,68 @@ public class Usuario {
         return nombre;
     }
 
+    public void setNombre(String nombre) {
+        this.nombre = nombre;
+    }
+
     public String getApellidos() {
         return apellidos;
     }
 
+    public void setApellidos(String apellidos) {
+        this.apellidos = apellidos;
+    }
+
     public String getEmail() {
         return email;
+    }
+
+    public String getTelefono() {
+        return telefono;
+    }
+
+    public void setTelefono(String telefono) {
+        this.telefono = telefono;
+    }
+
+    public LocalDate getFechaNacimiento() {
+        return fechaNacimiento;
+    }
+
+    public void setFechaNacimiento(LocalDate fechaNacimiento) {
+        this.fechaNacimiento = fechaNacimiento;
+    }
+
+    public String getNacionalidad() {
+        return nacionalidad;
+    }
+
+    public void setNacionalidad(String nacionalidad) {
+        this.nacionalidad = nacionalidad;
+    }
+
+    public String getPaisResidencia() {
+        return paisResidencia;
+    }
+
+    public void setPaisResidencia(String paisResidencia) {
+        this.paisResidencia = paisResidencia;
+    }
+
+    public String getCodigoPostal() {
+        return codigoPostal;
+    }
+
+    public void setCodigoPostal(String codigoPostal) {
+        this.codigoPostal = codigoPostal;
+    }
+
+    public String getCiudad() {
+        return ciudad;
+    }
+
+    public void setCiudad(String ciudad) {
+        this.ciudad = ciudad;
     }
 
     public String getPasswordHash() {
@@ -72,5 +191,21 @@ public class Usuario {
 
     public EstadoUsuario getEstado() {
         return estado;
+    }
+
+    public boolean isEmailConfirmado() {
+        return emailConfirmado;
+    }
+
+    public boolean isAceptaBoletin() {
+        return aceptaBoletin;
+    }
+
+    public void setAceptaBoletin(boolean aceptaBoletin) {
+        this.aceptaBoletin = aceptaBoletin;
+    }
+
+    public Instant getCreadoEn() {
+        return creadoEn;
     }
 }
