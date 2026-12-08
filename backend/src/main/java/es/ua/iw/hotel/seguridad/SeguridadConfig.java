@@ -60,6 +60,9 @@ public class SeguridadConfig {
                         .requestMatchers("/actuator/health/**", "/actuator/info", "/api/hola", "/error").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/token").permitAll()
                         .requestMatchers("/api/v1/auth/**").authenticated()
+                        // El formulario de contacto es publico; leer los mensajes, solo el webmaster (RF-30).
+                        .requestMatchers(HttpMethod.POST, "/api/v1/contacto").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/contacto").hasRole(Roles.WEBMASTER)
                         .requestMatchers(HttpMethod.GET, "/api/v1/**").permitAll()
                         .requestMatchers("/api/v1/**").hasRole(Roles.WEBMASTER)
                         .anyRequest().denyAll())

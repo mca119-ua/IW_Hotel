@@ -24,8 +24,9 @@ API del sitio web del Hotel Imperial (Ingeniería Web). Expone el catálogo del 
 5. [Resumen de endpoints](#5-resumen-de-endpoints)
 6. [Disponibilidad y precios](#6-disponibilidad-y-precios)
 7. [Catálogo](#7-catálogo)
-8. [Reglas de negocio que aplica la API](#8-reglas-de-negocio-que-aplica-la-api)
-9. [Mantener esta documentación](#9-mantener-esta-documentación)
+8. [Contacto](#8-contacto)
+9. [Reglas de negocio que aplica la API](#9-reglas-de-negocio-que-aplica-la-api)
+10. [Mantener esta documentación](#10-mantener-esta-documentación)
 
 ---
 
@@ -209,6 +210,8 @@ Los errores de validación (`400`) añaden `errores`, con el campo y el motivo d
 | `POST` | `/espacios/{id}/fotos` · `/instalaciones/{id}/fotos` | 🔒 | Subir una foto (fichero) |
 | `GET` | `/fotos/{id}/imagen` | 🔓 | Imagen de una foto subida |
 | `PUT` · `DELETE` | `/fotos/{id}` | 🔒 | Cambiar orden o principal / borrar una foto |
+| `POST` | `/contacto` | 🔓 | Enviar un mensaje del formulario de contacto |
+| `GET` | `/contacto` | 🔒 | Listar los mensajes recibidos (solo WEBMASTER) |
 
 Todas las rutas cuelgan de `/api/v1`. El detalle de cada campo y respuesta está en la [especificación OpenAPI](api/openapi.yaml).
 
@@ -511,7 +514,44 @@ curl -X POST http://localhost:8080/api/v1/espacios/32/fotos \
 
 ---
 
-## 8. Reglas de negocio que aplica la API
+## 8. Contacto
+
+Formulario de contacto del escaparate (RF-30). El mensaje se guarda en la base de datos con la fecha de envío y solo lo puede leer el webmaster.
+
+### `POST /api/v1/contacto` — enviar un mensaje
+
+Público (no requiere token). Cuerpo:
+
+```json
+{
+  "nombre": "Ana Ruiz",
+  "email": "ana.ruiz@example.com",
+  "mensaje": "¿El aparcamiento se puede reservar junto con la habitación?",
+  "privacidad": true
+}
+```
+
+```json
+{
+  "id": 5,
+  "nombre": "Ana Ruiz",
+  "email": "ana.ruiz@example.com",
+  "mensaje": "¿El aparcamiento se puede reservar junto con la habitación?",
+  "enviadoEn": "2026-12-08T10:00:00Z"
+}
+```
+
+- `nombre` (obligatorio, ≤ 100), `email` (obligatorio, formato válido, ≤ 160) y `mensaje` (obligatorio, ≤ 2000). Se quitan los espacios sobrantes del principio y del final.
+- `privacidad` debe ser `true`: es la aceptación de la política de privacidad (RNF-08). Si falta o es `false` → `400` con el campo `privacidad` en `errores`.
+- Responde `201 Created`.
+
+### `GET /api/v1/contacto` — listar los mensajes
+
+Solo token de **WEBMASTER** (🔒). Devuelve los mensajes del más reciente al más antiguo. Sin token → `401`; con un token que no sea de webmaster → `403`.
+
+---
+
+## 9. Reglas de negocio que aplica la API
 
 | Requisito | Cómo lo aplica la API |
 |---|---|
@@ -527,6 +567,7 @@ curl -X POST http://localhost:8080/api/v1/espacios/32/fotos \
 | RF-27 | Cambiar tarifas o suplementos no altera las reservas hechas |
 | RF-28 | Una habitación o sala con reservas o bloqueos se desactiva en vez de borrarse |
 | RF-29 | Las instalaciones se ocultan con `activa: false` sin borrarlas |
+| RF-30 | El formulario de contacto es público; los mensajes solo los lee el WEBMASTER |
 | RF-41 | Una sala solo ofrece suplementos de ámbito `SALA` |
 | RNF-02 | WEBMASTER > RECEPCION > CLIENTE: cada rol tiene los permisos de los inferiores |
 | RNF-07 | Error de acceso genérico, exista o no el correo |
@@ -536,7 +577,7 @@ Quedan fuera de esta versión, en los siguientes bloques de la [planificación](
 
 ---
 
-## 9. Mantener esta documentación
+## 10. Mantener esta documentación
 
 La especificación se genera desde el código con **springdoc-openapi**, a partir de las anotaciones de los controladores y DTO (`@Operation`, `@Schema`…), en dos grupos (`OpenApiConfig`):
 
