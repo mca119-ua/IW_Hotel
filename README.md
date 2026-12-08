@@ -29,7 +29,7 @@ IW_Hotel/
 │   ├── src/app/paginas/       una carpeta por página
 │   └── proxy.conf.json        /api → http://localhost:8080 en desarrollo
 ├── docs/                 especificación, planificación, diagramas (Mermaid) y mockups
-├── docker-compose.yml    PostgreSQL + Adminer
+├── docker-compose.yml    PostgreSQL + Adminer + Mailpit
 ├── render.yaml           despliegue de la API en Render (Blueprint)
 └── README.md
 ```
@@ -55,7 +55,7 @@ Se arrancan tres cosas en este orden: base de datos, backend y frontend. Con **D
 docker compose up -d
 ```
 
-Levanta PostgreSQL en `localhost:5432` (BD `hotel`, usuario `hotel`, contraseña `hotel`) y Adminer en http://localhost:8081 para consultar la BD desde el navegador (sistema *PostgreSQL*, servidor `db`).
+Levanta PostgreSQL en `localhost:5432` (BD `hotel`, usuario `hotel`, contraseña `hotel`), Adminer en http://localhost:8081 para consultar la BD desde el navegador (sistema *PostgreSQL*, servidor `db`) y **Mailpit** en http://localhost:8025 para ver los correos que envía el backend sin mandarlos de verdad (SMTP en el puerto 1025).
 
 Los contenedores vuelven a arrancar solos cada vez que se abre Docker Desktop, salvo que se hayan parado con `docker compose stop` o `docker compose down`. Para que además se abra al iniciar sesión en el equipo, activar en Docker Desktop *Settings → General → Start Docker Desktop when you sign in to your computer*.
 
@@ -82,6 +82,17 @@ npm start
 ```
 
 La aplicación queda en http://localhost:4200.
+
+## Correo en desarrollo (Mailpit)
+
+Los correos de activación de cuenta y recuperación de contraseña se envían por SMTP a **Mailpit**, que se levanta con `docker compose up -d`:
+
+- **Bandeja web**: http://localhost:8025 (aquí aparecen los correos de prueba).
+- **SMTP**: `localhost:1025`.
+
+No hace falta configurar nada: el backend apunta a Mailpit por defecto (`spring.mail.host=localhost`, `spring.mail.port=1025` en `application.properties`). La URL que se usa para construir los enlaces de los correos es `http://localhost:4200` y se puede cambiar con `HOTEL_WEB_URL`.
+
+En la API desplegada (Render, perfil `prod`) no hay servidor SMTP: el correo se escribe en el log del servicio en lugar de enviarse, de forma que el registro y la recuperación siguen funcionando.
 
 ## Base de datos y migraciones
 
@@ -198,3 +209,5 @@ npm test -- --watch=false
 | Backend (Spring Boot) | 8080 |
 | PostgreSQL | 5432 |
 | Adminer | 8081 |
+| Mailpit (SMTP) | 1025 |
+| Mailpit (bandeja web) | 8025 |
