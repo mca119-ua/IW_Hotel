@@ -3,11 +3,8 @@ package es.ua.iw.hotel.disponibilidad;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.LocalDateTime;
 import java.time.LocalTime;
-import java.time.OffsetDateTime;
 import java.time.ZoneId;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -26,7 +23,6 @@ import es.ua.iw.hotel.catalogo.dto.SalaDto;
 import es.ua.iw.hotel.catalogo.dto.TarifasDto;
 import es.ua.iw.hotel.catalogo.dto.TipoHabitacionDto;
 import es.ua.iw.hotel.comun.OcupacionEspacios;
-import es.ua.iw.hotel.comun.ReglaNegocioException;
 import es.ua.iw.hotel.disponibilidad.dto.DisponibilidadHabitaciones;
 import es.ua.iw.hotel.disponibilidad.dto.DisponibilidadSalas;
 import es.ua.iw.hotel.disponibilidad.dto.OpcionHabitacion;
@@ -49,11 +45,7 @@ import es.ua.iw.hotel.repositorio.TemporadaPeriodoRepository;
 @Transactional(readOnly = true)
 public class DisponibilidadService {
 
-    public static final ZoneId ZONA_HOTEL = ZoneId.of("Europe/Madrid");
-    /** Entrada a partir de las 15:00 y salida hasta las 12:00 (docs/Diagramas.md). */
-    public static final LocalTime HORA_ENTRADA = LocalTime.of(15, 0);
-    public static final LocalTime HORA_SALIDA = LocalTime.of(12, 0);
-    public static final int MAX_NOCHES = 60;
+    public static final ZoneId ZONA_HOTEL = PeriodoReserva.ZONA_HOTEL;
 
     public record ConsultaHabitaciones(LocalDate entrada, LocalDate salida, int huespedes, Long tipoId,
             String vistas, Integer planta, BigDecimal precioMax) {
@@ -87,21 +79,9 @@ public class DisponibilidadService {
     }
 
     public DisponibilidadHabitaciones habitaciones(ConsultaHabitaciones c) {
-        LocalDate hoy = LocalDate.now(reloj.withZone(ZONA_HOTEL));
-        if (c.entrada().isBefore(hoy)) {
-            throw new ReglaNegocioException("La fecha de entrada no puede ser pasada.");
-        }
-        if (!c.salida().isAfter(c.entrada())) {
-            throw new ReglaNegocioException("La fecha de salida debe ser posterior a la de entrada.");
-        }
-        int noches = (int) ChronoUnit.DAYS.between(c.entrada(), c.salida());
-        if (noches > MAX_NOCHES) {
-            throw new ReglaNegocioException("La estancia no puede superar " + MAX_NOCHES + " noches.");
-        }
-
-        OffsetDateTime inicio = enHotel(c.entrada().atTime(HORA_ENTRADA));
-        OffsetDateTime fin = enHotel(c.salida().atTime(HORA_SALIDA));
-        Set<Long> ocupados = ocupacion.ocupados(inicio, fin);
+        PeriodoReserva periodo = PeriodoReserva.estancia(c.entrada(), c.salida(), reloj);
+        int noches = periodo.noches();
+        Set<Long> ocupados = ocupacion.ocupados(periodo.inicio(), periodo.fin());
 
         List<Habitacion> libres = habitaciones.findAllByOrderByNumeroAsc().stream()
                 .filter(Habitacion::isActiva)
@@ -157,42 +137,11 @@ public class DisponibilidadService {
     }
 
     public DisponibilidadSalas salas(ConsultaSalas c) {
-        LocalDateTime ahora = LocalDateTime.now(reloj.withZone(ZONA_HOTEL));
-        LocalDate hoy = ahora.toLocalDate();
-        if (c.fecha().isBefore(hoy)) {
-            throw new ReglaNegocioException("La fecha no puede ser pasada.");
-        }
-
-        LocalDateTime inicio;
-        LocalDateTime fin;
-        int horas;
-        if (c.diaCompleto()) {
-            if (c.fecha().equals(hoy)) {
-                throw new ReglaNegocioException("Para hoy solo se puede reservar por horas.");
-            }
-            inicio = c.fecha().atStartOfDay();
-            fin = c.fecha().plusDays(1).atStartOfDay();
-            horas = CalculadoraPrecios.HORAS_DIA_COMPLETO;
-        } else {
-            if (c.horaInicio() == null || c.horaFin() == null) {
-                throw new ReglaNegocioException("Indica horaInicio y horaFin, o diaCompleto=true.");
-            }
-            if (c.horaInicio().getMinute() != 0 || c.horaFin().getMinute() != 0) {
-                throw new ReglaNegocioException("Las salas se reservan por horas completas (p. ej. 09:00 a 13:00).");
-            }
-            if (!c.horaFin().isAfter(c.horaInicio())) {
-                throw new ReglaNegocioException("La hora de fin debe ser posterior a la de inicio.");
-            }
-            inicio = c.fecha().atTime(c.horaInicio());
-            fin = c.fecha().atTime(c.horaFin());
-            if (inicio.isBefore(ahora)) {
-                throw new ReglaNegocioException("La hora de inicio ya ha pasado.");
-            }
-            horas = (int) ChronoUnit.HOURS.between(inicio, fin);
-        }
+        PeriodoReserva periodo = PeriodoReserva.sala(c.fecha(), c.horaInicio(), c.horaFin(), c.diaCompleto(), reloj);
+        int horas = periodo.horas();
 
         NivelTemporada nivel = CalculadoraPrecios.nivelDe(c.fecha(), periodos.findSolapados(c.fecha(), c.fecha()));
-        Set<Long> ocupados = ocupacion.ocupados(enHotel(inicio), enHotel(fin));
+        Set<Long> ocupados = ocupacion.ocupados(periodo.inicio(), periodo.fin());
 
         List<Sala> libres = salas.findAllByOrderByNombreAsc().stream()
                 .filter(Sala::isActiva)
@@ -223,9 +172,5 @@ public class DisponibilidadService {
             return null;
         }
         return fotos.stream().filter(FotoDto::principal).findFirst().orElse(fotos.getFirst()).url();
-    }
-
-    private static OffsetDateTime enHotel(LocalDateTime local) {
-        return local.atZone(ZONA_HOTEL).toOffsetDateTime();
     }
 }

@@ -1,0 +1,212 @@
+package es.ua.iw.hotel.modelo;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
+
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
+import jakarta.persistence.Table;
+
+/**
+ * Reserva de un unico espacio (habitacion o sala) entre dos instantes (RF-14). Guarda el precio
+ * congelado al reservar (RF-27), su origen, quien la creo y cuando cambio por ultima vez (RF-26).
+ */
+@Entity
+@Table(name = "reserva")
+public class Reserva {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, unique = true, length = 20)
+    private String localizador;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "cliente_id")
+    private Usuario cliente;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "creada_por")
+    private Usuario creadaPor;
+
+    @ManyToOne(fetch = FetchType.EAGER, optional = false)
+    @JoinColumn(name = "espacio_id")
+    private Espacio espacio;
+
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(nullable = false, columnDefinition = "origen_reserva")
+    private OrigenReserva origen;
+
+    @Enumerated(EnumType.STRING)
+    @JdbcTypeCode(SqlTypes.NAMED_ENUM)
+    @Column(nullable = false, columnDefinition = "estado_reserva")
+    private EstadoReserva estado;
+
+    @Column(nullable = false)
+    private Instant inicio;
+
+    @Column(nullable = false)
+    private Instant fin;
+
+    @Column(name = "huespedes_o_asistentes", nullable = false)
+    private int personas;
+
+    /** Precio del espacio en todo el periodo (suma de cada noche u hora), congelado al reservar. */
+    @Column(name = "precio_espacio", nullable = false, precision = 10, scale = 2)
+    private BigDecimal precioEspacio;
+
+    /** Espacio mas suplementos, IVA incluido. */
+    @Column(nullable = false, precision = 10, scale = 2)
+    private BigDecimal total;
+
+    @Column(name = "retenida_hasta")
+    private Instant retenidaHasta;
+
+    @Column(name = "creada_en", nullable = false)
+    private Instant creadaEn;
+
+    @Column(name = "modificada_en")
+    private Instant modificadaEn;
+
+    @Column(name = "cancelada_en")
+    private Instant canceladaEn;
+
+    @OneToMany(mappedBy = "reserva", cascade = CascadeType.ALL, orphanRemoval = true)
+    @OrderBy("id")
+    private List<ReservaSuplemento> suplementos = new ArrayList<>();
+
+    @OneToMany(mappedBy = "reserva", cascade = CascadeType.ALL)
+    @OrderBy("id")
+    private List<Pago> pagos = new ArrayList<>();
+
+    protected Reserva() {
+    }
+
+    public Reserva(String localizador, Usuario cliente, Usuario creadaPor, Espacio espacio, OrigenReserva origen,
+            Instant inicio, Instant fin, int personas, BigDecimal precioEspacio, Instant creadaEn) {
+        this.localizador = localizador;
+        this.cliente = cliente;
+        this.creadaPor = creadaPor;
+        this.espacio = espacio;
+        this.origen = origen;
+        this.estado = EstadoReserva.CONFIRMADA;
+        this.inicio = inicio;
+        this.fin = fin;
+        this.personas = personas;
+        this.precioEspacio = precioEspacio;
+        this.total = precioEspacio;
+        this.creadaEn = creadaEn;
+    }
+
+    /** Anade un suplemento con su precio actual, que queda congelado (RF-27), y lo suma al total. */
+    public ReservaSuplemento anadirSuplemento(Suplemento suplemento, int cantidad) {
+        ReservaSuplemento linea = new ReservaSuplemento(this, suplemento, cantidad, suplemento.getPrecio());
+        suplementos.add(linea);
+        total = total.add(linea.getImporte());
+        return linea;
+    }
+
+    public Pago anadirPago(MetodoPago metodo, Instant fecha) {
+        Pago pago = new Pago(this, metodo, total, fecha);
+        pagos.add(pago);
+        return pago;
+    }
+
+    /** Cancela la reserva y libera el espacio (la restriccion de solapes solo mira las activas). */
+    public void cancelar(Instant ahora) {
+        estado = EstadoReserva.CANCELADA;
+        retenidaHasta = null;
+        canceladaEn = ahora;
+        modificadaEn = ahora;
+    }
+
+    public Long getId() {
+        return id;
+    }
+
+    public String getLocalizador() {
+        return localizador;
+    }
+
+    public Usuario getCliente() {
+        return cliente;
+    }
+
+    public Usuario getCreadaPor() {
+        return creadaPor;
+    }
+
+    public Espacio getEspacio() {
+        return espacio;
+    }
+
+    public OrigenReserva getOrigen() {
+        return origen;
+    }
+
+    public EstadoReserva getEstado() {
+        return estado;
+    }
+
+    public Instant getInicio() {
+        return inicio;
+    }
+
+    public Instant getFin() {
+        return fin;
+    }
+
+    public int getPersonas() {
+        return personas;
+    }
+
+    public BigDecimal getPrecioEspacio() {
+        return precioEspacio;
+    }
+
+    public BigDecimal getTotal() {
+        return total;
+    }
+
+    public Instant getRetenidaHasta() {
+        return retenidaHasta;
+    }
+
+    public Instant getCreadaEn() {
+        return creadaEn;
+    }
+
+    public Instant getModificadaEn() {
+        return modificadaEn;
+    }
+
+    public Instant getCanceladaEn() {
+        return canceladaEn;
+    }
+
+    public List<ReservaSuplemento> getSuplementos() {
+        return suplementos;
+    }
+
+    public List<Pago> getPagos() {
+        return pagos;
+    }
+}

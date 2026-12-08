@@ -1,6 +1,6 @@
 # API REST del Hotel Imperial — Grupo 4
 
-API del sitio web del Hotel Imperial (Ingeniería Web). Expone el catálogo del hotel (habitaciones, salas, tarifas, temporadas, suplementos, instalaciones y fotos), la búsqueda de disponibilidad con precio y el mantenimiento del catálogo por el webmaster.
+API del sitio web del Hotel Imperial (Ingeniería Web). Expone el catálogo del hotel (habitaciones, salas, tarifas, temporadas, suplementos, instalaciones y fotos), la búsqueda de disponibilidad con precio, la reserva web con pago en el hotel y el mantenimiento del catálogo por el webmaster.
 
 > Esta es la referencia **completa**, para el equipo. Para otros grupos que quieran usar la API está la [guía de interoperación](API-interoperacion.md), con solo las consultas públicas.
 
@@ -10,7 +10,7 @@ API del sitio web del Hotel Imperial (Ingeniería Web). Expone el catálogo del 
 |---|---|
 | URL base | Publicada: `https://hotel-imperial-api.onrender.com/api/v1` · En local: `http://localhost:8080/api/v1` |
 | Formato | JSON (UTF-8). Errores en `application/problem+json` (RFC 9457) |
-| Autenticación | Token JWT en la cabecera `Authorization: Bearer <token>` (solo para escribir) |
+| Autenticación | Token JWT en la cabecera `Authorization: Bearer <token>` (para reservar y para escribir) |
 | Especificación OpenAPI 3 | Completa: [`docs/api/openapi.yaml`](api/openapi.yaml) · Interoperación: [`docs/api/openapi-interoperacion.yaml`](api/openapi-interoperacion.yaml) (se pueden abrir en <https://editor.swagger.io>) |
 | Documentación interactiva | Swagger UI en <https://hotel-imperial-api.onrender.com/swagger-ui.html> (o `http://localhost:8080/swagger-ui.html` en local). Selector arriba a la derecha: «Interoperación» o «Completa» |
 | CORS | Abierto a cualquier origen (sin cookies), para que la usen otras webs |
@@ -25,8 +25,9 @@ API del sitio web del Hotel Imperial (Ingeniería Web). Expone el catálogo del 
 6. [Disponibilidad y precios](#6-disponibilidad-y-precios)
 7. [Catálogo](#7-catálogo)
 8. [Contacto](#8-contacto)
-9. [Reglas de negocio que aplica la API](#9-reglas-de-negocio-que-aplica-la-api)
-10. [Mantener esta documentación](#10-mantener-esta-documentación)
+9. [Reservas](#9-reservas)
+10. [Reglas de negocio que aplica la API](#10-reglas-de-negocio-que-aplica-la-api)
+11. [Mantener esta documentación](#11-mantener-esta-documentación)
 
 ---
 
@@ -132,6 +133,8 @@ Cada rol incluye los permisos de los anteriores (RNF-02): `CLIENTE` < `RECEPCION
 | Acción | Sin token | CLIENTE | RECEPCION | WEBMASTER |
 |---|:-:|:-:|:-:|:-:|
 | Leer el catálogo y buscar disponibilidad | ✔ | ✔ | ✔ | ✔ |
+| Reservar, y consultar y cancelar sus reservas (hasta 48 h antes) | — | ✔ | ✔ | ✔ |
+| Consultar y cancelar cualquier reserva, sin límite de tiempo | — | — | ✔ | ✔ |
 | Ver habitaciones/salas desactivadas e instalaciones ocultas | — | — | ✔ | ✔ |
 | Crear, modificar y borrar | — | — | — | ✔ |
 
@@ -181,7 +184,7 @@ Los errores de validación (`400`) añaden `errores`, con el campo y el motivo d
 
 ## 5. Resumen de endpoints
 
-🔓 público · 🔒 token de WEBMASTER
+🔓 público · token: cualquier sesión · 🔒 token de WEBMASTER
 
 | Método | Ruta | | Descripción |
 |---|---|:-:|---|
@@ -212,6 +215,9 @@ Los errores de validación (`400`) añaden `errores`, con el campo y el motivo d
 | `PUT` · `DELETE` | `/fotos/{id}` | 🔒 | Cambiar orden o principal / borrar una foto |
 | `POST` | `/contacto` | 🔓 | Enviar un mensaje del formulario de contacto |
 | `GET` | `/contacto` | 🔒 | Listar los mensajes recibidos (solo WEBMASTER) |
+| `POST` | `/reservas` | token | Reservar una habitación o una sala (pago en el hotel) |
+| `GET` | `/reservas/{localizador}` | token | Consultar una reserva propia (el personal, cualquiera) |
+| `POST` | `/reservas/{localizador}/cancelar` | token | Cancelar una reserva |
 
 Todas las rutas cuelgan de `/api/v1`. El detalle de cada campo y respuesta está en la [especificación OpenAPI](api/openapi.yaml).
 
@@ -551,11 +557,112 @@ Solo token de **WEBMASTER** (🔒). Devuelve los mensajes del más reciente al m
 
 ---
 
-## 9. Reglas de negocio que aplica la API
+## 9. Reservas
+
+Reserva web de **un único espacio** (RF-14), una habitación o una sala, con **pago en el hotel** (CU-05). Hace falta una sesión (token de cualquier rol: recepción y el webmaster también pueden reservar, RNF-02) con la **cuenta activada** (RF-03, RF-40). Todos los precios llevan el IVA incluido.
+
+Al reservar, la API vuelve a comprobar en la misma transacción que el espacio está libre, sin bloqueos ni reservas que se solapen (RF-01, RF-02, RF-15). Mientras comprueba, bloquea las filas de esos espacios, así que dos peticiones simultáneas no pueden quedarse el mismo espacio. Además, la base de datos impide los solapes con una restricción.
+
+### `POST /api/v1/reservas` — reservar
+
+**Habitación**: se pide un **tipo** de habitación y la API asigna una habitación libre de ese tipo con plazas suficientes, empezando por la más pequeña.
+
+```json
+{
+  "tipoHabitacionId": 2,
+  "entrada": "2027-06-29",
+  "salida": "2027-07-02",
+  "personas": 2,
+  "suplementos": [2]
+}
+```
+
+**Sala**: por horas completas o por el día completo (`"diaCompleto": true`, que se cobra como 8 horas, RF-17).
+
+```json
+{
+  "salaId": 30,
+  "fecha": "2027-07-10",
+  "horaInicio": "09:00",
+  "horaFin": "13:00",
+  "personas": 20,
+  "suplementos": [6]
+}
+```
+
+| Campo | Obligatorio | Descripción |
+|---|:-:|---|
+| `tipoHabitacionId` o `salaId` | uno de los dos | Lo que se reserva; si faltan los dos o vienen los dos → `400` (campo `espacio`) |
+| `entrada`, `salida` | habitación | Días de entrada (desde las 15:00) y salida (hasta las 12:00), como en la disponibilidad |
+| `fecha` | sala | Día de uso |
+| `horaInicio`, `horaFin` / `diaCompleto` | sala | Franja de horas en punto o el día completo |
+| `personas` | ✔ | Huéspedes o asistentes (1–500) |
+| `suplementos` | — | Ids de los suplementos. En una habitación, como mucho un régimen; en una sala, solo los servicios que ofrece (RF-41) |
+
+La cantidad de cada suplemento la calcula la API según su unidad: `NOCHE` → noches de la estancia, `PERSONA` → personas, `HORA` → horas de la sala.
+
+Respuesta `201 Created`, con la cabecera `Location: /api/v1/reservas/{localizador}`:
+
+```json
+{
+  "localizador": "IMP-2612-7KQ4ZP",
+  "estado": "CONFIRMADA",
+  "origen": "WEB",
+  "espacio": { "tipo": "HABITACION", "id": 11, "nombre": "Habitación 102", "tipoHabitacionId": 2, "tipoHabitacion": "Doble superior" },
+  "inicio": "2027-06-29T15:00:00+02:00",
+  "fin": "2027-07-02T12:00:00+02:00",
+  "noches": 3,
+  "horas": null,
+  "diaCompleto": null,
+  "personas": 2,
+  "precioEspacio": 315.00,
+  "suplementos": [
+    { "id": 2, "nombre": "Alojamiento y desayuno", "unidad": "NOCHE", "cantidad": 3, "precioUnitario": 24.00, "importe": 72.00 }
+  ],
+  "total": 387.00,
+  "pago": { "metodo": "EN_HOTEL", "estado": "PENDIENTE", "importe": 387.00 },
+  "cancelableHasta": "2027-06-27T15:00:00+02:00",
+  "sePuedeCancelar": true,
+  "creadaEn": "2026-12-08T11:00:00+01:00",
+  "modificadaEn": null,
+  "canceladaEn": null
+}
+```
+
+- `precioEspacio` es la suma de cada noche a la tarifa de su temporada (RF-16), o las horas de la sala por la tarifa por hora. Coincide con el `precioTotal` de la búsqueda de disponibilidad.
+- Los precios del espacio y de los suplementos quedan **congelados** en la reserva: cambiar después una tarifa no la altera (RF-27).
+- `cancelableHasta`: 48 horas antes de la entrada. Hasta entonces, el cliente puede cancelar desde la web (RF-22, CU-15).
+- El cliente recibe un **correo de confirmación** con el localizador y el desglose (RF-24). En local se ve en Mailpit (<http://localhost:8025>); en la API publicada no hay servidor de correo y se escribe en el log.
+
+| Código | Cuándo |
+|---|---|
+| `400` | Falta el espacio, las fechas o `personas`, o tienen un formato incorrecto |
+| `401` | Sin sesión |
+| `404` | No existe el tipo de habitación, la sala (o está desactivada) o algún suplemento |
+| `409` | El espacio ya no está libre: está reservado o bloqueado en esas fechas u horas |
+| `422` | Cuenta sin activar, fechas pasadas o salida no posterior a la entrada, más de 60 noches, franja no válida, más huéspedes que plazas o más asistentes que aforo (RF-20), suplemento no permitido o fechas sin temporada/tarifa |
+
+### `GET /api/v1/reservas/{localizador}` — consultar una reserva
+
+Devuelve la reserva con el mismo formato. El cliente solo ve las suyas: la de otro cliente responde `404`, como si no existiera. Recepción y el webmaster ven cualquiera. El localizador no distingue mayúsculas.
+
+### `POST /api/v1/reservas/{localizador}/cancelar` — cancelar
+
+Sin cuerpo. Pasa la reserva a `CANCELADA`, guarda `canceladaEn` y `modificadaEn` (RF-26) y libera el espacio. El pago pendiente queda `CANCELADO` y el ya cobrado pasa a `REEMBOLSADO` (RF-25). Se envía un correo al cliente.
+
+- El **cliente** puede cancelar hasta 48 h antes de la entrada. Después responde `422` («llama a recepción»).
+- **Recepción y el webmaster** pueden cancelar siempre (CU-15).
+- Si ya estaba cancelada → `409`. Si no existe o es de otro cliente → `404`.
+
+---
+
+## 10. Reglas de negocio que aplica la API
 
 | Requisito | Cómo lo aplica la API |
 |---|---|
-| RF-01, RF-02, RF-15 | La disponibilidad descarta bloqueos activos, reservas confirmadas y retenciones de pago vigentes |
+| RF-01, RF-02, RF-15 | La disponibilidad descarta bloqueos activos, reservas confirmadas y retenciones de pago vigentes; al reservar se vuelve a comprobar con el espacio bloqueado |
+| RF-03, RF-40 | Para reservar hace falta sesión y la cuenta activada |
+| RF-14 | Cada reserva es de un único espacio; en una habitación, la API asigna una del tipo pedido |
 | RF-04 | Filtros de habitaciones (plazas, vistas, planta, precio máximo) y de salas (aforo, equipamiento) |
 | RF-08, RNF-04 | Mantenimiento solo con token de WEBMASTER; lectura pública |
 | RF-11 | Crear un tipo de habitación o una sala exige sus tres tarifas; la habitación se cobra al precio de su tipo |
@@ -563,21 +670,25 @@ Solo token de **WEBMASTER** (🔒). Devuelve los mensajes del más reciente al m
 | RF-16 | Cada noche se cobra a la tarifa del tipo de habitación en la temporada de su fecha (`desglose`) |
 | RF-17 | Sala por día completo = 8 × tarifa por hora |
 | RF-19 | No se admiten fechas pasadas ni una salida anterior o igual a la entrada |
-| RF-20 | Solo salas con aforo suficiente para los asistentes |
-| RF-27 | Cambiar tarifas o suplementos no altera las reservas hechas |
+| RF-20 | Solo salas con aforo suficiente para los asistentes; reservar por encima del aforo → `422` |
+| RF-22 | La reserva devuelve el desglose (espacio y suplementos, IVA incluido) y `cancelableHasta` |
+| RF-24 | Localizador único (`IMP-AAMM-XXXXXX`) y correo de confirmación |
+| RF-25, CU-15 | Cancelar libera el espacio, anula o reembolsa el pago y avisa por correo; el cliente, hasta 48 h antes |
+| RF-26 | Se guardan el origen (`WEB`), quién la creó y cuándo se creó, modificó o canceló |
+| RF-27 | Cambiar tarifas o suplementos no altera las reservas hechas: sus precios quedan congelados |
 | RF-28 | Una habitación o sala con reservas o bloqueos se desactiva en vez de borrarse |
 | RF-29 | Las instalaciones se ocultan con `activa: false` sin borrarlas |
 | RF-30 | El formulario de contacto es público; los mensajes solo los lee el WEBMASTER |
-| RF-41 | Una sala solo ofrece suplementos de ámbito `SALA` |
+| RF-41 | Una sala solo ofrece suplementos de ámbito `SALA`, y al reservarla solo se pueden elegir los suyos |
 | RNF-02 | WEBMASTER > RECEPCION > CLIENTE: cada rol tiene los permisos de los inferiores |
 | RNF-07 | Error de acceso genérico, exista o no el correo |
 | RNF-09 | Errores con el campo y el motivo, en formato RFC 9457 |
 
-Quedan fuera de esta versión, en los siguientes bloques de la [planificación](Planificacion.md): crear y gestionar reservas, bloqueos, usuarios, informes, pagos y el área de cliente.
+Quedan fuera de esta versión, en los siguientes bloques de la [planificación](Planificacion.md): pago con tarjeta (TPVV), modificar reservas, reservas desde recepción, bloqueos, usuarios, informes y el área de cliente.
 
 ---
 
-## 10. Mantener esta documentación
+## 11. Mantener esta documentación
 
 La especificación se genera desde el código con **springdoc-openapi**, a partir de las anotaciones de los controladores y DTO (`@Operation`, `@Schema`…), en dos grupos (`OpenApiConfig`):
 
