@@ -1,6 +1,9 @@
 package es.ua.iw.hotel.correo;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Locale;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -15,7 +18,8 @@ import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 
 /**
- * Envio de los correos de la cuenta: activacion y recuperacion de la contrasena.
+ * Envio de los correos de la cuenta (activacion y recuperacion de la contrasena) y de las reservas
+ * (confirmacion con el localizador y cancelacion).
  *
  * <p>En local los correos se entregan a Mailpit (ver {@code docker-compose.yml}): SMTP en el
  * puerto 1025 y bandeja web en <a href="http://localhost:8025">http://localhost:8025</a>. Si no
@@ -26,9 +30,15 @@ import jakarta.mail.internet.MimeMessage;
 public class ServicioCorreo {
 
     private static final Logger LOG = LoggerFactory.getLogger(ServicioCorreo.class);
+    private static final Locale ES = Locale.forLanguageTag("es-ES");
 
     /** Correo ya construido, antes de decidir si se envia por SMTP o se escribe en el log. */
     public record Correo(String destinatario, String asunto, String texto, String html, String enlace) {
+    }
+
+    /** Datos de una reserva que se muestran en sus correos, ya con formato. */
+    public record DatosReserva(String localizador, String espacio, String periodo, BigDecimal total,
+            String cancelableHasta) {
     }
 
     private final ObjectProvider<JavaMailSender> remitentes;
@@ -91,6 +101,55 @@ public class ServicioCorreo {
         return enviar(correo);
     }
 
+    /** Enlace a una reserva en el area de cliente. */
+    public String enlaceReserva(String localizador) {
+        return urlWeb + "/mi-cuenta/reservas/" + localizador;
+    }
+
+    /** Correo de confirmacion de una reserva, con su localizador y el desglose (RF-24). */
+    public boolean enviarConfirmacionReserva(String destinatario, String nombre, DatosReserva reserva) {
+        String enlace = enlaceReserva(reserva.localizador());
+        String saludo = saludo(nombre);
+        String aviso = "Pago en el hotel. Puedes cancelarla desde tu cuenta hasta el " + reserva.cancelableHasta()
+                + "; después, llama a recepción.";
+        List<String[]> filas = filas(reserva);
+        Correo correo = new Correo(destinatario, "Reserva confirmada " + reserva.localizador() + " · Hotel Imperial",
+                texto(saludo, "Tu reserva en el Hotel Imperial está confirmada.\n\n" + textoFilas(filas)
+                        + "\nPuedes consultarla en:", enlace, aviso),
+                html(saludo, "Reserva confirmada", "Gracias por elegir el <strong>Hotel Imperial</strong>. "
+                        + "Estos son los datos de tu reserva:", filas, enlace, "Ver mi reserva", aviso),
+                enlace);
+        return enviar(correo);
+    }
+
+    /** Aviso de que una reserva se ha cancelado (RF-25). */
+    public boolean enviarCancelacionReserva(String destinatario, String nombre, DatosReserva reserva) {
+        String enlace = enlaceReserva(reserva.localizador());
+        String saludo = saludo(nombre);
+        String aviso = "Si habías pagado, el importe se devolverá por el mismo método de pago. "
+                + "Si no has pedido esta cancelación, ponte en contacto con recepción.";
+        List<String[]> filas = filas(reserva);
+        Correo correo = new Correo(destinatario, "Reserva cancelada " + reserva.localizador() + " · Hotel Imperial",
+                texto(saludo, "Tu reserva en el Hotel Imperial se ha cancelado.\n\n" + textoFilas(filas)
+                        + "\nPuedes consultarla en:", enlace, aviso),
+                html(saludo, "Reserva cancelada", "Tu reserva en el <strong>Hotel Imperial</strong> se ha cancelado:",
+                        filas, enlace, "Ver la reserva", aviso),
+                enlace);
+        return enviar(correo);
+    }
+
+    private static List<String[]> filas(DatosReserva r) {
+        return List.of(new String[] { "Localizador", r.localizador() }, new String[] { "Espacio", r.espacio() },
+                new String[] { "Fechas", r.periodo() },
+                new String[] { "Total (IVA incluido)", String.format(ES, "%,.2f €", r.total()) });
+    }
+
+    private static String textoFilas(List<String[]> filas) {
+        StringBuilder sb = new StringBuilder();
+        filas.forEach(f -> sb.append(f[0]).append(": ").append(f[1]).append('\n'));
+        return sb.toString();
+    }
+
     /** Envia el correo por SMTP o, si no hay servidor configurado, lo escribe en el log. */
     public boolean enviar(Correo correo) {
         JavaMailSender remitente = servidor.isEmpty() ? null : remitentes.getIfAvailable();
@@ -127,6 +186,26 @@ public class ServicioCorreo {
 
     private static String html(String saludo, String titulo, String introduccion, String enlace, String boton,
             String aviso) {
+        return html(saludo, titulo, introduccion, List.of(), enlace, boton, aviso);
+    }
+
+    /**
+     * Correo HTML. La introduccion es un texto fijo de esta clase y puede llevar etiquetas (p. ej. strong);
+     * todo lo que viene de datos (nombre, filas, enlace) se escapa.
+     */
+    private static String html(String saludo, String titulo, String introduccion, List<String[]> filas,
+            String enlace, String boton, String aviso) {
+        StringBuilder detalle = new StringBuilder();
+        if (!filas.isEmpty()) {
+            detalle.append("<table role=\"presentation\" width=\"100%\" style=\"margin:0 0 24px;border-collapse:collapse;"
+                    + "font-size:14px\">");
+            for (String[] f : filas) {
+                detalle.append("<tr><td style=\"padding:6px 0;color:#666;width:45%\">").append(HtmlUtils.htmlEscape(f[0]))
+                        .append("</td><td style=\"padding:6px 0;font-weight:bold\">").append(HtmlUtils.htmlEscape(f[1]))
+                        .append("</td></tr>");
+            }
+            detalle.append("</table>");
+        }
         String enlaceSeguro = HtmlUtils.htmlEscape(enlace);
         return """
                 <!doctype html>
@@ -142,6 +221,7 @@ public class ServicioCorreo {
                           <p style="margin:0 0 16px">%s</p>
                           <h2 style="margin:0 0 16px;font-size:18px">%s</h2>
                           <p style="margin:0 0 24px">%s</p>
+                          %s
                           <p style="margin:0 0 24px">
                             <a href="%s" style="display:inline-block;padding:12px 22px;background:#7a1f2b;color:#ffffff;border-radius:8px;text-decoration:none;font-weight:bold">%s</a>
                           </p>
@@ -158,7 +238,7 @@ public class ServicioCorreo {
                 </body>
                 </html>
                 """.formatted(HtmlUtils.htmlEscape(saludo), HtmlUtils.htmlEscape(titulo),
-                HtmlUtils.htmlEscape(introduccion), enlaceSeguro, HtmlUtils.htmlEscape(boton), enlaceSeguro,
+                introduccion, detalle, enlaceSeguro, HtmlUtils.htmlEscape(boton), enlaceSeguro,
                 enlaceSeguro, HtmlUtils.htmlEscape(aviso));
     }
 }

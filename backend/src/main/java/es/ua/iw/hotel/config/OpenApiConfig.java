@@ -115,7 +115,7 @@ public class OpenApiConfig {
     }
 
     /**
-     * En todos los grupos: marca como protegidas las operaciones de escritura (y /auth/yo), anade sus
+     * En todos los grupos: marca como protegidas las operaciones de escritura (y /auth/yo y las reservas), anade sus
      * respuestas 401/403 y pone el esquema de error a todas las respuestas 4xx.
      */
     @Bean
@@ -123,14 +123,15 @@ public class OpenApiConfig {
         return openApi -> {
             openApi.getComponents().addSchemas(ESQUEMA_ERROR, esquemaError());
             openApi.getPaths().forEach((ruta, item) -> item.readOperationsMap().forEach((metodo, op) -> {
-                boolean protegida = ruta.equals("/api/v1/auth/yo")
+                boolean reservas = ruta.startsWith("/api/v1/reservas");
+                boolean protegida = ruta.equals("/api/v1/auth/yo") || reservas
                         || (metodo == PathItem.HttpMethod.GET && ruta.equals("/api/v1/contacto"))
                         || (metodo != PathItem.HttpMethod.GET && !ruta.equals("/api/v1/auth/token")
                                 && !(metodo == PathItem.HttpMethod.POST && ruta.equals("/api/v1/contacto")));
                 if (protegida) {
                     op.addSecurityItem(new SecurityRequirement().addList(ESQUEMA_SEGURIDAD));
                     anadirRespuesta(op, "401", "Falta el token o no es válido");
-                    if (!ruta.startsWith("/api/v1/auth")) {
+                    if (!ruta.startsWith("/api/v1/auth") && !reservas) {
                         anadirRespuesta(op, "403", "El token no es de un usuario WEBMASTER");
                     }
                 }

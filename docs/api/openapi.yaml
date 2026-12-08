@@ -36,9 +36,14 @@ tags:
 - name: Fotos
   description: "Fotos de habitaciones, salas e instalaciones (O-1). Se suben como\
     \ fichero (JPEG, PNG o WebP, máximo 5 MB) y se sirven en /api/v1/fotos/{id}/imagen."
+- name: Contacto
+  description: Mensajes del formulario de contacto (RF-30).
 - name: Tipos de habitación
   description: "Lo que reserva el cliente: el número concreto se asigna al reservar.\
     \ El precio por noche depende del tipo y de la temporada."
+- name: Reservas
+  description: "Reserva web de una habitación o una sala con pago en el hotel (CU-05).\
+    \ Requiere sesión con la cuenta activada (RF-03, RF-40). Precios con IVA incluido."
 - name: Disponibilidad
   description: "Búsqueda de habitaciones y salas libres con su precio (CU-04, RF-04).\
     \ Un espacio está libre si está activo y no tiene bloqueos, reservas confirmadas\
@@ -1280,6 +1285,119 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
       security:
       - bearer: []
+  /api/v1/reservas:
+    post:
+      tags:
+      - Reservas
+      summary: Reservar una habitación o una sala
+      description: "Vuelve a comprobar que el espacio está libre (sin bloqueos ni\
+        \ reservas que se solapen), calcula el precio con la tarifa de cada noche\
+        \ u hora y los suplementos, y deja la reserva CONFIRMADA con el pago EN_HOTEL\
+        \ pendiente. En una habitación, la API asigna la habitación libre del tipo\
+        \ pedido. Envía al cliente un correo con el localizador (RF-24)."
+      operationId: crear_3
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReservaPeticion"
+        required: true
+      responses:
+        "201":
+          description: Reserva confirmada; la cabecera Location apunta a ella
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ReservaDto"
+        "400":
+          description: Faltan datos o tienen un formato incorrecto
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Sin sesión
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: "No existe el tipo de habitación, la sala o algún suplemento"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: El espacio ya no está libre en esas fechas u horas
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: "Incumple una regla: cuenta sin activar, fechas pasadas o no\
+            \ válidas, más huéspedes que plazas o más asistentes que aforo, suplemento\
+            \ no permitido o sin tarifa"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/reservas/{localizador}/cancelar:
+    post:
+      tags:
+      - Reservas
+      summary: Cancelar una reserva
+      description: "Cancela la reserva y libera el espacio. El cliente puede hacerlo\
+        \ hasta 48 horas antes de la entrada; después, debe llamar a recepción. Recepció\
+        n y el webmaster pueden siempre (CU-15). Envía un correo al cliente."
+      operationId: cancelar
+      parameters:
+      - name: localizador
+        in: path
+        required: true
+        schema:
+          type: string
+        example: IMP-2612-7KQ4ZP
+      responses:
+        "200":
+          description: Reserva cancelada
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ReservaDto"
+        "401":
+          description: Sin sesión
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: No existe o no es tuya
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: Ya estaba cancelada
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: Quedan menos de 48 horas para la entrada
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Datos no válidos (ver «errores»)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
   /api/v1/instalaciones:
     get:
       tags:
@@ -1309,7 +1427,7 @@ paths:
       tags:
       - Instalaciones
       summary: Crear una instalación
-      operationId: crear_3
+      operationId: crear_4
       requestBody:
         content:
           application/json:
@@ -1510,7 +1628,7 @@ paths:
       - Habitaciones
       summary: Crear una habitación
       description: Crea la habitación con sus tres tarifas por noche.
-      operationId: crear_4
+      operationId: crear_5
       requestBody:
         content:
           application/json:
@@ -1666,6 +1784,54 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
       security:
       - bearer: []
+  /api/v1/contacto:
+    get:
+      tags:
+      - Contacto
+      summary: Listar los mensajes de contacto
+      description: Solo WEBMASTER. Los mensajes más recientes primero.
+      operationId: listar_5
+      responses:
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+    post:
+      tags:
+      - Contacto
+      summary: Enviar un mensaje de contacto
+      description: "Público. Exige nombre, correo, mensaje y aceptación de la polí\
+        tica de privacidad."
+      operationId: enviar
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MensajeContactoPeticion"
+        required: true
+      responses:
+        "201":
+          description: Mensaje recibido y guardado
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/MensajeContactoDto"
+        "400":
+          description: Datos no válidos (ver «errores»)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/auth/token:
     post:
       tags:
@@ -1732,7 +1898,7 @@ paths:
       - Temporadas
       summary: Listar las temporadas
       description: Las tres temporadas con sus periodos de fechas.
-      operationId: listar_5
+      operationId: listar_6
       responses:
         "200":
           description: OK
@@ -1769,7 +1935,7 @@ paths:
       - Tarifas
       summary: Listar todas las tarifas
       description: Una fila por tipo de habitación o sala y temporada.
-      operationId: listar_6
+      operationId: listar_7
       responses:
         "200":
           description: OK
@@ -1779,6 +1945,42 @@ paths:
                 type: array
                 items:
                   $ref: "#/components/schemas/TarifaDto"
+  /api/v1/reservas/{localizador}:
+    get:
+      tags:
+      - Reservas
+      summary: Consultar una reserva
+      description: "Una reserva propia por su localizador (recepción y el webmaster\
+        \ ven cualquiera). Si es de otro cliente, responde 404."
+      operationId: consultar
+      parameters:
+      - name: localizador
+        in: path
+        required: true
+        schema:
+          type: string
+        example: IMP-2612-7KQ4ZP
+      responses:
+        "200":
+          description: La reserva
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ReservaDto"
+        "401":
+          description: Sin sesión
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: No existe o no es tuya
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
   /api/v1/fotos/{id}/imagen:
     get:
       tags:
@@ -2458,6 +2660,273 @@ components:
           type: boolean
           description: "Si es la foto principal. Al marcarla, las demás del mismo\
             \ elemento dejan de serlo."
+    ReservaPeticion:
+      type: object
+      description: "Reserva de un único espacio (RF-14): un tipo de habitación (la\
+        \ habitación concreta se asigna al reservar) o una sala. Para una habitació\
+        n se indican entrada y salida; para una sala, la fecha y la franja de horas\
+        \ completas o el día completo. El pago es en el hotel."
+      properties:
+        tipoHabitacionId:
+          type: integer
+          format: int64
+          description: "Tipo de habitación que se reserva. Indica este o salaId, no\
+            \ los dos."
+          example: 2
+        salaId:
+          type: integer
+          format: int64
+          description: "Sala que se reserva. Indica esta o tipoHabitacionId, no las\
+            \ dos."
+        entrada:
+          type: string
+          format: date
+          description: "Habitación: día de entrada (desde las 15:00)"
+          example: 2027-06-28
+        salida:
+          type: string
+          format: date
+          description: "Habitación: día de salida (hasta las 12:00)"
+          example: 2027-07-02
+        fecha:
+          type: string
+          format: date
+          description: "Sala: día de uso"
+          example: 2027-03-10
+        horaInicio:
+          type: string
+          description: "Sala: hora de inicio, en punto"
+          example: 09:00
+        horaFin:
+          type: string
+          description: "Sala: hora de fin, en punto"
+          example: 13:00
+        diaCompleto:
+          type: boolean
+          description: "Sala: todo el día (se cobra como 8 horas, RF-17); si es true\
+            \ se ignoran las horas"
+        personas:
+          type: integer
+          format: int32
+          description: Huéspedes (habitación) o asistentes (sala)
+          example: 2
+          maximum: 500
+          minimum: 1
+        suplementos:
+          type: array
+          description: "Ids de los suplementos elegidos: como mucho un régimen en\
+            \ una habitación; en una sala, solo los servicios que ofrece (RF-41).\
+            \ La cantidad (noches, personas u horas) la calcula la API."
+          example:
+          - 2
+          items:
+            type: integer
+            format: int64
+          maxItems: 10
+          minItems: 0
+      required:
+      - personas
+    EspacioReservado:
+      type: object
+      description: "Espacio reservado: la habitación asignada o la sala."
+      properties:
+        tipo:
+          type: string
+          enum:
+          - HABITACION
+          - SALA
+        id:
+          type: integer
+          format: int64
+          example: 214
+        nombre:
+          type: string
+          example: Habitación 214
+        tipoHabitacionId:
+          type: integer
+          format: int64
+          description: Solo habitaciones
+          example: 2
+        tipoHabitacion:
+          type: string
+          description: Solo habitaciones
+          example: Doble superior
+    LineaSuplemento:
+      type: object
+      description: "Suplemento elegido, con el precio congelado al reservar (RF-27)."
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 2
+        nombre:
+          type: string
+          example: Alojamiento y desayuno
+        unidad:
+          type: string
+          enum:
+          - NOCHE
+          - PERSONA
+          - HORA
+        cantidad:
+          type: integer
+          format: int32
+          description: "Noches, personas u horas"
+          example: 4
+        precioUnitario:
+          type: number
+          example: 24.0
+        importe:
+          type: number
+          example: 96.0
+    PagoReserva:
+      type: object
+      description: Pago de la reserva.
+      properties:
+        metodo:
+          type: string
+          enum:
+          - TARJETA_TPVV
+          - EN_HOTEL
+        estado:
+          type: string
+          enum:
+          - PENDIENTE
+          - PAGADO
+          - RECHAZADO
+          - CANCELADO
+          - REEMBOLSADO
+        importe:
+          type: number
+          example: 576.0
+    ReservaDto:
+      type: object
+      description: Reserva con su desglose de precio (IVA incluido) y el plazo para
+        cancelarla por la web (RF-22).
+      properties:
+        localizador:
+          type: string
+          description: Localizador único (RF-24)
+          example: IMP-2612-7KQ4ZP
+        estado:
+          type: string
+          enum:
+          - PENDIENTE_PAGO
+          - CONFIRMADA
+          - CANCELADA
+        origen:
+          type: string
+          enum:
+          - WEB
+          - RECEPCION
+        espacio:
+          $ref: "#/components/schemas/EspacioReservado"
+        inicio:
+          type: string
+          format: date-time
+          description: "Entrada (15:00) o inicio del uso de la sala, hora del hotel"
+          example: 2027-06-28T15:00:00+02:00
+        fin:
+          type: string
+          format: date-time
+          description: "Salida (12:00) o fin del uso de la sala, hora del hotel"
+          example: 2027-07-02T12:00:00+02:00
+        noches:
+          type: integer
+          format: int32
+          description: Noches de la estancia (solo habitaciones)
+          example: 4
+        horas:
+          type: integer
+          format: int32
+          description: Horas que se cobran (solo salas; el día completo cuenta 8)
+        diaCompleto:
+          type: boolean
+          description: Sala reservada para todo el día (solo salas)
+        personas:
+          type: integer
+          format: int32
+          description: Huéspedes o asistentes
+          example: 2
+        precioEspacio:
+          type: number
+          description: "Precio del espacio en todo el periodo, IVA incluido"
+          example: 480.0
+        suplementos:
+          type: array
+          items:
+            $ref: "#/components/schemas/LineaSuplemento"
+        total:
+          type: number
+          description: "Espacio más suplementos, IVA incluido"
+          example: 576.0
+        pago:
+          $ref: "#/components/schemas/PagoReserva"
+        cancelableHasta:
+          type: string
+          format: date-time
+          description: "Hasta cuándo puede el cliente cancelarla por la web: 48 h\
+            \ antes de la entrada"
+        sePuedeCancelar:
+          type: boolean
+          description: Si quien la consulta puede cancelarla ahora
+        creadaEn:
+          type: string
+          format: date-time
+        modificadaEn:
+          type: string
+          format: date-time
+          description: Último cambio (modificación o cancelación); nulo si no ha cambiado
+        canceladaEn:
+          type: string
+          format: date-time
+    MensajeContactoPeticion:
+      type: object
+      properties:
+        nombre:
+          type: string
+          example: Ana Ruiz
+          maxLength: 100
+          minLength: 0
+        email:
+          type: string
+          format: email
+          example: ana.ruiz@example.com
+          maxLength: 160
+          minLength: 0
+        mensaje:
+          type: string
+          example: ¿El aparcamiento se puede reservar junto con la habitación?
+          maxLength: 2000
+          minLength: 0
+        privacidad:
+          type: boolean
+          description: Aceptación de la política de privacidad.
+          example: true
+      required:
+      - email
+      - mensaje
+      - nombre
+    MensajeContactoDto:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 5
+        nombre:
+          type: string
+          example: Ana Ruiz
+        email:
+          type: string
+          example: ana.ruiz@example.com
+        mensaje:
+          type: string
+          example: ¿El aparcamiento se puede reservar junto con la habitación?
+        enviadoEn:
+          type: string
+          format: date-time
+          example: 2026-12-08T10:00:00Z
     TokenPeticion:
       type: object
       description: Credenciales de un usuario con la cuenta activada.

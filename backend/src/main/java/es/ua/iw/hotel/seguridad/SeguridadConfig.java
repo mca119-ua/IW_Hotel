@@ -63,6 +63,8 @@ public class SeguridadConfig {
                         // El formulario de contacto es publico; leer los mensajes, solo el webmaster (RF-30).
                         .requestMatchers(HttpMethod.POST, "/api/v1/contacto").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/contacto").hasRole(Roles.WEBMASTER)
+                        // Reservas: cualquier usuario con sesion (el webmaster y recepcion tambien son clientes, RNF-02)
+                        .requestMatchers("/api/v1/reservas", "/api/v1/reservas/**").hasRole(Roles.CLIENTE)
                         .requestMatchers(HttpMethod.GET, "/api/v1/**").permitAll()
                         .requestMatchers("/api/v1/**").hasRole(Roles.WEBMASTER)
                         .anyRequest().denyAll())

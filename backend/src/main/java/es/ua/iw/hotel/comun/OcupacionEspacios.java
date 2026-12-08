@@ -1,6 +1,7 @@
 package es.ua.iw.hotel.comun;
 
 import java.time.OffsetDateTime;
+import java.util.Collection;
 import java.util.HashSet;
 import java.util.Set;
 
@@ -33,6 +34,8 @@ public class OcupacionEspacios {
                 OR EXISTS (SELECT 1 FROM bloqueo WHERE espacio_id = :id)
             """;
 
+    private static final String SQL_BLOQUEAR = "SELECT id FROM espacio WHERE id IN (:ids) ORDER BY id FOR UPDATE";
+
     private static final String SQL_SUPLEMENTO_USADO =
             "SELECT EXISTS (SELECT 1 FROM reserva_suplemento WHERE suplemento_id = :id)";
 
@@ -46,6 +49,18 @@ public class OcupacionEspacios {
     public Set<Long> ocupados(OffsetDateTime inicio, OffsetDateTime fin) {
         var params = new MapSqlParameterSource().addValue("inicio", inicio).addValue("fin", fin);
         return new HashSet<>(jdbc.queryForList(SQL_OCUPADOS, params, Long.class));
+    }
+
+    /**
+     * Bloquea las filas de esos espacios hasta el final de la transaccion. Quien vaya a crear una reserva
+     * o un bloqueo debe llamarlo antes de comprobar la ocupacion: asi dos peticiones a la vez sobre el
+     * mismo espacio se esperan y la segunda ya ve la primera (RF-01, RF-02). Se bloquean en orden de id
+     * para que dos transacciones no se esperen mutuamente.
+     */
+    public void bloquear(Collection<Long> espacioIds) {
+        if (!espacioIds.isEmpty()) {
+            jdbc.queryForList(SQL_BLOQUEAR, new MapSqlParameterSource("ids", espacioIds), Long.class);
+        }
     }
 
     /** Si el espacio tiene reservas o bloqueos (de cualquier fecha): entonces no se borra, se desactiva (RF-28). */
