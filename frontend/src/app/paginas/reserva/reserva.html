@@ -1,0 +1,313 @@
+<div class="contenedor pagina">
+  <nav class="pasos" aria-label="Pasos de la reserva">
+    <ol>
+      <li
+        [class.activo]="paso() === 1"
+        [class.completado]="paso() > 1"
+        [attr.aria-current]="paso() === 1 ? 'step' : null"
+      >
+        <span aria-hidden="true">1</span> Buscar
+      </li>
+      <li
+        [class.activo]="paso() === 2"
+        [class.completado]="paso() > 2"
+        [attr.aria-current]="paso() === 2 ? 'step' : null"
+      >
+        <span aria-hidden="true">2</span> Identificarse
+      </li>
+      <li
+        [class.activo]="paso() === 3"
+        [class.completado]="paso() > 3"
+        [attr.aria-current]="paso() === 3 ? 'step' : null"
+      >
+        <span aria-hidden="true">3</span> Confirmar y pagar
+      </li>
+      <li [class.activo]="paso() === 4" [attr.aria-current]="paso() === 4 ? 'step' : null">
+        <span aria-hidden="true">4</span> Listo
+      </li>
+    </ol>
+  </nav>
+
+  @if (creada(); as reserva) {
+    <section class="tarjeta exito" aria-labelledby="titulo-listo">
+      <p class="etiqueta">Reserva confirmada</p>
+      <h1 id="titulo-listo">¡Listo, {{ usuario()?.nombre }}!</h1>
+      <p class="localizador">
+        Tu localizador es <strong>{{ reserva.localizador }}</strong>
+      </p>
+      <p>
+        Te hemos enviado un correo con el localizador y el desglose de la reserva. Guarda el
+        localizador para cualquier consulta.
+      </p>
+
+      <dl class="resumen-final">
+        <div>
+          <dt>Espacio</dt>
+          <dd>{{ reserva.espacio.nombre }}</dd>
+        </div>
+        <div>
+          <dt>Fechas</dt>
+          <dd>
+            @if (reserva.espacio.tipo === 'HABITACION') {
+              {{ rangoFechas(fechaDe(reserva.inicio), fechaDe(reserva.fin)) }}
+            } @else {
+              {{ fecha(fechaDe(reserva.inicio)) }} ·
+              {{
+                reserva.diaCompleto
+                  ? 'día completo'
+                  : horaDe(reserva.inicio) + ' – ' + horaDe(reserva.fin)
+              }}
+            }
+          </dd>
+        </div>
+        <div>
+          <dt>{{ reserva.espacio.tipo === 'HABITACION' ? 'Huéspedes' : 'Asistentes' }}</dt>
+          <dd>{{ reserva.personas }}</dd>
+        </div>
+        <div>
+          <dt>Total</dt>
+          <dd class="total">{{ euros(reserva.total) }}</dd>
+        </div>
+        <div>
+          <dt>Pago</dt>
+          <dd>En el hotel · pendiente al llegar</dd>
+        </div>
+      </dl>
+
+      <p class="plazo">
+        Podrás cancelar por la web hasta el {{ fecha(fechaDe(reserva.cancelableHasta)) }} a las
+        {{ horaDe(reserva.cancelableHasta) }}.
+      </p>
+
+      <div class="acciones">
+        <a class="boton" routerLink="/mi-cuenta/reservas">Ver mis reservas</a>
+        <a class="boton-secundario" routerLink="/">Volver a la portada</a>
+      </div>
+    </section>
+  } @else if (seleccion(); as elegida) {
+    <header class="cabecera">
+      <div>
+        <p class="etiqueta">{{ elegida.modo === 'habitacion' ? 'Habitación' : 'Sala' }}</p>
+        <h1>Confirma tu reserva</h1>
+        <p class="resumen">{{ resumen() }}</p>
+      </div>
+      <a class="boton-secundario" [routerLink]="enlaceBusqueda()">Cambiar búsqueda</a>
+    </header>
+
+    @if (!autenticado()) {
+      <section class="tarjeta" aria-labelledby="titulo-identificarse">
+        <h2 id="titulo-identificarse">2 · Identifícate</h2>
+        <p>
+          Para reservar necesitas una cuenta. Al iniciar sesión o registrarte volverás aquí con la
+          misma selección.
+        </p>
+        <div class="acciones">
+          <a class="boton" routerLink="/iniciar-sesion" [queryParams]="{ volver: volver() }">
+            Iniciar sesión
+          </a>
+          <a class="boton-secundario" routerLink="/registro" [queryParams]="{ volver: volver() }">
+            Crear una cuenta
+          </a>
+        </div>
+      </section>
+    } @else if (!activo()) {
+      <section class="tarjeta aviso-bloqueo" aria-labelledby="titulo-activacion">
+        <h2 id="titulo-activacion">Tu cuenta todavía no está activa</h2>
+        @if (usuario()?.estado === 'PENDIENTE_ACTIVACION') {
+          <p role="alert">
+            Hemos enviado un correo de activación a <strong>{{ usuario()?.email }}</strong>. Abre el
+            enlace del correo para activar la cuenta y poder confirmar la reserva.
+          </p>
+        } @else {
+          <p role="alert">
+            Tu cuenta está desactivada. Para reservar, contacta con recepción o con el hotel.
+          </p>
+        }
+        <p class="nota">
+          Conservamos tu selección mientras tanto. Cuando la cuenta esté activa, vuelve a esta
+          página para terminar la reserva.
+        </p>
+        <div class="acciones">
+          <a class="boton-secundario" routerLink="/contacto">Contactar con el hotel</a>
+          <a class="boton-secundario" [routerLink]="enlaceBusqueda()">Volver a la búsqueda</a>
+        </div>
+      </section>
+    } @else {
+      <p class="sesion" role="status">
+        Sesión iniciada como <strong>{{ usuario()?.nombre }} {{ usuario()?.apellidos }}</strong
+        >.
+        <a routerLink="/mi-cuenta/perfil">Ver mi perfil</a>
+      </p>
+
+      <section class="tarjeta" aria-labelledby="titulo-confirmar">
+        <h2 id="titulo-confirmar">3 · Confirma y paga</h2>
+
+        @if (cargando()) {
+          <app-estado-carga texto="Comprobando la disponibilidad y el precio…" />
+        } @else if (errorCarga(); as texto) {
+          <app-estado-error [mensaje]="texto" (reintentar)="recargar()" />
+        } @else {
+          <div class="columnas">
+            <div class="principal">
+              <section class="bloque" aria-labelledby="titulo-detalle">
+                <h3 id="titulo-detalle">Tu reserva</h3>
+                <p class="espacio">{{ nombreEspacio() }}</p>
+                <p class="fechas">{{ resumen() }}</p>
+
+                @if (suplementos().length > 0) {
+                  <fieldset class="suplementos">
+                    <legend>
+                      {{ elegida.modo === 'habitacion' ? 'Régimen' : 'Servicios de la sala' }}
+                    </legend>
+                    @if (elegida.modo === 'habitacion') {
+                      <label class="casilla">
+                        <input
+                          type="radio"
+                          name="regimen"
+                          [checked]="seleccionados().length === 0"
+                          (change)="elegirRegimen(null)"
+                        />
+                        <span>Sin suplemento</span>
+                      </label>
+                      @for (suplemento of suplementos(); track suplemento.id) {
+                        <label class="casilla">
+                          <input
+                            type="radio"
+                            name="regimen"
+                            [checked]="estaElegido(suplemento.id)"
+                            (change)="elegirRegimen(suplemento.id)"
+                          />
+                          <span>
+                            {{ suplemento.nombre }}
+                            <span class="precio-suplemento">
+                              + {{ euros(suplemento.precio) }} /
+                              {{ unidadTexto(suplemento.unidad) }}
+                            </span>
+                          </span>
+                        </label>
+                      }
+                    } @else {
+                      <p class="nota">Solo se ofrecen los servicios que tiene esta sala.</p>
+                      @for (suplemento of suplementos(); track suplemento.id) {
+                        <label class="casilla">
+                          <input
+                            type="checkbox"
+                            [checked]="estaElegido(suplemento.id)"
+                            (change)="alternarServicio(suplemento.id, $any($event.target).checked)"
+                          />
+                          <span>
+                            {{ suplemento.nombre }}
+                            <span class="precio-suplemento">
+                              + {{ euros(suplemento.precio) }} /
+                              {{ unidadTexto(suplemento.unidad) }}
+                            </span>
+                          </span>
+                        </label>
+                      }
+                    }
+                  </fieldset>
+                } @else {
+                  <p class="nota">
+                    {{
+                      elegida.modo === 'habitacion'
+                        ? 'Este tipo no tiene suplementos.'
+                        : 'Esta sala no tiene servicios adicionales.'
+                    }}
+                  </p>
+                }
+              </section>
+
+              <section class="bloque" aria-labelledby="titulo-pago">
+                <h3 id="titulo-pago">Pago</h3>
+                <label class="casilla pago">
+                  <input type="radio" name="pago" checked disabled />
+                  <span>
+                    <strong>Pago en el hotel</strong>
+                    <span class="nota">Pagas al llegar. No se cobra nada ahora.</span>
+                  </span>
+                </label>
+                <p class="nota">El pago con tarjeta llegará en una próxima versión.</p>
+              </section>
+            </div>
+
+            <aside class="lateral" aria-labelledby="titulo-desglose">
+              <h3 id="titulo-desglose">Desglose del precio</h3>
+              <dl class="desglose">
+                <div>
+                  <dt>{{ lineaEspacio().concepto }}</dt>
+                  <dd>{{ euros(lineaEspacio().importe) }}</dd>
+                </div>
+                @for (linea of lineas(); track linea.id) {
+                  <div>
+                    <dt>
+                      {{ linea.nombre }}
+                      <span class="cantidad">
+                        {{ linea.cantidad }} {{ unidadTexto(linea.unidad)
+                        }}{{ linea.cantidad === 1 ? '' : 's' }} ×
+                        {{ euros(linea.precioUnitario) }}
+                      </span>
+                    </dt>
+                    <dd>{{ euros(linea.importe) }}</dd>
+                  </div>
+                }
+                <div class="suma">
+                  <dt>Total con IVA incluido</dt>
+                  <dd>{{ euros(total()) }}</dd>
+                </div>
+              </dl>
+
+              @if (limite()) {
+                <p class="plazo">
+                  Puedes cancelar por la web hasta el <strong>{{ limite() }}</strong>. Después,
+                  contacta con recepción.
+                </p>
+              }
+
+              @if (errorConfirmacion(); as texto) {
+                <div class="error" role="alert">
+                  <span aria-hidden="true">⚠</span> {{ texto }}
+                  @if (sesionCaducada()) {
+                    <a
+                      class="boton-secundario"
+                      routerLink="/iniciar-sesion"
+                      [queryParams]="{ volver: volver() }"
+                    >
+                      Volver a iniciar sesión
+                    </a>
+                  }
+                </div>
+              }
+
+              <button
+                type="button"
+                class="boton confirmar"
+                [disabled]="!puedeConfirmar()"
+                (click)="confirmar()"
+              >
+                {{ enviando() ? 'Confirmando…' : 'Confirmar reserva' }}
+              </button>
+              <p class="nota centro">
+                Al confirmar aceptas las condiciones de la reserva y la política de privacidad.
+              </p>
+            </aside>
+          </div>
+        }
+      </section>
+    }
+  } @else {
+    <header class="intro">
+      <p class="etiqueta">Reserva</p>
+      <h1>Busca tu estancia</h1>
+      <p>
+        Elige fechas y huéspedes, o una sala y su franja. Después podrás confirmar la reserva con
+        pago en el hotel.
+      </p>
+    </header>
+
+    @if (errorCarga(); as texto) {
+      <div class="error" role="alert"><span aria-hidden="true">⚠</span> {{ texto }}</div>
+    }
+
+    <app-buscador-disponibilidad (buscar)="buscar($event)" />
+  }
+</div>

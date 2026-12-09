@@ -6,6 +6,8 @@ import { Subscription } from 'rxjs';
 import {
   DisponibilidadHabitaciones,
   DisponibilidadSalas,
+  OpcionHabitacion,
+  OpcionSala,
   ProblemaApi,
 } from '../../catalogo/catalogo.modelos';
 import { CatalogoService } from '../../catalogo/catalogo.service';
@@ -141,6 +143,20 @@ export class Disponibilidad {
     void this.router.navigate(['/disponibilidad'], {
       queryParams: parametrosDeBusqueda(busqueda),
     });
+  }
+
+  /** Parámetros del botón «Reservar» de un tipo de habitación. */
+  protected reservaHabitacion(opcion: OpcionHabitacion): Record<string, string> {
+    const busqueda = this.busqueda();
+    return busqueda
+      ? { ...parametrosDeBusqueda(busqueda), tipoHabitacionId: String(opcion.tipo.id) }
+      : {};
+  }
+
+  /** Parámetros del botón «Reservar sala» de una sala. */
+  protected reservaSala(opcion: OpcionSala): Record<string, string> {
+    const busqueda = this.busqueda();
+    return busqueda ? { ...parametrosDeBusqueda(busqueda), salaId: String(opcion.sala.id) } : {};
   }
 
   protected recargar(): void {
