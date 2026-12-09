@@ -1,0 +1,339 @@
+<div class="contenedor pagina">
+  <nav class="migas" aria-label="Migas de pan">
+    <a routerLink="/mi-cuenta">Mi cuenta</a>
+    <span aria-hidden="true">/</span>
+    <span>Mis reservas</span>
+  </nav>
+
+  <header class="intro">
+    <div>
+      <p class="etiqueta">Mi cuenta</p>
+      <h1>Mis reservas</h1>
+      <p>
+        Consulta tus próximas estancias y las que ya has disfrutado. Puedes buscar por localizador y
+        gestionar tus reservas.
+      </p>
+    </div>
+    <a class="boton" routerLink="/disponibilidad">Reservar otra estancia</a>
+  </header>
+
+  <form class="buscador" [formGroup]="busqueda" (ngSubmit)="buscar()" novalidate>
+    <label for="localizador">Buscar por localizador</label>
+    <div class="fila">
+      <input
+        id="localizador"
+        type="search"
+        formControlName="localizador"
+        placeholder="IMP-2612-7KQ4ZP"
+        autocomplete="off"
+      />
+      <button type="submit" class="boton">Buscar</button>
+      @if (busqueda.controls.localizador.value.trim()) {
+        <button type="button" class="boton-secundario" (click)="limpiarBusqueda()">
+          Quitar filtro
+        </button>
+      }
+    </div>
+  </form>
+
+  @if (aviso(); as texto) {
+    <p class="aviso" role="status">{{ texto }}</p>
+  }
+
+  @if (error(); as texto) {
+    <div class="error" role="alert"><span aria-hidden="true">⚠</span> {{ texto }}</div>
+  }
+
+  @if (cargando()) {
+    <app-estado-carga texto="Cargando tus reservas…" />
+  } @else if (datos()) {
+    <div class="pestanas" role="tablist" aria-label="Estado de las reservas">
+      @for (p of pestanas; track p.clave) {
+        <button
+          type="button"
+          role="tab"
+          [attr.aria-selected]="pestana() === p.clave"
+          [class.activa]="pestana() === p.clave"
+          (click)="cambiarPestana(p.clave)"
+        >
+          {{ p.texto }}
+          <span class="contador">{{ totales()[p.clave] }}</span>
+        </button>
+      }
+    </div>
+
+    @if (visibles().length === 0) {
+      <div class="vacio">
+        @switch (pestana()) {
+          @case ('futuras') {
+            <p>
+              No tienes próximas reservas.{{
+                busqueda.controls.localizador.value.trim() ? ' Prueba con otro localizador.' : ''
+              }}
+            </p>
+            <a class="boton" routerLink="/disponibilidad">Buscar disponibilidad</a>
+          }
+          @case ('pasadas') {
+            <p>Todavía no tienes estancias pasadas.</p>
+          }
+          @default {
+            <p>No tienes reservas canceladas.</p>
+          }
+        }
+      </div>
+    } @else {
+      <ul class="reservas">
+        @for (reserva of visibles(); track reserva.localizador) {
+          <li class="reserva" [class.cancelada]="reserva.estado === 'CANCELADA'">
+            <div class="cabecera">
+              <div>
+                <p class="espacio">{{ reserva.espacio.nombre }}</p>
+                <p class="tipo-espacio">
+                  {{ esHabitacion(reserva) ? 'Habitación' : 'Sala' }}
+                  @if (reserva.espacio.tipoHabitacion) {
+                    · {{ reserva.espacio.tipoHabitacion }}
+                  }
+                </p>
+              </div>
+              <span [class]="'estado estado-' + reserva.estado.toLowerCase()">
+                {{ estadoReservaTexto(reserva.estado) }}
+              </span>
+            </div>
+
+            <dl class="datos">
+              <div>
+                <dt>Fechas</dt>
+                <dd>{{ resumenFechas(reserva) }}</dd>
+              </div>
+              <div>
+                <dt>{{ esHabitacion(reserva) ? 'Huéspedes' : 'Asistentes' }}</dt>
+                <dd>{{ reserva.personas }}</dd>
+              </div>
+              <div>
+                <dt>Localizador</dt>
+                <dd class="localizador">{{ reserva.localizador }}</dd>
+              </div>
+              <div>
+                <dt>Total</dt>
+                <dd class="total">{{ euros(reserva.total) }}</dd>
+              </div>
+            </dl>
+
+            <details class="detalle">
+              <summary>Ver desglose y datos de la reserva</summary>
+              <dl class="desglose">
+                <div>
+                  <dt>Espacio</dt>
+                  <dd>{{ euros(reserva.precioEspacio) }}</dd>
+                </div>
+                @for (linea of reserva.suplementos; track linea.id) {
+                  <div>
+                    <dt>
+                      {{ linea.nombre }}
+                      <span class="cantidad">
+                        {{ linea.cantidad }} {{ unidadSuplementoTexto(linea.unidad)
+                        }}{{ linea.cantidad === 1 ? '' : 's' }} × {{ euros(linea.precioUnitario) }}
+                      </span>
+                    </dt>
+                    <dd>{{ euros(linea.importe) }}</dd>
+                  </div>
+                }
+                <div class="suma">
+                  <dt>Total con IVA incluido</dt>
+                  <dd>{{ euros(reserva.total) }}</dd>
+                </div>
+                <div>
+                  <dt>Pago</dt>
+                  <dd>
+                    {{ metodoPagoTexto(reserva.pago.metodo) }} ·
+                    {{ estadoPagoTexto(reserva.pago.estado) }}
+                  </dd>
+                </div>
+                <div>
+                  <dt>Origen</dt>
+                  <dd>{{ origenTexto(reserva.origen) }} · {{ fechaHora(reserva.creadaEn) }}</dd>
+                </div>
+                @if (reserva.modificadaEn) {
+                  <div>
+                    <dt>Último cambio</dt>
+                    <dd>{{ fechaHora(reserva.modificadaEn) }}</dd>
+                  </div>
+                }
+                @if (reserva.motivoCancelacion) {
+                  <div>
+                    <dt>Motivo de cancelación</dt>
+                    <dd>{{ reserva.motivoCancelacion }}</dd>
+                  </div>
+                }
+              </dl>
+            </details>
+
+            @if (reserva.estado === 'CONFIRMADA' && !reserva.sePuedeCancelar) {
+              <p class="aviso-plazo">
+                Faltan menos de 48 h para la entrada. Para cambiar o cancelar esta reserva, llama a
+                recepción.
+              </p>
+            } @else if (reserva.sePuedeCancelar) {
+              <p class="plazo">
+                Puedes cambiar o cancelar hasta el {{ fechaHora(reserva.cancelableHasta) }}.
+              </p>
+            }
+
+            <div class="acciones">
+              <button
+                type="button"
+                class="boton-secundario"
+                (click)="descargarJustificante(reserva)"
+              >
+                Descargar justificante
+              </button>
+              @if (reserva.estado !== 'CANCELADA') {
+                <button
+                  type="button"
+                  class="boton-secundario"
+                  (click)="descargarCalendario(reserva)"
+                >
+                  Añadir al calendario
+                </button>
+              }
+              @if (puedeGestionar(reserva)) {
+                <button type="button" class="boton-secundario" (click)="editar(reserva)">
+                  Cambiar fechas
+                </button>
+                <button type="button" class="boton-peligro" (click)="pedirCancelacion(reserva)">
+                  Cancelar reserva
+                </button>
+              }
+            </div>
+
+            @if (editando() === reserva.localizador) {
+              <div class="editor" [formGroup]="fechas">
+                <h3>Cambiar fechas</h3>
+                @if (esHabitacion(reserva)) {
+                  <div class="campos">
+                    <div class="campo">
+                      <label [for]="'entrada-' + reserva.localizador">Entrada</label>
+                      <input
+                        [id]="'entrada-' + reserva.localizador"
+                        type="date"
+                        formControlName="entrada"
+                      />
+                    </div>
+                    <div class="campo">
+                      <label [for]="'salida-' + reserva.localizador">Salida</label>
+                      <input
+                        [id]="'salida-' + reserva.localizador"
+                        type="date"
+                        formControlName="salida"
+                      />
+                    </div>
+                  </div>
+                } @else {
+                  <div class="campos">
+                    <div class="campo">
+                      <label [for]="'fecha-' + reserva.localizador">Fecha</label>
+                      <input
+                        [id]="'fecha-' + reserva.localizador"
+                        type="date"
+                        formControlName="fecha"
+                      />
+                    </div>
+                    <div class="campo casilla">
+                      <input
+                        [id]="'completo-' + reserva.localizador"
+                        type="checkbox"
+                        formControlName="diaCompleto"
+                      />
+                      <label [for]="'completo-' + reserva.localizador">Día completo</label>
+                    </div>
+                    @if (!fechas.controls.diaCompleto.value) {
+                      <div class="campo">
+                        <label [for]="'inicio-' + reserva.localizador">Hora de inicio</label>
+                        <input
+                          [id]="'inicio-' + reserva.localizador"
+                          type="time"
+                          formControlName="horaInicio"
+                        />
+                      </div>
+                      <div class="campo">
+                        <label [for]="'fin-' + reserva.localizador">Hora de fin</label>
+                        <input
+                          [id]="'fin-' + reserva.localizador"
+                          type="time"
+                          formControlName="horaFin"
+                        />
+                      </div>
+                    }
+                  </div>
+                }
+
+                @if (cambio(); as resultado) {
+                  <p class="resumen-cambio">
+                    Precio anterior {{ euros(resultado.totalAnterior) }}, nuevo
+                    {{ euros(resultado.totalNuevo) }}.
+                    <strong>{{ diferencia(resultado) }}</strong>
+                  </p>
+                }
+
+                <div class="acciones">
+                  <button
+                    type="button"
+                    class="boton"
+                    [disabled]="guardandoCambio()"
+                    (click)="calcularCambio(reserva)"
+                  >
+                    {{ guardandoCambio() ? 'Calculando…' : 'Calcular cambio' }}
+                  </button>
+                  @if (cambio()) {
+                    <button
+                      type="button"
+                      class="boton"
+                      [disabled]="guardandoCambio()"
+                      (click)="confirmarCambio(reserva)"
+                    >
+                      Confirmar cambio
+                    </button>
+                  }
+                  <button type="button" class="boton-secundario" (click)="cerrarPaneles()">
+                    Cerrar
+                  </button>
+                </div>
+              </div>
+            }
+
+            @if (cancelando() === reserva.localizador) {
+              <div class="editor">
+                <h3>Cancelar la reserva {{ reserva.localizador }}</h3>
+                <p>
+                  Se liberará el espacio y se avisará por correo. Esta acción no se puede deshacer.
+                </p>
+                <div class="campo">
+                  <label [for]="'motivo-' + reserva.localizador">Motivo (opcional)</label>
+                  <textarea
+                    [id]="'motivo-' + reserva.localizador"
+                    [formControl]="motivo"
+                    rows="2"
+                    maxlength="300"
+                  ></textarea>
+                </div>
+                <div class="acciones">
+                  <button
+                    type="button"
+                    class="boton-peligro"
+                    [disabled]="guardandoCancelacion()"
+                    (click)="confirmarCancelacion(reserva)"
+                  >
+                    {{ guardandoCancelacion() ? 'Cancelando…' : 'Sí, cancelar la reserva' }}
+                  </button>
+                  <button type="button" class="boton-secundario" (click)="cerrarPaneles()">
+                    Volver
+                  </button>
+                </div>
+              </div>
+            }
+          </li>
+        }
+      </ul>
+    }
+  }
+</div>

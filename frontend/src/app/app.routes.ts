@@ -1,3 +1,4 @@
+import { Type } from '@angular/core';
 import { Route, Routes } from '@angular/router';
 import { AccesoDenegado } from './paginas/acceso-denegado/acceso-denegado';
 import { Contacto } from './paginas/contacto/contacto';
@@ -9,6 +10,9 @@ import { Inicio } from './paginas/inicio/inicio';
 import { AvisoLegal } from './paginas/legal/aviso-legal';
 import { Cookies } from './paginas/legal/cookies';
 import { Privacidad } from './paginas/legal/privacidad';
+import { MiPerfil } from './paginas/mi-cuenta/perfil/mi-perfil';
+import { MiPrivacidad } from './paginas/mi-cuenta/privacidad/mi-privacidad';
+import { MisReservas } from './paginas/mi-cuenta/reservas/mis-reservas';
 import { NoEncontrada } from './paginas/no-encontrada/no-encontrada';
 import { Area, AREAS, Panel } from './paginas/panel/panel';
 import { Salas } from './paginas/salas/salas';
@@ -22,20 +26,41 @@ function pendiente(path: string, titulo: string): Route {
   return { path, component: EnConstruccion, title: `${titulo} · ${HOTEL}`, data: { titulo } };
 }
 
+/** Secciones ya implementadas de las zonas privadas; el resto se marcan como «Próximamente». */
+const SECCIONES_IMPLEMENTADAS: Record<string, Type<unknown>> = {
+  '/mi-cuenta/reservas': MisReservas,
+  '/mi-cuenta/perfil': MiPerfil,
+  '/mi-cuenta/privacidad': MiPrivacidad,
+};
+
 /**
  * Zona privada de un rol (RF-03, RF-13): su panel y sus secciones, todas protegidas por el mismo guard.
- * Las secciones son, de momento, las «Próximamente» del panel.
+ * Las secciones aún no implementadas se marcan como «Próximamente» en el panel.
  */
 function zonaPrivada(path: string, area: Area, rol: Rol): Route {
   const config = AREAS[area];
-  const secciones = config.accesos
+  const secciones: Route[] = config.accesos
     .filter((a) => a.ruta.startsWith(`/${path}/`))
-    .map((a) => pendiente(a.ruta.slice(path.length + 2), a.titulo));
+    .map((a) => {
+      const relativa = a.ruta.slice(path.length + 2);
+      const componente = SECCIONES_IMPLEMENTADAS[a.ruta];
+      return componente
+        ? {
+            path: relativa,
+            component: componente,
+            title: `${a.titulo} · ${HOTEL}`,
+            data: { titulo: a.titulo },
+          }
+        : pendiente(relativa, a.titulo);
+    });
   return {
     path,
     canActivate: [conRol(rol)],
     canActivateChild: [conRol(rol)],
-    children: [{ path: '', component: Panel, title: `${config.nombre} · ${HOTEL}`, data: { area } }, ...secciones],
+    children: [
+      { path: '', component: Panel, title: `${config.nombre} · ${HOTEL}`, data: { area } },
+      ...secciones,
+    ],
   };
 }
 
