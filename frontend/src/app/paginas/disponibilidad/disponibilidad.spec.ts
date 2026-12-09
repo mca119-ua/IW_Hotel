@@ -279,6 +279,39 @@ describe('Disponibilidad', () => {
     );
   });
 
+  it('lleva al flujo de reserva con el tipo elegido y la búsqueda intacta', async () => {
+    const { html } = await abrir(
+      `/disponibilidad?tipo=habitacion&entrada=${ENTRADA}&salida=${SALIDA}&huespedes=2`,
+    );
+
+    const reservar = [...html.querySelectorAll<HTMLAnchorElement>('a')].find(
+      (a) => a.textContent?.trim() === 'Reservar',
+    )!;
+    const url = decodeURIComponent(reservar.getAttribute('href')!);
+    expect(url).toContain('/reserva?');
+    expect(url).toContain('tipo=habitacion');
+    expect(url).toContain('tipoHabitacionId=1');
+    expect(url).toContain(`entrada=${ENTRADA}`);
+    expect(url).toContain(`salida=${SALIDA}`);
+    expect(url).toContain('huespedes=2');
+  });
+
+  it('lleva a la reserva de la sala con su id y su franja', async () => {
+    const { html } = await abrir(
+      `/disponibilidad?tipo=sala&fecha=${FECHA_SALA}&horaInicio=09:00&horaFin=13:00&asistentes=30`,
+    );
+
+    const reservar = [...html.querySelectorAll<HTMLAnchorElement>('a')].find(
+      (a) => a.textContent?.trim() === 'Reservar sala',
+    )!;
+    const url = decodeURIComponent(reservar.getAttribute('href')!);
+    expect(url).toContain('/reserva?');
+    expect(url).toContain('tipo=sala');
+    expect(url).toContain('salaId=43');
+    expect(url).toContain(`fecha=${FECHA_SALA}`);
+    expect(url).toContain('horaInicio=09:00');
+  });
+
   it('abre el buscador con la búsqueda actual al editar', async () => {
     const { harness, html } = await abrir(
       `/disponibilidad?tipo=habitacion&entrada=${ENTRADA}&salida=${SALIDA}&huespedes=2`,

@@ -136,7 +136,9 @@
               <div class="precio">
                 <p class="total">{{ euros(opcion.precioTotal) }}</p>
                 <p class="detalle">{{ euros(opcion.precioMedioNoche) }} / noche de media</p>
-                <a class="boton" routerLink="/iniciar-sesion">Reservar</a>
+                <a class="boton" routerLink="/reserva" [queryParams]="reservaHabitacion(opcion)">
+                  Reservar
+                </a>
               </div>
             </article>
           } @empty {
@@ -231,7 +233,9 @@
                 <p class="detalle">
                   {{ euros(opcion.precioHora) }} / hora · {{ datos.horasFacturadas }} h
                 </p>
-                <a class="boton" routerLink="/iniciar-sesion">Reservar sala</a>
+                <a class="boton" routerLink="/reserva" [queryParams]="reservaSala(opcion)">
+                  Reservar sala
+                </a>
               </div>
             </article>
           } @empty {
