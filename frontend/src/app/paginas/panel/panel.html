@@ -2,6 +2,54 @@
 <h1>Hola, {{ usuario()?.nombre }}</h1>
 <p class="subtitulo">Hoy es {{ hoy }}. {{ config().descripcion }}</p>
 
+@if (esCliente()) {
+  <section class="resumen-cliente" aria-labelledby="titulo-resumen">
+    <div class="resumen-cabecera">
+      <h2 id="titulo-resumen">Tu próxima estancia</h2>
+      <a routerLink="/mi-cuenta/reservas">Ver todas mis reservas</a>
+    </div>
+
+    @if (cargandoResumen()) {
+      <p class="resumen-nota" role="status">Cargando tus reservas…</p>
+    } @else if (errorResumen(); as texto) {
+      <p class="resumen-error" role="alert">{{ texto }}</p>
+      <button type="button" class="boton-secundario" (click)="cargarResumen()">Reintentar</button>
+    } @else if (proxima(); as reserva) {
+      <div class="proxima">
+        <p class="proxima-espacio">{{ reserva.espacio.nombre }}</p>
+        <p class="proxima-fechas">{{ fechasProxima(reserva) }}</p>
+        <p class="proxima-localizador">Localizador {{ reserva.localizador }}</p>
+      </div>
+      <dl class="contadores">
+        <div>
+          <dt>Próximas</dt>
+          <dd>{{ resumen()?.futuras?.length ?? 0 }}</dd>
+        </div>
+        <div>
+          <dt>Pasadas</dt>
+          <dd>{{ resumen()?.pasadas?.length ?? 0 }}</dd>
+        </div>
+        <div>
+          <dt>Canceladas</dt>
+          <dd>{{ resumen()?.canceladas?.length ?? 0 }}</dd>
+        </div>
+      </dl>
+    } @else {
+      <p class="resumen-nota">No tienes próximas reservas.</p>
+      <dl class="contadores">
+        <div>
+          <dt>Pasadas</dt>
+          <dd>{{ resumen()?.pasadas?.length ?? 0 }}</dd>
+        </div>
+        <div>
+          <dt>Canceladas</dt>
+          <dd>{{ resumen()?.canceladas?.length ?? 0 }}</dd>
+        </div>
+      </dl>
+    }
+  </section>
+}
+
 <ul class="accesos">
   @for (acceso of config().accesos; track acceso.ruta) {
     <li>
