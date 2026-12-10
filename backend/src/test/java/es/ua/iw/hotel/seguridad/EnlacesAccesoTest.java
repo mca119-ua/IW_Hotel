@@ -94,6 +94,23 @@ class EnlacesAccesoTest {
     }
 
     @Test
+    void restablecerContrasenaSoloAdmiteEnlacesDeRecuperacionYCierraSesiones() {
+        Usuario u = usuario(EstadoUsuario.ACTIVO);
+        enlace("act", TipoToken.ACTIVACION, reloj.instant().plusSeconds(3600), u);
+        TokenAcceso tRec = enlace("rec", TipoToken.RECUPERACION, reloj.instant().plusSeconds(60), u);
+        when(encoder.encode("Nueva2027!")).thenReturn("$2a$nueva");
+
+        assertThatThrownBy(() -> enlaces.restablecerContrasena("act", "Nueva2027!"))
+                .isInstanceOf(EnlacesAcceso.EnlaceNoValidoException.class);
+
+        enlaces.restablecerContrasena("rec", "Nueva2027!");
+
+        assertThat(u.getPasswordHash()).isEqualTo("$2a$nueva");
+        assertThat(tRec.isUsado()).isTrue();
+        verify(sesiones).cerrarTodas(4L);
+    }
+
+    @Test
     void unEnlaceCaducadoUsadoODeUnaCuentaDesactivadaNoVale() {
         Usuario u = usuario(EstadoUsuario.ACTIVO);
         enlace("caducado", TipoToken.RECUPERACION, reloj.instant().minusSeconds(1), u);
@@ -106,6 +123,8 @@ class EnlacesAccesoTest {
         for (String token : new String[] { "caducado", "usado", "desactivada", "inexistente" }) {
             assertThat(enlaces.comprobar(token)).isEmpty();
             assertThatThrownBy(() -> enlaces.elegirContrasena(token, "Imperial2027!"))
+                    .isInstanceOf(EnlacesAcceso.EnlaceNoValidoException.class);
+            assertThatThrownBy(() -> enlaces.restablecerContrasena(token, "Imperial2027!"))
                     .isInstanceOf(EnlacesAcceso.EnlaceNoValidoException.class);
         }
         for (String token : new String[] { "act-caducado", "act-usado", "inexistente" }) {

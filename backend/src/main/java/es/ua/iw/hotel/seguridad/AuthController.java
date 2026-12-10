@@ -17,6 +17,7 @@ import es.ua.iw.hotel.seguridad.dto.EnlaceInfo;
 import es.ua.iw.hotel.seguridad.dto.EnlacePeticion;
 import es.ua.iw.hotel.seguridad.dto.MensajeRespuesta;
 import es.ua.iw.hotel.seguridad.dto.NuevaContrasenaPeticion;
+import es.ua.iw.hotel.seguridad.dto.RecuperarContrasenaPeticion;
 import es.ua.iw.hotel.seguridad.dto.ReenvioActivacionPeticion;
 import es.ua.iw.hotel.seguridad.dto.RegistroPeticion;
 import es.ua.iw.hotel.seguridad.dto.TokenPeticion;
@@ -39,14 +40,16 @@ public class AuthController {
     private final UsuarioRepository usuarios;
     private final EnlacesAcceso enlaces;
     private final RegistroService registro;
+    private final RecuperacionService recuperacion;
 
     public AuthController(TokenService tokens, SesionService sesiones, UsuarioRepository usuarios,
-            EnlacesAcceso enlaces, RegistroService registro) {
+            EnlacesAcceso enlaces, RegistroService registro, RecuperacionService recuperacion) {
         this.tokens = tokens;
         this.sesiones = sesiones;
         this.usuarios = usuarios;
         this.enlaces = enlaces;
         this.registro = registro;
+        this.recuperacion = recuperacion;
     }
 
     @PostMapping("/token")
@@ -97,6 +100,31 @@ public class AuthController {
         registro.reenviarActivacion(peticion.email());
         return ResponseEntity.accepted().body(new MensajeRespuesta(
                 "Si existe una cuenta pendiente de activar con ese correo, te hemos enviado un nuevo enlace."));
+    }
+
+    @PostMapping("/recuperar")
+    @Operation(summary = "Solicitar recuperación de contraseña",
+            description = "Público (CU-17, RNF-07). Si existe una cuenta activa con ese correo, crea un enlace de un "
+                    + "solo uso que caduca en 15 minutos y lo envía por correo. La respuesta es siempre la misma.")
+    @ApiResponse(responseCode = "202", description = "Solicitud recibida (respuesta neutra)")
+    @ApiResponse(responseCode = "400", description = "El correo falta o no tiene un formato válido")
+    public ResponseEntity<MensajeRespuesta> recuperar(@Valid @RequestBody RecuperarContrasenaPeticion peticion) {
+        recuperacion.solicitar(peticion.email());
+        return ResponseEntity.accepted().body(new MensajeRespuesta(
+                "Si existe una cuenta con ese correo, te hemos enviado un enlace para elegir una contraseña nueva."));
+    }
+
+    @PostMapping("/nueva-contrasena")
+    @Operation(summary = "Establecer nueva contraseña con enlace de recuperación",
+            description = "Público (CU-17, RF-31). Comprueba que el enlace de recuperación no ha caducado ni se ha "
+                    + "usado, guarda la contraseña cifrada (BCrypt), marca el enlace como usado y cierra todas las "
+                    + "sesiones abiertas del usuario.")
+    @ApiResponse(responseCode = "204", description = "Contraseña actualizada y sesiones cerradas")
+    @ApiResponse(responseCode = "400", description = "La contraseña no cumple la regla (8-72 caracteres, letra y número)")
+    @ApiResponse(responseCode = "410", description = "El enlace ha caducado, ya se ha usado o no existe")
+    public ResponseEntity<Void> nuevaContrasena(@Valid @RequestBody NuevaContrasenaPeticion peticion) {
+        enlaces.restablecerContrasena(peticion.token(), peticion.password());
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/enlace")

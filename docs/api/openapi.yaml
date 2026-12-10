@@ -1987,6 +1987,65 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/auth/recuperar:
+    post:
+      tags:
+      - Autenticación
+      summary: Solicitar recuperación de contraseña
+      description: "Público (CU-17, RNF-07). Si existe una cuenta activa con ese correo,\
+        \ crea un enlace de un solo uso que caduca en 15 minutos y lo envía por correo.\
+        \ La respuesta es siempre la misma."
+      operationId: recuperar
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RecuperarContrasenaPeticion"
+        required: true
+      responses:
+        "202":
+          description: Solicitud recibida (respuesta neutra)
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/MensajeRespuesta"
+        "400":
+          description: El correo falta o no tiene un formato válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/auth/nueva-contrasena:
+    post:
+      tags:
+      - Autenticación
+      summary: Establecer nueva contraseña con enlace de recuperación
+      description: "Público (CU-17, RF-31). Comprueba que el enlace de recuperació\
+        n no ha caducado ni se ha usado, guarda la contraseña cifrada (BCrypt), marca\
+        \ el enlace como usado y cierra todas las sesiones abiertas del usuario."
+      operationId: nuevaContrasena
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NuevaContrasenaPeticion"
+        required: true
+      responses:
+        "204":
+          description: Contraseña actualizada y sesiones cerradas
+        "400":
+          description: "La contraseña no cumple la regla (8-72 caracteres, letra y\
+            \ número)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "410":
+          description: "El enlace ha caducado, ya se ha usado o no existe"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/auth/logout:
     post:
       tags:
@@ -3730,6 +3789,34 @@ components:
       properties:
         mensaje:
           type: string
+    RecuperarContrasenaPeticion:
+      type: object
+      description: Correo de la cuenta cuya contraseña se quiere recuperar.
+      properties:
+        email:
+          type: string
+          format: email
+          example: lucia.martinez@example.com
+          maxLength: 160
+          minLength: 0
+      required:
+      - email
+    NuevaContrasenaPeticion:
+      type: object
+      description: Contraseña elegida desde un enlace de un solo uso.
+      properties:
+        token:
+          type: string
+          minLength: 1
+        password:
+          type: string
+          description: "Entre 8 y 72 caracteres, con al menos una letra y un número"
+          example: Imperial2027!
+          minLength: 1
+          pattern: "^(?=.*\\p{L})(?=.*\\d).{8,72}$"
+      required:
+      - password
+      - token
     EnlacePeticion:
       type: object
       description: Token del enlace recibido por correo (el parámetro «token» de la
@@ -3759,22 +3846,6 @@ components:
         caducaEn:
           type: string
           format: date-time
-    NuevaContrasenaPeticion:
-      type: object
-      description: Contraseña elegida desde un enlace de un solo uso.
-      properties:
-        token:
-          type: string
-          minLength: 1
-        password:
-          type: string
-          description: "Entre 8 y 72 caracteres, con al menos una letra y un número"
-          example: Imperial2027!
-          minLength: 1
-          pattern: "^(?=.*\\p{L})(?=.*\\d).{8,72}$"
-      required:
-      - password
-      - token
     ReenvioActivacionPeticion:
       type: object
       description: Correo al que reenviar el enlace de activación de la cuenta.

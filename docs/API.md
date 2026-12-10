@@ -168,6 +168,20 @@ Cuerpo `{"token": "…", "password": "Imperial2027!"}`. Responde `204`.
 
 Cuerpo `{"email": "carlos.navarro@example.com"}`. Responde `202` con un mensaje neutro (RNF-07). Solo envía un enlace nuevo (invalidando el anterior) si existe una cuenta en `PENDIENTE_ACTIVACION` con ese correo.
 
+### Recuperación de contraseña olvidada
+
+#### `POST /api/v1/auth/recuperar` — pedir enlace de recuperación
+
+Cuerpo `{"email": "lucia.martinez@example.com"}`. Responde `202` con un mensaje neutro (`{"mensaje": "…"}`), exista o no la cuenta (RNF-07). Si existe una cuenta `ACTIVO` con ese correo, crea un `token_acceso` de tipo `RECUPERACION` (caduca en 15 min, invalidando los anteriores) y envía el enlace `/nueva-contrasena?token=…`.
+
+#### `POST /api/v1/auth/nueva-contrasena` — establecer nueva contraseña
+
+Cuerpo `{"token": "…", "password": "Imperial2027!"}`. Responde `204`.
+
+- Solo admite enlaces de tipo `RECUPERACION` vigentes y sin usar (`410 Gone` si ha caducado o ya se ha usado).
+- Valida la regla de contraseña (8–72 caracteres, al menos una letra y un número; `400` con `errores` si no).
+- Guarda la contraseña cifrada (BCrypt), marca el enlace como usado y **cierra todas las sesiones abiertas** del usuario (sus tokens anteriores pasan a devolver `401`).
+
 ### Enlaces de un solo uso: elegir la contraseña
 
 Las contraseñas nunca se envían por correo (RF-06). El usuario recibe un enlace con un `token` de un solo uso (`/activar?token=…` o `/nueva-contrasena?token=…` en la web) y elige su contraseña con él (CU-17):
@@ -258,6 +272,8 @@ Los errores de validación (`400`) añaden `errores`, con el campo y el motivo d
 | `POST` | `/auth/registro` | 🔓 | Registrar una cuenta nueva de cliente y enviar el enlace de activación |
 | `POST` | `/auth/activar` | 🔓 | Activar la cuenta y elegir la contraseña con el enlace de activación |
 | `POST` | `/auth/activacion/reenviar` | 🔓 | Reenviar el enlace de activación (respuesta neutra) |
+| `POST` | `/auth/recuperar` | 🔓 | Solicitar enlace de recuperación de contraseña (15 min, respuesta neutra) |
+| `POST` | `/auth/nueva-contrasena` | 🔓 | Guardar nueva contraseña con enlace de recuperación y cerrar sesiones |
 | `POST` | `/auth/token` | 🔓 | Iniciar sesión (obtener un token) |
 | `POST` | `/auth/logout` | token | Cerrar sesión |
 | `GET` | `/auth/yo` | token | Usuario de la sesión |
@@ -837,10 +853,10 @@ Para el usuario de la sesión (cualquier rol). Todas las rutas requieren token y
 | RF-30 | El formulario de contacto es público; los mensajes solo los lee el WEBMASTER |
 | RF-41 | Una sala solo ofrece suplementos de ámbito `SALA`, y al reservarla solo se pueden elegir los suyos |
 | RNF-02 | WEBMASTER > RECEPCION > CLIENTE: cada rol tiene los permisos de los inferiores |
-| RNF-07 | Error de acceso genérico y respuestas neutras en registro y reenvío, exista o no el correo |
+| RNF-07 | Error de acceso genérico y respuestas neutras en registro, reenvío y recuperación, exista o no el correo |
 | RNF-09 | Errores con el campo y el motivo, en formato RFC 9457 |
 
-Quedan fuera de esta versión, en los siguientes bloques de la [planificación](Planificacion.md): pago con tarjeta (TPVV), recuperación de contraseña olvidada, reservas desde recepción, bloqueos, usuarios e informes.
+Quedan fuera de esta versión, en los siguientes bloques de la [planificación](Planificacion.md): pago con tarjeta (TPVV), reservas desde recepción, bloqueos, usuarios e informes.
 
 ---
 
