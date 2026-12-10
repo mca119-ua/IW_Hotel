@@ -59,6 +59,78 @@ class AuthControllerTest {
     @MockitoBean
     private EnlacesAcceso enlaces;
 
+    @MockitoBean
+    private RegistroService registro;
+
+    @Test
+    void registroEsPublicoDevuelve202YValidaCamposYPrivacidad() throws Exception {
+        String valido = """
+                {
+                  "nombre": "Carlos",
+                  "apellidos": "Navarro Gómez",
+                  "fechaNacimiento": "1995-04-12",
+                  "nacionalidad": "Española",
+                  "email": "carlos.navarro@example.com",
+                  "telefono": "+34 612 345 678",
+                  "paisResidencia": "España",
+                  "codigoPostal": "03001",
+                  "ciudad": "Alicante",
+                  "privacidad": true
+                }
+                """;
+        mvc.perform(post("/api/v1/auth/registro").contentType(MediaType.APPLICATION_JSON).content(valido))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.mensaje").isNotEmpty());
+        verify(registro).registrar(org.mockito.ArgumentMatchers.any());
+
+        String sinPrivacidadNiDatos = """
+                {
+                  "nombre": "",
+                  "email": "no-es-correo",
+                  "privacidad": false
+                }
+                """;
+        mvc.perform(post("/api/v1/auth/registro").contentType(MediaType.APPLICATION_JSON).content(sinPrivacidadNiDatos))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores[?(@.campo == 'nombre')]").exists())
+                .andExpect(jsonPath("$.errores[?(@.campo == 'email')]").exists())
+                .andExpect(jsonPath("$.errores[?(@.campo == 'privacidad')]").exists());
+    }
+
+    @Test
+    void activarCuentaValidaContrasenaYDevuelve410SiElEnlaceNoVale() throws Exception {
+        mvc.perform(post("/api/v1/auth/activar").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"bueno\",\"password\":\"corta1\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores[?(@.campo == 'password')]").exists());
+
+        mvc.perform(post("/api/v1/auth/activar").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"bueno\",\"password\":\"Imperial2027!\"}"))
+                .andExpect(status().isNoContent());
+        verify(enlaces).activarCuenta("bueno", "Imperial2027!");
+
+        when(enlaces.activarCuenta("caducado", "Imperial2027!"))
+                .thenThrow(new EnlacesAcceso.EnlaceNoValidoException());
+        mvc.perform(post("/api/v1/auth/activar").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"caducado\",\"password\":\"Imperial2027!\"}"))
+                .andExpect(status().isGone())
+                .andExpect(jsonPath("$.detail").isNotEmpty());
+    }
+
+    @Test
+    void reenviarActivacionEsPublicoYValidaCorreo() throws Exception {
+        mvc.perform(post("/api/v1/auth/activacion/reenviar").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"carlos.navarro@example.com\"}"))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.mensaje").isNotEmpty());
+        verify(registro).reenviarActivacion("carlos.navarro@example.com");
+
+        mvc.perform(post("/api/v1/auth/activacion/reenviar").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"mal\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores[?(@.campo == 'email')]").exists());
+    }
+
     @Test
     void comprobarUnEnlaceEsPublicoYSiNoValeDevuelve410() throws Exception {
         Usuario u = EnlacesAccesoTest.usuario(EstadoUsuario.PENDIENTE_ACTIVACION);

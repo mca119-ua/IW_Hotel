@@ -15,8 +15,6 @@ info:
     email: mca119@alu.ua.es
   version: v1
 servers:
-- url: https://hotel-imperial-api.onrender.com
-  description: API publicada
 - url: http://localhost:8080
   description: Desarrollo local
 tags:
@@ -1959,6 +1957,36 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/auth/registro:
+    post:
+      tags:
+      - Autenticación
+      summary: Registrar una cuenta de cliente
+      description: "Público (CU-02, RF-21, RNF-08). Crea la cuenta en PENDIENTE_ACTIVACION\
+        \ y envía al correo un enlace de un solo uso (caduca en 24 h) para elegir\
+        \ la contraseña. Si el correo ya existe, la respuesta es la misma para no\
+        \ revelarlo (RNF-07) y, si la cuenta ya está activa, no se crea nada."
+      operationId: registro
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegistroPeticion"
+        required: true
+      responses:
+        "202":
+          description: Solicitud recibida (respuesta neutra)
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/MensajeRespuesta"
+        "400":
+          description: "Falta algún campo obligatorio, un formato no es válido o no\
+            \ se aceptó la privacidad"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/auth/logout:
     post:
       tags:
@@ -2046,6 +2074,65 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
         "410":
           description: "El enlace ha caducado, ya se ha usado o no existe"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/auth/activar:
+    post:
+      tags:
+      - Autenticación
+      summary: Activar la cuenta con un enlace
+      description: "Público (CU-17, RF-06). Comprueba que el enlace de activación\
+        \ no ha caducado ni se ha usado, guarda la contraseña cifrada (BCrypt), confirma\
+        \ el correo y pasa la cuenta a ACTIVO."
+      operationId: activar
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NuevaContrasenaPeticion"
+        required: true
+      responses:
+        "204":
+          description: Cuenta activada y contraseña guardada
+        "400":
+          description: "La contraseña no cumple la regla (8-72 caracteres, letra y\
+            \ número)"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "410":
+          description: "El enlace ha caducado, ya se ha usado o no existe"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/auth/activacion/reenviar:
+    post:
+      tags:
+      - Autenticación
+      summary: Reenviar el enlace de activación
+      description: Público (CU-17). Envía un nuevo enlace de activación e invalida
+        el anterior si existe una cuenta pendiente con ese correo. La respuesta es
+        siempre la misma (RNF-07).
+      operationId: reenviarActivacion
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReenvioActivacionPeticion"
+        required: true
+      responses:
+        "202":
+          description: Solicitud recibida (respuesta neutra)
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/MensajeRespuesta"
+        "400":
+          description: El correo falta o no tiene un formato válido
           content:
             application/problem+json:
               schema:
@@ -3567,6 +3654,82 @@ components:
           - PENDIENTE_ACTIVACION
           - ACTIVO
           - DESACTIVADO
+    RegistroPeticion:
+      type: object
+      description: Datos para registrar una cuenta nueva de cliente. La contraseña
+        se elige después desde el enlace de activación enviado por correo (RF-06).
+      properties:
+        nombre:
+          type: string
+          example: Carlos
+          maxLength: 80
+          minLength: 0
+        apellidos:
+          type: string
+          example: Navarro Gómez
+          maxLength: 120
+          minLength: 0
+        fechaNacimiento:
+          type: string
+          format: date
+          example: 1995-04-12
+        nacionalidad:
+          type: string
+          example: Española
+          maxLength: 60
+          minLength: 0
+        email:
+          type: string
+          format: email
+          example: carlos.navarro@example.com
+          maxLength: 160
+          minLength: 0
+        telefono:
+          type: string
+          example: +34 612 345 678
+          maxLength: 25
+          minLength: 0
+          pattern: "^\\+?[0-9 ()-]{6,25}$"
+        paisResidencia:
+          type: string
+          example: España
+          maxLength: 60
+          minLength: 0
+        codigoPostal:
+          type: string
+          example: "03001"
+          maxLength: 12
+          minLength: 0
+        ciudad:
+          type: string
+          example: Alicante
+          maxLength: 80
+          minLength: 0
+        privacidad:
+          type: boolean
+          description: Aceptación de la política de privacidad (RNF-08).
+          example: true
+        aceptaBoletin:
+          type: boolean
+          description: "Opcional: recibir ofertas y novedades (RF-32). Desactivado\
+            \ por defecto."
+          example: false
+      required:
+      - apellidos
+      - ciudad
+      - codigoPostal
+      - email
+      - fechaNacimiento
+      - nacionalidad
+      - nombre
+      - paisResidencia
+      - telefono
+    MensajeRespuesta:
+      type: object
+      description: Respuesta neutra que no revela si un correo tiene cuenta (RNF-07).
+      properties:
+        mensaje:
+          type: string
     EnlacePeticion:
       type: object
       description: Token del enlace recibido por correo (el parámetro «token» de la
@@ -3612,6 +3775,18 @@ components:
       required:
       - password
       - token
+    ReenvioActivacionPeticion:
+      type: object
+      description: Correo al que reenviar el enlace de activación de la cuenta.
+      properties:
+        email:
+          type: string
+          format: email
+          example: carlos.navarro@example.com
+          maxLength: 160
+          minLength: 0
+      required:
+      - email
     PerfilPeticion:
       type: object
       description: "Cambios del perfil: solo se modifican los campos que se envían.\

@@ -80,7 +80,21 @@ public class EnlacesAcceso {
      * pendiente; si es un cambio o una recuperacion, cierra todas las sesiones abiertas (CU-17).
      */
     public Usuario elegirContrasena(String token, String password) {
-        EnlaceVigente enlace = comprobar(token).orElseThrow(EnlaceNoValidoException::new);
+        return consumir(token, password, null);
+    }
+
+    /**
+     * Activa una cuenta con un enlace de tipo {@link TipoToken#ACTIVACION}: guarda la contrasena
+     * cifrada (BCrypt), confirma el correo y pasa la cuenta a {@link EstadoUsuario#ACTIVO}.
+     */
+    public Usuario activarCuenta(String token, String password) {
+        return consumir(token, password, TipoToken.ACTIVACION);
+    }
+
+    private Usuario consumir(String token, String password, TipoToken tipoEsperado) {
+        EnlaceVigente enlace = comprobar(token)
+                .filter(e -> tipoEsperado == null || e.token().getTipo() == tipoEsperado)
+                .orElseThrow(EnlaceNoValidoException::new);
         Usuario u = enlace.usuario();
         u.fijarContrasena(encoder.encode(password));
         enlace.token().marcarUsado();

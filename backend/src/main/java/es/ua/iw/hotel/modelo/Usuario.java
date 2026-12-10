@@ -2,6 +2,7 @@ package es.ua.iw.hotel.modelo;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.Locale;
 
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -75,6 +76,27 @@ public class Usuario {
     private Instant creadoEn;
 
     protected Usuario() {
+    }
+
+    /** Crea una cuenta nueva de cliente pendiente de activar mediante enlace (CU-02, RF-21). */
+    public static Usuario nuevoCliente(String nombre, String apellidos, String email, String telefono,
+            LocalDate fechaNacimiento, String nacionalidad, String paisResidencia, String codigoPostal,
+            String ciudad, boolean aceptaBoletin) {
+        Usuario u = new Usuario();
+        u.nombre = nombre.strip();
+        u.apellidos = apellidos.strip();
+        u.email = email.strip().toLowerCase(Locale.ROOT);
+        u.telefono = telefono == null ? null : telefono.strip();
+        u.fechaNacimiento = fechaNacimiento;
+        u.nacionalidad = nacionalidad == null ? null : nacionalidad.strip();
+        u.paisResidencia = paisResidencia == null ? null : paisResidencia.strip();
+        u.codigoPostal = codigoPostal == null ? null : codigoPostal.strip();
+        u.ciudad = ciudad == null ? null : ciudad.strip();
+        u.rol = Rol.CLIENTE;
+        u.estado = EstadoUsuario.PENDIENTE_ACTIVACION;
+        u.emailConfirmado = false;
+        u.aceptaBoletin = aceptaBoletin;
+        return u;
     }
 
     /**

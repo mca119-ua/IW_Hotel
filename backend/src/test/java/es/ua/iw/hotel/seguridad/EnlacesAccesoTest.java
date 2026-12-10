@@ -75,15 +75,41 @@ class EnlacesAccesoTest {
     }
 
     @Test
+    void activarCuentaSoloAdmiteEnlacesDeActivacionYActivaAlCliente() {
+        Usuario u = usuario(EstadoUsuario.PENDIENTE_ACTIVACION);
+        TokenAcceso tAct = enlace("act", TipoToken.ACTIVACION, reloj.instant().plusSeconds(3600), u);
+        enlace("rec", TipoToken.RECUPERACION, reloj.instant().plusSeconds(60), u);
+        when(encoder.encode("Imperial2027!")).thenReturn("$2a$hash");
+
+        assertThatThrownBy(() -> enlaces.activarCuenta("rec", "Imperial2027!"))
+                .isInstanceOf(EnlacesAcceso.EnlaceNoValidoException.class);
+
+        enlaces.activarCuenta("act", "Imperial2027!");
+
+        assertThat(u.getEstado()).isEqualTo(EstadoUsuario.ACTIVO);
+        assertThat(u.isEmailConfirmado()).isTrue();
+        assertThat(u.getPasswordHash()).isEqualTo("$2a$hash");
+        assertThat(tAct.isUsado()).isTrue();
+        verify(sesiones, never()).cerrarTodas(any());
+    }
+
+    @Test
     void unEnlaceCaducadoUsadoODeUnaCuentaDesactivadaNoVale() {
         Usuario u = usuario(EstadoUsuario.ACTIVO);
         enlace("caducado", TipoToken.RECUPERACION, reloj.instant().minusSeconds(1), u);
         enlace("usado", TipoToken.RECUPERACION, reloj.instant().plusSeconds(60), u).marcarUsado();
         enlace("desactivada", TipoToken.RECUPERACION, reloj.instant().plusSeconds(60), usuario(5L, EstadoUsuario.DESACTIVADO));
+        enlace("act-caducado", TipoToken.ACTIVACION, reloj.instant().minusSeconds(1), usuario(6L, EstadoUsuario.PENDIENTE_ACTIVACION));
+        enlace("act-usado", TipoToken.ACTIVACION, reloj.instant().plusSeconds(60), usuario(7L, EstadoUsuario.PENDIENTE_ACTIVACION))
+                .marcarUsado();
 
         for (String token : new String[] { "caducado", "usado", "desactivada", "inexistente" }) {
             assertThat(enlaces.comprobar(token)).isEmpty();
             assertThatThrownBy(() -> enlaces.elegirContrasena(token, "Imperial2027!"))
+                    .isInstanceOf(EnlacesAcceso.EnlaceNoValidoException.class);
+        }
+        for (String token : new String[] { "act-caducado", "act-usado", "inexistente" }) {
+            assertThatThrownBy(() -> enlaces.activarCuenta(token, "Imperial2027!"))
                     .isInstanceOf(EnlacesAcceso.EnlaceNoValidoException.class);
         }
     }
