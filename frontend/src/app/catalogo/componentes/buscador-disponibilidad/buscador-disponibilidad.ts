@@ -29,6 +29,8 @@ export class BuscadorDisponibilidad implements OnInit {
 
   /** Búsqueda con la que se abre el buscador (por ejemplo, al editar desde los resultados). */
   readonly inicial = input<BusquedaDisponibilidad | null>(null);
+  /** Oculta las pestañas y busca solo habitaciones (por ejemplo, en la página de habitaciones). */
+  readonly soloHabitaciones = input(false);
   readonly buscar = output<BusquedaDisponibilidad>();
 
   protected readonly formulario = inject(NonNullableFormBuilder).group({

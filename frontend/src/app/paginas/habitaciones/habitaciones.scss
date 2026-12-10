@@ -1,0 +1,128 @@
+.pagina {
+  padding-block: 2.5rem 3rem;
+}
+
+.intro {
+  max-width: 46rem;
+  margin-bottom: 1.75rem;
+
+  h1 {
+    font-size: clamp(2rem, 5vw, 2.75rem);
+  }
+
+  p {
+    margin: 0;
+    color: var(--color-gris);
+  }
+}
+
+.etiqueta {
+  margin: 0 0 0.35rem;
+  color: var(--color-dorado);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.buscador {
+  margin-bottom: 2rem;
+
+  h2 {
+    margin: 0 0 0.75rem;
+    font-size: 1.25rem;
+  }
+}
+
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem 1.25rem;
+  margin-bottom: 1.75rem;
+  padding: 1rem 1.25rem;
+  border: 1px solid var(--color-borde);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+
+  label {
+    color: var(--color-gris);
+    font-size: 0.8rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+
+  select {
+    min-width: 9rem;
+    padding: 0.55rem 0.65rem;
+    border: 1px solid #a9b0bc;
+    border-radius: 6px;
+    background: #fff;
+    color: var(--color-texto);
+    font: inherit;
+  }
+}
+
+.cuenta {
+  margin: 0 0 0.55rem;
+  color: var(--color-gris);
+
+  strong {
+    color: var(--color-marino);
+    font-size: 1.1rem;
+  }
+}
+
+.limpiar {
+  margin-bottom: 0.55rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-dorado);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rejilla {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: 1.25rem;
+}
+
+.ver {
+  display: block;
+  margin-top: 1rem;
+  text-align: center;
+}
+
+.nota {
+  margin: 1.25rem 0 0;
+  color: var(--color-gris);
+  font-size: 0.85rem;
+}
+
+.vacio {
+  padding: 2.5rem 1.5rem;
+  border: 1px dashed var(--color-borde);
+  border-radius: 12px;
+  background: #fff;
+  text-align: center;
+
+  h2 {
+    font-size: 1.3rem;
+  }
+
+  p {
+    margin: 0 0 1rem;
+    color: var(--color-gris);
+  }
+}

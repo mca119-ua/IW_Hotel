@@ -1,24 +1,26 @@
 <form class="buscador" [formGroup]="formulario" (ngSubmit)="enviar()" novalidate>
-  <div class="pestanas" role="tablist" aria-label="Tipo de espacio">
-    <button
-      type="button"
-      role="tab"
-      [class.activa]="modo() === 'habitacion'"
-      [attr.aria-selected]="modo() === 'habitacion'"
-      (click)="cambiarModo('habitacion')"
-    >
-      Habitación
-    </button>
-    <button
-      type="button"
-      role="tab"
-      [class.activa]="modo() === 'sala'"
-      [attr.aria-selected]="modo() === 'sala'"
-      (click)="cambiarModo('sala')"
-    >
-      Sala
-    </button>
-  </div>
+  @if (!soloHabitaciones()) {
+    <div class="pestanas" role="tablist" aria-label="Tipo de espacio">
+      <button
+        type="button"
+        role="tab"
+        [class.activa]="modo() === 'habitacion'"
+        [attr.aria-selected]="modo() === 'habitacion'"
+        (click)="cambiarModo('habitacion')"
+      >
+        Habitación
+      </button>
+      <button
+        type="button"
+        role="tab"
+        [class.activa]="modo() === 'sala'"
+        [attr.aria-selected]="modo() === 'sala'"
+        (click)="cambiarModo('sala')"
+      >
+        Sala
+      </button>
+    </div>
+  }
 
   @if (modo() === 'habitacion') {
     <div class="campos">

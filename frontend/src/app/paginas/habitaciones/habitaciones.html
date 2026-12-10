@@ -1,0 +1,94 @@
+<div class="contenedor pagina">
+  <header class="intro">
+    <p class="etiqueta">Alojamiento</p>
+    <h1>Habitaciones</h1>
+    <p>Elige el tipo de habitación que prefieras; la habitación concreta se asigna al reservar.</p>
+  </header>
+
+  <section class="buscador" aria-labelledby="titulo-buscador">
+    <h2 id="titulo-buscador">Comprueba disponibilidad</h2>
+    <app-buscador-disponibilidad [soloHabitaciones]="true" (buscar)="buscar($event)" />
+  </section>
+
+  @if (cargando()) {
+    <app-estado-carga texto="Cargando las habitaciones…" />
+  } @else if (error()) {
+    <app-estado-error
+      mensaje="No se han podido cargar las habitaciones. Comprueba tu conexión e inténtalo de nuevo."
+      (reintentar)="cargar()"
+    />
+  } @else {
+    <div class="filtros" role="group" aria-label="Filtros de habitaciones">
+      <div class="campo">
+        <label for="plazas">Plazas</label>
+        <select id="plazas" [value]="filtros().plazasMin ?? ''" (change)="cambiarPlazas($event)">
+          <option value="">Todas</option>
+          @for (plazas of opciones().plazas; track plazas) {
+            <option [value]="plazas">{{ plazas }} o más</option>
+          }
+        </select>
+      </div>
+
+      <div class="campo">
+        <label for="vistas">Vistas</label>
+        <select id="vistas" [value]="filtros().vistas ?? ''" (change)="cambiarVistas($event)">
+          <option value="">Todas</option>
+          @for (vistas of opciones().vistas; track vistas) {
+            <option [value]="vistas">{{ vistas }}</option>
+          }
+        </select>
+      </div>
+
+      <div class="campo">
+        <label for="planta">Planta</label>
+        <select id="planta" [value]="filtros().planta ?? ''" (change)="cambiarPlanta($event)">
+          <option value="">Todas</option>
+          @for (planta of opciones().plantas; track planta) {
+            <option [value]="planta">Planta {{ planta }}</option>
+          }
+        </select>
+      </div>
+
+      <p class="cuenta" aria-live="polite">
+        <strong>{{ resumenes().length }}</strong>
+        {{ resumenes().length === 1 ? 'tipo de habitación' : 'tipos de habitación' }}
+      </p>
+
+      @if (hayFiltros()) {
+        <button type="button" class="limpiar" (click)="limpiarFiltros()">Limpiar filtros</button>
+      }
+    </div>
+
+    @if (resumenes().length > 0) {
+      <div class="rejilla">
+        @for (resumen of resumenes(); track resumen.tipo.id) {
+          <app-tarjeta-espacio
+            [titulo]="resumen.tipo.nombre"
+            [subtitulo]="caracteristicas(resumen)"
+            [descripcion]="resumen.tipo.descripcion"
+            [foto]="resumen.foto"
+            [etiquetas]="[plantasTexto(resumen.plantas)]"
+            [precio]="precio(resumen.tipo)"
+          >
+            <a
+              class="boton ver"
+              [routerLink]="['/habitaciones', resumen.tipo.id]"
+              [attr.aria-label]="'Ver habitación ' + resumen.tipo.nombre"
+            >
+              Ver habitación
+            </a>
+          </app-tarjeta-espacio>
+        }
+      </div>
+      <p class="nota">{{ notaPrecios() }}</p>
+    } @else {
+      <div class="vacio" role="status">
+        <h2>No hay habitaciones con esos filtros</h2>
+        <p>Prueba con menos plazas, otras vistas u otra planta.</p>
+        @if (hayFiltros()) {
+          <button type="button" class="boton" (click)="limpiarFiltros()">Quitar filtros</button>
+        }
+      </div>
+    }
+  }
+</div>

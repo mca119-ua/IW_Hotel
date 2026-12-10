@@ -101,6 +101,22 @@ export function precioDesde(tarifas: Tarifas): number {
   return Math.min(tarifas.baja, tarifas.media, tarifas.alta);
 }
 
+/**
+ * Precio de unas tarifas en una temporada. Sin temporada (una fecha fuera de
+ * todos los periodos), el precio más bajo, para no anunciar uno mayor del real.
+ */
+export function precioEnTemporada(tarifas: Tarifas, nivel: NivelTemporada | null): number {
+  if (!nivel) {
+    return precioDesde(tarifas);
+  }
+  const precios: Record<NivelTemporada, number> = {
+    BAJA: tarifas.baja,
+    MEDIA: tarifas.media,
+    ALTA: tarifas.alta,
+  };
+  return precios[nivel];
+}
+
 /** Nombre legible de una temporada. */
 export function nivelTexto(nivel: NivelTemporada): string {
   return NIVELES[nivel];
