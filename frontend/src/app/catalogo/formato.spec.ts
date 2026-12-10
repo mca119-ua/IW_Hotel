@@ -1,5 +1,6 @@
 import { Temporada } from './catalogo.modelos';
 import {
+  accesoTexto,
   ambitoTexto,
   euros,
   fecha,
@@ -87,5 +88,7 @@ describe('formato', () => {
     expect(nivelTexto('ALTA')).toContain('alta');
     expect(unidadTexto('NOCHE')).toBe('noche');
     expect(ambitoTexto('SALA')).toBe('sala');
+    expect(accesoTexto('PUBLICO')).toBe('Abierto al público');
+    expect(accesoTexto('SOLO_ALOJADOS')).toBe('Solo clientes alojados');
   });
 });

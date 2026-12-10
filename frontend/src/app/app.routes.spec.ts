@@ -40,6 +40,10 @@ describe('Control de acceso por rol', () => {
     expect(await ir('/habitaciones')).toBe('/habitaciones');
   });
 
+  it('las instalaciones se ven sin iniciar sesión', async () => {
+    expect(await ir('/instalaciones')).toBe('/instalaciones');
+  });
+
   it('sin sesión, una zona privada lleva al inicio de sesión y recuerda a dónde se quería ir', async () => {
     expect(await ir('/mi-cuenta')).toBe('/iniciar-sesion?volver=%2Fmi-cuenta');
   });

@@ -7,6 +7,7 @@ desktop.ini
 .idea/
 *.iml
 *.swp
+.vscode/
 
 # Variables de entorno y secretos locales
 .env

@@ -1,0 +1,48 @@
+<div class="contenedor pagina">
+  <header class="intro">
+    <p class="etiqueta">En el hotel</p>
+    <h1>Instalaciones</h1>
+    <p>Un hotel pensado para quedarse y para trabajar.</p>
+  </header>
+
+  @if (cargando()) {
+    <app-estado-carga texto="Cargando las instalaciones…" />
+  } @else if (error()) {
+    <app-estado-error
+      mensaje="No se han podido cargar las instalaciones. Comprueba tu conexión e inténtalo de nuevo."
+      (reintentar)="cargar()"
+    />
+  } @else {
+    <div class="rejilla">
+      @for (instalacion of instalaciones(); track instalacion.id) {
+        <app-tarjeta-espacio
+          [titulo]="instalacion.nombre"
+          [subtitulo]="instalacion.horario"
+          [descripcion]="instalacion.descripcion"
+          [foto]="foto(instalacion)"
+        >
+          <p class="acceso" [class.solo-alojados]="instalacion.acceso === 'SOLO_ALOJADOS'">
+            {{ accesoTexto(instalacion.acceso) }}
+          </p>
+        </app-tarjeta-espacio>
+      }
+
+      <app-tarjeta-espacio
+        class="tarjeta-salas"
+        titulo="Salas de conferencias"
+        subtitulo="Reserva por horas"
+        descripcion="Salas para reuniones, formación y eventos, con cátering y asistentes opcionales."
+      >
+        <a class="boton ver-salas" routerLink="/salas">Ver salas</a>
+      </app-tarjeta-espacio>
+    </div>
+  }
+
+  <section class="banda" aria-labelledby="titulo-banda">
+    <div>
+      <h2 id="titulo-banda">¿Quieres alojarte con nosotros?</h2>
+      <p>Comprueba la disponibilidad para tus fechas, sin necesidad de cuenta.</p>
+    </div>
+    <a class="boton" routerLink="/disponibilidad">Buscar disponibilidad</a>
+  </section>
+</div>
