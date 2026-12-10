@@ -65,6 +65,18 @@ public class Pago {
         this.fecha = fecha;
     }
 
+    static Pago cobrado(Reserva reserva, MetodoPago metodo, BigDecimal importe, Instant fecha) {
+        Pago p = new Pago(reserva, metodo, importe, fecha);
+        p.estado = EstadoPago.PAGADO;
+        return p;
+    }
+
+    /** Marca este pago pendiente como cobrado en la fecha indicada (CU-22, RF-37). */
+    public void marcarPagado(Instant fechaCobro) {
+        this.estado = EstadoPago.PAGADO;
+        this.fecha = fechaCobro;
+    }
+
     /**
      * Al cancelar la reserva: lo cobrado se devuelve por el mismo metodo (RF-25) y lo pendiente
      * ya no se cobrara.
