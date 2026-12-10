@@ -4,9 +4,10 @@ import { BuscadorDisponibilidad } from './buscador-disponibilidad';
 import { BusquedaDisponibilidad, parametrosDeBusqueda } from './buscador-disponibilidad.modelos';
 
 describe('BuscadorDisponibilidad', () => {
-  async function crear() {
+  async function crear(soloHabitaciones = false) {
     await TestBed.configureTestingModule({ imports: [BuscadorDisponibilidad] }).compileComponents();
     const fixture = TestBed.createComponent(BuscadorDisponibilidad);
+    fixture.componentRef.setInput('soloHabitaciones', soloHabitaciones);
     fixture.detectChanges();
     const emitidas: BusquedaDisponibilidad[] = [];
     fixture.componentInstance.buscar.subscribe((busqueda) => emitidas.push(busqueda));
@@ -33,6 +34,16 @@ describe('BuscadorDisponibilidad', () => {
         huespedes: 2,
       },
     ]);
+  });
+
+  it('sin pestañas cuando solo busca habitaciones', async () => {
+    const { el, emitidas, formulario } = await crear(true);
+
+    expect(el.querySelector('[role="tablist"]')).toBeNull();
+    expect(el.querySelector('#entrada')).not.toBeNull();
+
+    formulario.dispatchEvent(new Event('submit'));
+    expect(emitidas[0].modo).toBe('habitacion');
   });
 
   it('no permite una entrada anterior a hoy y explica el error', async () => {

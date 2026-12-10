@@ -9,6 +9,7 @@ import {
   nivelTexto,
   nochesEntre,
   precioDesde,
+  precioEnTemporada,
   rangoFechas,
   sumarDias,
   temporadaDe,
@@ -90,5 +91,14 @@ describe('formato', () => {
     expect(ambitoTexto('SALA')).toBe('sala');
     expect(accesoTexto('PUBLICO')).toBe('Abierto al público');
     expect(accesoTexto('SOLO_ALOJADOS')).toBe('Solo clientes alojados');
+  });
+
+  it('da el precio de la temporada indicada o, sin temporada, el más bajo', () => {
+    const tarifas = { baja: 75, media: 95, alta: 125 };
+
+    expect(precioEnTemporada(tarifas, 'BAJA')).toBe(75);
+    expect(precioEnTemporada(tarifas, 'MEDIA')).toBe(95);
+    expect(precioEnTemporada(tarifas, 'ALTA')).toBe(125);
+    expect(precioEnTemporada(tarifas, null)).toBe(75);
   });
 });

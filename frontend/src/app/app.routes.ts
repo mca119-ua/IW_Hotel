@@ -70,7 +70,12 @@ function zonaPrivada(path: string, area: Area, rol: Rol): Route {
 export const routes: Routes = [
   // ───────────── Web pública: accesible sin iniciar sesión (RF-12) ─────────────
   { path: '', component: Inicio, title: HOTEL },
-  pendiente('habitaciones', 'Habitaciones'),
+  {
+    path: 'habitaciones',
+    loadComponent: () => import('./paginas/habitaciones/habitaciones').then((m) => m.Habitaciones),
+    title: `Habitaciones · ${HOTEL}`,
+  },
+  pendiente('habitaciones/:id', 'Habitación'),
   { path: 'salas', component: Salas, title: `Salas de conferencias · ${HOTEL}` },
   { path: 'instalaciones', component: Instalaciones, title: `Instalaciones · ${HOTEL}` },
   {
