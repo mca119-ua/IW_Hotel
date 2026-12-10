@@ -91,6 +91,14 @@ public class EnlacesAcceso {
         return consumir(token, password, TipoToken.ACTIVACION);
     }
 
+    /**
+     * Cambia la contrasena con un enlace de tipo {@link TipoToken#RECUPERACION}: la guarda cifrada
+     * (BCrypt), gasta el enlace y cierra todas las sesiones abiertas del usuario (CU-17, RF-31).
+     */
+    public Usuario restablecerContrasena(String token, String password) {
+        return consumir(token, password, TipoToken.RECUPERACION);
+    }
+
     private Usuario consumir(String token, String password, TipoToken tipoEsperado) {
         EnlaceVigente enlace = comprobar(token)
                 .filter(e -> tipoEsperado == null || e.token().getTipo() == tipoEsperado)

@@ -58,9 +58,10 @@ public class SeguridadConfig {
                         .requestMatchers("/v3/api-docs", "/v3/api-docs.yaml", "/v3/api-docs.yaml/**", "/v3/api-docs/**", "/swagger-ui/**",
                                 "/swagger-ui.html").permitAll()
                         .requestMatchers("/actuator/health/**", "/actuator/info", "/api/hola", "/error").permitAll()
-                        // Registro, activacion, inicio de sesion y elegir la contrasena con un enlace del correo: sin sesion
+                        // Registro, activacion, recuperacion, inicio de sesion y enlaces del correo: sin sesion
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/token", "/api/v1/auth/registro",
                                 "/api/v1/auth/activar", "/api/v1/auth/activacion/reenviar",
+                                "/api/v1/auth/recuperar", "/api/v1/auth/nueva-contrasena",
                                 "/api/v1/auth/enlace", "/api/v1/auth/contrasena").permitAll()
                         .requestMatchers("/api/v1/auth/**").authenticated()
                         // El formulario de contacto es publico; leer los mensajes, solo el webmaster (RF-30).

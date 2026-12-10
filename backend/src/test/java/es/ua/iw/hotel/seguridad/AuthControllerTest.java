@@ -62,6 +62,43 @@ class AuthControllerTest {
     @MockitoBean
     private RegistroService registro;
 
+    @MockitoBean
+    private RecuperacionService recuperacion;
+
+    @Test
+    void recuperarContrasenaEsPublicoDevuelve202YValidaCorreo() throws Exception {
+        mvc.perform(post("/api/v1/auth/recuperar").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"lucia.martinez@example.com\"}"))
+                .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.mensaje").isNotEmpty());
+        verify(recuperacion).solicitar("lucia.martinez@example.com");
+
+        mvc.perform(post("/api/v1/auth/recuperar").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"email\":\"invalido\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores[?(@.campo == 'email')]").exists());
+    }
+
+    @Test
+    void nuevaContrasenaValidaReglaYDevuelve410SiElEnlaceNoVale() throws Exception {
+        mvc.perform(post("/api/v1/auth/nueva-contrasena").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"rec\",\"password\":\"corta1\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errores[?(@.campo == 'password')]").exists());
+
+        mvc.perform(post("/api/v1/auth/nueva-contrasena").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"rec\",\"password\":\"Imperial2027!\"}"))
+                .andExpect(status().isNoContent());
+        verify(enlaces).restablecerContrasena("rec", "Imperial2027!");
+
+        when(enlaces.restablecerContrasena("caducado", "Imperial2027!"))
+                .thenThrow(new EnlacesAcceso.EnlaceNoValidoException());
+        mvc.perform(post("/api/v1/auth/nueva-contrasena").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"token\":\"caducado\",\"password\":\"Imperial2027!\"}"))
+                .andExpect(status().isGone())
+                .andExpect(jsonPath("$.detail").isNotEmpty());
+    }
+
     @Test
     void registroEsPublicoDevuelve202YValidaCamposYPrivacidad() throws Exception {
         String valido = """
