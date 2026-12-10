@@ -1,0 +1,250 @@
+<div class="registro-pagina">
+  <div class="imagen" aria-hidden="true">
+    <p class="lema">Bienvenido al<br />Hotel Imperial.</p>
+    <p>Crea tu cuenta para reservar en segundos y gestionar tus estancias.</p>
+  </div>
+
+  <section class="panel" aria-labelledby="titulo-registro">
+    @if (correoRegistrado(); as correo) {
+      <div class="confirmacion" role="status">
+        <p class="etiqueta-estado">Paso final · Activación pendiente</p>
+        <h1 id="titulo-registro">Revisa tu correo</h1>
+        <p class="subtitulo">
+          Hemos enviado un enlace de un solo uso a <strong>{{ correo }}</strong> para que actives tu cuenta y elijas tu
+          contraseña.
+        </p>
+        <p class="detalle">
+          El enlace caduca en <strong>24 horas</strong>. Si no lo ves en tu bandeja de entrada, revisa la carpeta de
+          correo no deseado.
+        </p>
+
+        @if (avisoReenvio(); as texto) {
+          <p class="aviso" role="status">{{ texto }}</p>
+        }
+
+        @if (errorReenvio(); as texto) {
+          <div class="error" role="alert"><span aria-hidden="true">⚠</span> {{ texto }}</div>
+        }
+
+        <div class="acciones-confirmacion">
+          <button type="button" class="enviar" [disabled]="reenviando()" (click)="reenviarEnlace()">
+            {{ reenviando() ? 'Reenviando…' : 'Reenviar enlace' }}
+          </button>
+          <button type="button" class="secundario" (click)="corregirCorreo()">Corregir correo</button>
+        </div>
+
+        <p class="pie-enlace">
+          ¿Ya has activado tu cuenta? <a routerLink="/iniciar-sesion">Iniciar sesión</a>
+        </p>
+      </div>
+    } @else {
+      <h1 id="titulo-registro">Crear una cuenta</h1>
+      <p class="subtitulo">Completa tus datos. Te enviaremos un enlace al correo para elegir tu contraseña.</p>
+
+      @if (error(); as texto) {
+        <div #cajaError class="error" role="alert" tabindex="-1">
+          <span aria-hidden="true">⚠</span> {{ texto }}
+        </div>
+      }
+
+      <form [formGroup]="formulario" (ngSubmit)="registrar()" novalidate>
+        <div class="doble">
+          <div class="campo">
+            <label for="nombre">Nombre <span class="obligatorio" aria-hidden="true">*</span></label>
+            <input
+              id="nombre"
+              type="text"
+              formControlName="nombre"
+              autocomplete="given-name"
+              maxlength="80"
+              required
+              [attr.aria-invalid]="invalido('nombre')"
+              [attr.aria-describedby]="invalido('nombre') ? 'nombre-error' : null"
+            />
+            @if (mensajeCampo('nombre'); as msg) {
+              <p id="nombre-error" class="mensaje-campo">{{ msg }}</p>
+            }
+          </div>
+
+          <div class="campo">
+            <label for="apellidos">Apellidos <span class="obligatorio" aria-hidden="true">*</span></label>
+            <input
+              id="apellidos"
+              type="text"
+              formControlName="apellidos"
+              autocomplete="family-name"
+              maxlength="120"
+              required
+              [attr.aria-invalid]="invalido('apellidos')"
+              [attr.aria-describedby]="invalido('apellidos') ? 'apellidos-error' : null"
+            />
+            @if (mensajeCampo('apellidos'); as msg) {
+              <p id="apellidos-error" class="mensaje-campo">{{ msg }}</p>
+            }
+          </div>
+        </div>
+
+        <div class="doble">
+          <div class="campo">
+            <label for="fechaNacimiento">Fecha de nacimiento <span class="obligatorio" aria-hidden="true">*</span></label>
+            <input
+              id="fechaNacimiento"
+              type="date"
+              formControlName="fechaNacimiento"
+              autocomplete="bday"
+              [max]="fechaMaxima"
+              required
+              [attr.aria-invalid]="invalido('fechaNacimiento')"
+              [attr.aria-describedby]="invalido('fechaNacimiento') ? 'fechaNacimiento-error' : null"
+            />
+            @if (mensajeCampo('fechaNacimiento'); as msg) {
+              <p id="fechaNacimiento-error" class="mensaje-campo">{{ msg }}</p>
+            }
+          </div>
+
+          <div class="campo">
+            <label for="nacionalidad">Nacionalidad <span class="obligatorio" aria-hidden="true">*</span></label>
+            <input
+              id="nacionalidad"
+              type="text"
+              formControlName="nacionalidad"
+              maxlength="60"
+              placeholder="Ej. Española"
+              required
+              [attr.aria-invalid]="invalido('nacionalidad')"
+              [attr.aria-describedby]="invalido('nacionalidad') ? 'nacionalidad-error' : null"
+            />
+            @if (mensajeCampo('nacionalidad'); as msg) {
+              <p id="nacionalidad-error" class="mensaje-campo">{{ msg }}</p>
+            }
+          </div>
+        </div>
+
+        <div class="doble">
+          <div class="campo">
+            <label for="email">Correo electrónico <span class="obligatorio" aria-hidden="true">*</span></label>
+            <input
+              #campoEmail
+              id="email"
+              type="email"
+              formControlName="email"
+              autocomplete="email"
+              maxlength="160"
+              placeholder="nombre@dominio.com"
+              required
+              [attr.aria-invalid]="invalido('email')"
+              [attr.aria-describedby]="invalido('email') ? 'email-error' : null"
+            />
+            @if (mensajeCampo('email'); as msg) {
+              <p id="email-error" class="mensaje-campo">{{ msg }}</p>
+            }
+          </div>
+
+          <div class="campo">
+            <label for="telefono">Teléfono <span class="obligatorio" aria-hidden="true">*</span></label>
+            <input
+              id="telefono"
+              type="tel"
+              formControlName="telefono"
+              autocomplete="tel"
+              maxlength="25"
+              placeholder="+34 612 345 678"
+              required
+              [attr.aria-invalid]="invalido('telefono')"
+              [attr.aria-describedby]="invalido('telefono') ? 'telefono-error' : null"
+            />
+            @if (mensajeCampo('telefono'); as msg) {
+              <p id="telefono-error" class="mensaje-campo">{{ msg }}</p>
+            }
+          </div>
+        </div>
+
+        <div class="triple">
+          <div class="campo">
+            <label for="paisResidencia">País de residencia <span class="obligatorio" aria-hidden="true">*</span></label>
+            <input
+              id="paisResidencia"
+              type="text"
+              formControlName="paisResidencia"
+              autocomplete="country-name"
+              maxlength="60"
+              placeholder="Ej. España"
+              required
+              [attr.aria-invalid]="invalido('paisResidencia')"
+              [attr.aria-describedby]="invalido('paisResidencia') ? 'paisResidencia-error' : null"
+            />
+            @if (mensajeCampo('paisResidencia'); as msg) {
+              <p id="paisResidencia-error" class="mensaje-campo">{{ msg }}</p>
+            }
+          </div>
+
+          <div class="campo">
+            <label for="codigoPostal">Código postal <span class="obligatorio" aria-hidden="true">*</span></label>
+            <input
+              id="codigoPostal"
+              type="text"
+              formControlName="codigoPostal"
+              autocomplete="postal-code"
+              maxlength="12"
+              placeholder="03001"
+              required
+              [attr.aria-invalid]="invalido('codigoPostal')"
+              [attr.aria-describedby]="invalido('codigoPostal') ? 'codigoPostal-error' : null"
+            />
+            @if (mensajeCampo('codigoPostal'); as msg) {
+              <p id="codigoPostal-error" class="mensaje-campo">{{ msg }}</p>
+            }
+          </div>
+
+          <div class="campo">
+            <label for="ciudad">Ciudad <span class="obligatorio" aria-hidden="true">*</span></label>
+            <input
+              id="ciudad"
+              type="text"
+              formControlName="ciudad"
+              autocomplete="address-level2"
+              maxlength="80"
+              placeholder="Alicante"
+              required
+              [attr.aria-invalid]="invalido('ciudad')"
+              [attr.aria-describedby]="invalido('ciudad') ? 'ciudad-error' : null"
+            />
+            @if (mensajeCampo('ciudad'); as msg) {
+              <p id="ciudad-error" class="mensaje-campo">{{ msg }}</p>
+            }
+          </div>
+        </div>
+
+        <div class="casillas">
+          <label class="casilla">
+            <input type="checkbox" formControlName="aceptaBoletin" />
+            <span>Quiero recibir ofertas y novedades del Hotel Imperial (opcional).</span>
+          </label>
+
+          <label class="casilla">
+            <input
+              id="privacidad"
+              type="checkbox"
+              formControlName="privacidad"
+              [attr.aria-invalid]="invalido('privacidad')"
+              [attr.aria-describedby]="invalido('privacidad') ? 'privacidad-error' : null"
+            />
+            <span>
+              He leído y acepto la <a routerLink="/privacidad">política de privacidad</a>.
+              <span class="obligatorio" aria-hidden="true">*</span>
+            </span>
+          </label>
+          @if (mensajeCampo('privacidad'); as msg) {
+            <p id="privacidad-error" class="mensaje-campo">{{ msg }}</p>
+          }
+        </div>
+
+        <button type="submit" class="enviar" [disabled]="enviando()">
+          {{ enviando() ? 'Creando cuenta…' : 'Crear cuenta' }}
+        </button>
+      </form>
+
+      <p class="pie-enlace">¿Ya tienes cuenta? <a routerLink="/iniciar-sesion">Iniciar sesión</a></p>
+    }
+  </section>
+</div>
