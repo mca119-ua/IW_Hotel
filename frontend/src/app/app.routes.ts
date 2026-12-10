@@ -6,6 +6,7 @@ import { EnConstruccion } from './paginas/en-construccion/en-construccion';
 import { Estado } from './paginas/estado/estado';
 import { IniciarSesion } from './paginas/iniciar-sesion/iniciar-sesion';
 import { Inicio } from './paginas/inicio/inicio';
+import { Instalaciones } from './paginas/instalaciones/instalaciones';
 import { AvisoLegal } from './paginas/legal/aviso-legal';
 import { Cookies } from './paginas/legal/cookies';
 import { Privacidad } from './paginas/legal/privacidad';
@@ -68,7 +69,7 @@ export const routes: Routes = [
   { path: '', component: Inicio, title: HOTEL },
   pendiente('habitaciones', 'Habitaciones'),
   { path: 'salas', component: Salas, title: `Salas de conferencias · ${HOTEL}` },
-  pendiente('instalaciones', 'Instalaciones'),
+  { path: 'instalaciones', component: Instalaciones, title: `Instalaciones · ${HOTEL}` },
   {
     path: 'disponibilidad',
     loadComponent: () =>

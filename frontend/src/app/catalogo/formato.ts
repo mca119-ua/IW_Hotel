@@ -1,4 +1,12 @@
-import { Ambito, Foto, NivelTemporada, Tarifas, Temporada, Unidad } from './catalogo.modelos';
+import {
+  AccesoInstalacion,
+  Ambito,
+  Foto,
+  NivelTemporada,
+  Tarifas,
+  Temporada,
+  Unidad,
+} from './catalogo.modelos';
 
 /** Foto provisional que usa la web cuando un espacio no tiene fotos. */
 export const FOTO_POR_DEFECTO = 'img/sin-foto.svg';
@@ -15,6 +23,10 @@ const NIVELES: Record<NivelTemporada, string> = {
 
 const UNIDADES: Record<Unidad, string> = { NOCHE: 'noche', PERSONA: 'persona', HORA: 'hora' };
 const AMBITOS: Record<Ambito, string> = { HABITACION: 'habitación', SALA: 'sala' };
+const ACCESOS: Record<AccesoInstalacion, string> = {
+  PUBLICO: 'Abierto al público',
+  SOLO_ALOJADOS: 'Solo clientes alojados',
+};
 
 /** Precio en euros, p. ej. «95,00 €». */
 export function euros(valor: number): string {
@@ -97,6 +109,11 @@ export function nivelTexto(nivel: NivelTemporada): string {
 /** Nombre legible de una unidad de cobro («noche», «persona», «hora»). */
 export function unidadTexto(unidad: Unidad): string {
   return UNIDADES[unidad];
+}
+
+/** A quién va dirigida una instalación («Abierto al público», «Solo clientes alojados»). */
+export function accesoTexto(acceso: AccesoInstalacion): string {
+  return ACCESOS[acceso];
 }
 
 /** Nombre legible del ámbito de un suplemento. */
