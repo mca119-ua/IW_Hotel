@@ -1,0 +1,187 @@
+// Estilos comunes de las páginas de recepción. Cada página lo incluye con
+// `@use '../recepcion';` (Angular encapsula los estilos por componente).
+
+.pagina {
+  padding-block: 1.75rem 3rem;
+}
+
+.cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0.75rem 1.5rem;
+  margin-bottom: 1.25rem;
+
+  h1 {
+    margin: 0;
+    font-size: clamp(1.8rem, 4vw, 2.3rem);
+  }
+
+  p {
+    margin: 0.25rem 0 0;
+    color: var(--color-gris);
+  }
+}
+
+.tarjeta {
+  padding: 1.25rem;
+  border: 1px solid var(--color-borde);
+  border-radius: 12px;
+  background: #fff;
+
+  h2 {
+    margin: 0 0 0.75rem;
+    font-size: 1.2rem;
+  }
+}
+
+.tabla-envoltorio {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.92rem;
+
+  th,
+  td {
+    padding: 0.55rem 0.5rem;
+    border-bottom: 1px solid var(--color-gris-claro);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  thead th {
+    color: var(--color-gris);
+    font-size: 0.75rem;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .num {
+    text-align: right;
+    white-space: nowrap;
+  }
+}
+
+.insignia {
+  display: inline-block;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  background: var(--color-gris-claro);
+  color: var(--color-marino);
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+
+  &.ok {
+    background: #e3f1ea;
+    color: var(--color-exito);
+  }
+
+  &.aviso {
+    background: var(--color-dorado-claro);
+    color: #6b5212;
+  }
+
+  &.mal {
+    background: #fbe9e7;
+    color: var(--color-error);
+  }
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+
+  label {
+    color: var(--color-gris);
+    font-size: 0.78rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+
+  input,
+  select,
+  textarea {
+    min-width: 0;
+    padding: 0.5rem 0.6rem;
+    border: 1px solid #a9b0bc;
+    border-radius: 6px;
+    background: #fff;
+    color: var(--color-texto);
+    font: inherit;
+
+    &[aria-invalid='true'] {
+      border-color: var(--color-error);
+    }
+  }
+}
+
+.mensaje-campo {
+  margin: 0;
+  color: var(--color-error);
+  font-size: 0.85rem;
+}
+
+.boton {
+  border-width: 0;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+.secundario {
+  padding: 0.5rem 1rem;
+  border: 1px solid var(--color-borde);
+  border-radius: 4px;
+  background: #fff;
+  color: var(--color-marino);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+
+  &.peligro {
+    border-color: var(--color-error);
+    color: var(--color-error);
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
+}
+
+.exito {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  background: #e3f1ea;
+  color: #1d5a40;
+}
+
+.vacio {
+  margin: 0;
+  padding: 1rem 0;
+  color: var(--color-gris);
+}
+
+.visualmente-oculto {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

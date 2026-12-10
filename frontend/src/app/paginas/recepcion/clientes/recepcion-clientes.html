@@ -1,0 +1,282 @@
+<div class="contenedor pagina">
+  <app-nav-recepcion />
+
+  <header class="cabecera">
+    <div>
+      <h1>Clientes</h1>
+      <p>
+        Huéspedes de hoy, directorio y cobros pendientes. Los datos de contacto solo los ve el
+        personal.
+      </p>
+    </div>
+    <a class="boton" routerLink="/recepcion/reservas/nueva">+ Nueva reserva</a>
+  </header>
+
+  <div class="pestanas" role="tablist" aria-label="Listados de clientes">
+    <button
+      type="button"
+      role="tab"
+      [attr.aria-selected]="pestana() === 'alojados'"
+      [class.activa]="pestana() === 'alojados'"
+      (click)="elegir('alojados')"
+    >
+      Alojados hoy
+    </button>
+    <button
+      type="button"
+      role="tab"
+      [attr.aria-selected]="pestana() === 'directorio'"
+      [class.activa]="pestana() === 'directorio'"
+      (click)="elegir('directorio')"
+    >
+      Todos los clientes
+    </button>
+    <button
+      type="button"
+      role="tab"
+      [attr.aria-selected]="pestana() === 'pendientes'"
+      [class.activa]="pestana() === 'pendientes'"
+      (click)="elegir('pendientes')"
+    >
+      Pagos pendientes
+    </button>
+  </div>
+
+  @if (exito(); as texto) {
+    <p class="exito" role="status">{{ texto }}</p>
+  }
+
+  @if (pestana() === 'directorio') {
+    <form class="buscar" role="search" (submit)="buscarClientes($event)">
+      <label for="buscar-cliente" class="visualmente-oculto">Buscar clientes</label>
+      <input
+        id="buscar-cliente"
+        type="search"
+        placeholder="Nombre, correo o teléfono"
+        [value]="buscar()"
+        (input)="escribirBusqueda($event)"
+      />
+      <button type="submit" class="secundario">Buscar</button>
+    </form>
+  }
+
+  @if (cargando()) {
+    <app-estado-carga texto="Cargando clientes…" />
+  } @else if (error()) {
+    <app-estado-error
+      mensaje="No se han podido cargar los clientes. Comprueba tu conexión e inténtalo de nuevo."
+      (reintentar)="cargar()"
+    />
+  } @else {
+    @switch (pestana()) {
+      @case ('alojados') {
+        <section class="tarjeta" aria-label="Clientes alojados hoy">
+          @if (alojados().length > 0) {
+            <p class="cuenta">
+              {{ alojados().length }}
+              {{ alojados().length === 1 ? 'cliente alojado' : 'clientes alojados' }}
+            </p>
+            <div class="tabla-envoltorio">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Cliente</th>
+                    <th scope="col">Espacio y fechas</th>
+                    <th scope="col">Estancia</th>
+                    <th scope="col" class="num">Pendiente</th>
+                    <th scope="col"><span class="visualmente-oculto">Acciones</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (a of alojados(); track a.cliente.id) {
+                    <tr>
+                      <td>
+                        {{ nombreCompleto(a.cliente) }}
+                        @if (a.cliente.telefono) {
+                          <br /><small>{{ a.cliente.telefono }}</small>
+                        }
+                      </td>
+                      <td>
+                        @for (r of a.reservasActivas; track r.reserva.localizador) {
+                          <div>
+                            {{ espacioTexto(r.reserva) }} ·
+                            <small>{{ fechasTexto(r.reserva) }}</small>
+                          </div>
+                        }
+                      </td>
+                      <td>
+                        @for (r of a.reservasActivas; track r.reserva.localizador) {
+                          <span class="insignia" [class.ok]="estancia(r.reserva) === 'En estancia'">
+                            {{ estancia(r.reserva) }}
+                          </span>
+                        }
+                      </td>
+                      <td class="num">
+                        @if (a.importePendienteTotal > 0) {
+                          <span class="insignia aviso">{{ euros(a.importePendienteTotal) }}</span>
+                        } @else {
+                          <span class="insignia ok">Pagado</span>
+                        }
+                      </td>
+                      <td>
+                        @for (r of a.reservasActivas; track r.reserva.localizador) {
+                          <a
+                            class="secundario"
+                            [routerLink]="['/recepcion/reservas', r.reserva.localizador]"
+                          >
+                            Ver reserva
+                          </a>
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <p class="vacio">No hay clientes alojados hoy.</p>
+          }
+        </section>
+      }
+
+      @case ('directorio') {
+        <section class="tarjeta" aria-label="Directorio de clientes">
+          @if (directorio().length > 0) {
+            <p class="cuenta">
+              {{ directorio().length }} {{ directorio().length === 1 ? 'cliente' : 'clientes' }}
+            </p>
+            <div class="tabla-envoltorio">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Cliente</th>
+                    <th scope="col">Contacto</th>
+                    <th scope="col">Cuenta</th>
+                    <th scope="col" class="num">Reservas</th>
+                    <th scope="col" class="num">Pendiente</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (c of directorio(); track c.id) {
+                    <tr>
+                      <td>
+                        {{ nombreCompleto(c) }}
+                        @if (c.ciudad) {
+                          <br /><small>{{ c.ciudad }}</small>
+                        }
+                      </td>
+                      <td>
+                        {{ c.email }}
+                        @if (c.telefono) {
+                          <br /><small>{{ c.telefono }}</small>
+                        }
+                      </td>
+                      <td>
+                        <span
+                          class="insignia"
+                          [class.ok]="c.estado === 'ACTIVO'"
+                          [class.aviso]="c.estado !== 'ACTIVO'"
+                        >
+                          {{
+                            c.estado === 'ACTIVO'
+                              ? 'Activa'
+                              : c.estado === 'PENDIENTE_ACTIVACION'
+                                ? 'Sin activar'
+                                : 'Desactivada'
+                          }}
+                        </span>
+                      </td>
+                      <td class="num">{{ c.totalReservas }}</td>
+                      <td class="num">
+                        {{ c.importePendiente > 0 ? euros(c.importePendiente) : '—' }}
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <p class="vacio">No hay clientes que coincidan con la búsqueda.</p>
+          }
+        </section>
+      }
+
+      @case ('pendientes') {
+        <section class="tarjeta" aria-label="Pagos pendientes">
+          @if (pendientes().length > 0) {
+            <p class="cuenta">
+              {{ pendientes().length }}
+              {{
+                pendientes().length === 1
+                  ? 'reserva con pago pendiente'
+                  : 'reservas con pago pendiente'
+              }}
+            </p>
+            <div class="tabla-envoltorio">
+              <table>
+                <thead>
+                  <tr>
+                    <th scope="col">Localizador</th>
+                    <th scope="col">Cliente</th>
+                    <th scope="col">Espacio y fechas</th>
+                    <th scope="col" class="num">Pendiente</th>
+                    <th scope="col"><span class="visualmente-oculto">Cobro</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (r of pendientes(); track r.reserva.localizador) {
+                    <tr>
+                      <td>
+                        <a [routerLink]="['/recepcion/reservas', r.reserva.localizador]">{{
+                          r.reserva.localizador
+                        }}</a>
+                      </td>
+                      <td>{{ nombreCompleto(r.cliente) }}</td>
+                      <td>
+                        {{ espacioTexto(r.reserva) }}<br /><small>{{
+                          fechasTexto(r.reserva)
+                        }}</small>
+                      </td>
+                      <td class="num">{{ euros(r.importePendiente) }}</td>
+                      <td>
+                        <div class="cobro">
+                          @if (cobrando() === r.reserva.localizador) {
+                            <span>¿Cobrar {{ euros(r.importePendiente) }}?</span>
+                            <button
+                              type="button"
+                              class="boton"
+                              [disabled]="enviando()"
+                              (click)="confirmarCobro(r)"
+                            >
+                              Confirmar
+                            </button>
+                            <button type="button" class="secundario" (click)="cancelarCobro()">
+                              No
+                            </button>
+                            @if (errorCobro(); as texto) {
+                              <p class="mensaje-campo" role="alert">{{ texto }}</p>
+                            }
+                          } @else {
+                            <button
+                              type="button"
+                              class="secundario"
+                              (click)="pedirCobro(r.reserva.localizador)"
+                            >
+                              Registrar cobro
+                            </button>
+                          }
+                        </div>
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          } @else {
+            <p class="vacio">No hay pagos pendientes.</p>
+          }
+        </section>
+      }
+    }
+  }
+</div>

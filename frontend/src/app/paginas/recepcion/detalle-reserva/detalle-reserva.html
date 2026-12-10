@@ -1,0 +1,303 @@
+<div class="contenedor pagina">
+  <app-nav-recepcion />
+
+  <p class="volver"><a routerLink="/recepcion/reservas">← Volver a reservas</a></p>
+
+  @if (cargando() && !datos()) {
+    <app-estado-carga texto="Cargando la reserva…" />
+  } @else if (error()) {
+    <app-estado-error
+      mensaje="No se ha podido cargar la reserva. Comprueba tu conexión e inténtalo de nuevo."
+      (reintentar)="cargar()"
+    />
+  } @else if (noEncontrada()) {
+    <div class="tarjeta" role="status">
+      <h1>Reserva no encontrada</h1>
+      <p class="vacio">No hay ninguna reserva con el localizador {{ localizador() }}.</p>
+      <a class="boton" routerLink="/recepcion/reservas">Buscar reservas</a>
+    </div>
+  } @else if (datos(); as d) {
+    <header class="cabecera">
+      <div>
+        <h1>Reserva {{ d.reserva.localizador }}</h1>
+        <p class="estados">
+          <span
+            class="insignia"
+            [class.ok]="d.reserva.estado === 'CONFIRMADA'"
+            [class.mal]="d.reserva.estado === 'CANCELADA'"
+            [class.aviso]="d.reserva.estado === 'PENDIENTE_PAGO'"
+          >
+            {{ estadoTexto(d.reserva.estado) }}
+          </span>
+          <span class="insignia" [class.aviso]="activa() && d.importePendiente > 0">{{
+            pago()
+          }}</span>
+        </p>
+      </div>
+      @if (activa()) {
+        <div class="acciones">
+          <button type="button" class="secundario" (click)="abrir('modificar')">
+            Modificar fechas
+          </button>
+          @if (d.importePendiente > 0) {
+            <button type="button" class="secundario" (click)="abrir('cobrar')">
+              Registrar cobro
+            </button>
+          }
+          <button type="button" class="secundario peligro" (click)="abrir('cancelar')">
+            Cancelar reserva
+          </button>
+        </div>
+      }
+    </header>
+
+    @if (exito(); as texto) {
+      <p class="exito" role="status">{{ texto }}</p>
+    }
+
+    @switch (accion()) {
+      @case ('modificar') {
+        <section class="tarjeta accion" aria-labelledby="titulo-modificar">
+          <h2 id="titulo-modificar">Modificar fechas</h2>
+          <div class="campos">
+            @if (esHabitacion()) {
+              <div class="campo">
+                <label for="mod-entrada">Entrada</label>
+                <input
+                  id="mod-entrada"
+                  type="date"
+                  [value]="entrada()"
+                  (change)="cambiarEntrada(valor($event))"
+                />
+              </div>
+              <div class="campo">
+                <label for="mod-salida">Salida</label>
+                <input
+                  id="mod-salida"
+                  type="date"
+                  [min]="entrada()"
+                  [value]="salida()"
+                  (change)="cambiarFechaModificacion('salida', valor($event))"
+                />
+              </div>
+            } @else {
+              <div class="campo">
+                <label for="mod-fecha">Fecha</label>
+                <input
+                  id="mod-fecha"
+                  type="date"
+                  [value]="fechaSala()"
+                  (change)="cambiarFechaModificacion('fechaSala', valor($event))"
+                />
+              </div>
+              @if (!diaCompleto()) {
+                <div class="campo">
+                  <label for="mod-inicio">Desde</label>
+                  <input
+                    id="mod-inicio"
+                    type="time"
+                    step="3600"
+                    [value]="horaInicio()"
+                    (change)="cambiarFechaModificacion('horaInicio', valor($event))"
+                  />
+                </div>
+                <div class="campo">
+                  <label for="mod-fin">Hasta</label>
+                  <input
+                    id="mod-fin"
+                    type="time"
+                    step="3600"
+                    [value]="horaFin()"
+                    (change)="cambiarFechaModificacion('horaFin', valor($event))"
+                  />
+                </div>
+              }
+              <label class="casilla">
+                <input
+                  type="checkbox"
+                  [checked]="diaCompleto()"
+                  (change)="cambiarDiaCompleto($event)"
+                />
+                Día completo
+              </label>
+            }
+          </div>
+
+          @if (simulacion(); as s) {
+            <p class="simulacion" role="status">
+              {{ s.espacio }}: el total pasa de <strong>{{ euros(s.totalAnterior) }}</strong> a
+              <strong>{{ euros(s.totalNuevo) }}</strong>
+              ({{ s.diferencia >= 0 ? '+' : '' }}{{ euros(s.diferencia) }}).
+            </p>
+          }
+          @if (errorAccion(); as texto) {
+            <p class="mensaje-campo" role="alert">{{ texto }}</p>
+          }
+
+          <div class="botones">
+            @if (simulacion()) {
+              <button
+                type="button"
+                class="boton"
+                [disabled]="enviando()"
+                (click)="confirmarModificacion()"
+              >
+                Confirmar cambio
+              </button>
+            } @else {
+              <button type="button" class="boton" [disabled]="enviando()" (click)="simular()">
+                Calcular el nuevo precio
+              </button>
+            }
+            <button type="button" class="secundario" (click)="abrir(null)">Volver</button>
+          </div>
+        </section>
+      }
+      @case ('cancelar') {
+        <section class="tarjeta accion confirmar" aria-labelledby="titulo-cancelar">
+          <h2 id="titulo-cancelar">¿Cancelar la reserva?</h2>
+          <p>
+            Se liberará {{ espacio() }} y se avisará a {{ d.cliente.nombre }} por correo.
+            @if (d.importePagado > 0) {
+              Se devolverán {{ euros(d.importePagado) }} al método de pago original.
+            }
+          </p>
+          <div class="campo">
+            <label for="motivo">Motivo (opcional)</label>
+            <textarea
+              id="motivo"
+              rows="2"
+              [value]="motivo()"
+              (input)="motivo.set(valor($event))"
+            ></textarea>
+          </div>
+          @if (errorAccion(); as texto) {
+            <p class="mensaje-campo" role="alert">{{ texto }}</p>
+          }
+          <div class="botones">
+            <button
+              type="button"
+              class="boton peligro"
+              [disabled]="enviando()"
+              (click)="confirmarCancelacion()"
+            >
+              Cancelar reserva
+            </button>
+            <button type="button" class="secundario" (click)="abrir(null)">Volver</button>
+          </div>
+        </section>
+      }
+      @case ('cobrar') {
+        <section class="tarjeta accion" aria-labelledby="titulo-cobrar">
+          <h2 id="titulo-cobrar">Registrar cobro en el hotel</h2>
+          <p>
+            Pendiente: <strong>{{ euros(d.importePendiente) }}</strong>
+          </p>
+          <div class="campo estrecho">
+            <label for="importe">Importe (€)</label>
+            <input
+              id="importe"
+              type="number"
+              min="0.01"
+              step="0.01"
+              [max]="d.importePendiente"
+              [value]="importe()"
+              (input)="importe.set(valor($event))"
+            />
+          </div>
+          @if (errorAccion(); as texto) {
+            <p class="mensaje-campo" role="alert">{{ texto }}</p>
+          }
+          <div class="botones">
+            <button type="button" class="boton" [disabled]="enviando()" (click)="confirmarCobro()">
+              Registrar cobro
+            </button>
+            <button type="button" class="secundario" (click)="abrir(null)">Volver</button>
+          </div>
+        </section>
+      }
+    }
+
+    <div class="disposicion">
+      <section class="tarjeta" aria-labelledby="titulo-estancia">
+        <h2 id="titulo-estancia">Cliente y estancia</h2>
+        <dl>
+          <dt>Cliente</dt>
+          <dd>
+            {{ nombreCompleto(d.cliente) }}<br />
+            <small
+              >{{ d.cliente.email }}
+              @if (d.cliente.telefono) {
+                · {{ d.cliente.telefono }}
+              }
+            </small>
+          </dd>
+          <dt>{{ esHabitacion() ? 'Habitación' : 'Sala' }}</dt>
+          <dd>{{ espacio() }}</dd>
+          <dt>{{ esHabitacion() ? 'Huéspedes' : 'Asistentes' }}</dt>
+          <dd>{{ d.reserva.personas }}</dd>
+          <dt>{{ esHabitacion() ? 'Entrada' : 'Inicio' }}</dt>
+          <dd>{{ fechaHora(d.reserva.inicio) }}</dd>
+          <dt>{{ esHabitacion() ? 'Salida' : 'Fin' }}</dt>
+          <dd>{{ fechaHora(d.reserva.fin) }}</dd>
+          <dt>Origen</dt>
+          <dd>{{ origenTexto(d.reserva.origen) }}</dd>
+          <dt>Creada por</dt>
+          <dd>{{ d.creadaPor ? nombreCompleto(d.creadaPor) : nombreCompleto(d.cliente) }}</dd>
+        </dl>
+      </section>
+
+      <section class="tarjeta" aria-labelledby="titulo-precio">
+        <h2 id="titulo-precio">Precio</h2>
+        <ul class="lineas">
+          <li>
+            <span>
+              {{ esHabitacion() ? 'Habitación' : 'Sala' }}
+              @if (d.reserva.noches) {
+                · {{ d.reserva.noches }} {{ d.reserva.noches === 1 ? 'noche' : 'noches' }}
+              } @else if (d.reserva.horas) {
+                · {{ d.reserva.horas }} h
+              }
+            </span>
+            <span>{{ euros(d.reserva.precioEspacio) }}</span>
+          </li>
+          @for (s of d.reserva.suplementos; track s.id) {
+            <li>
+              <span
+                >{{ s.nombre }} · {{ s.cantidad }} × {{ euros(s.precioUnitario) }} /
+                {{ unidadTexto(s.unidad) }}</span
+              >
+              <span>{{ euros(s.importe) }}</span>
+            </li>
+          }
+          <li class="total">
+            <span>Total (IVA incl.)</span>
+            <strong>{{ euros(d.reserva.total) }}</strong>
+          </li>
+          <li>
+            <span>Pagado</span>
+            <span>{{ euros(d.importePagado) }}</span>
+          </li>
+        </ul>
+      </section>
+
+      <section class="tarjeta" aria-labelledby="titulo-historial">
+        <h2 id="titulo-historial">Historial</h2>
+        <ol class="historial">
+          @for (e of eventos(); track e.fecha + e.texto) {
+            <li>
+              <time [attr.datetime]="e.fecha">{{ fechaEvento(e.fecha) }}</time>
+              <span>{{ e.texto }}</span>
+            </li>
+          }
+        </ol>
+        @if (activa()) {
+          <p class="nota">
+            Como recepción puedes modificar o cancelar esta reserva en cualquier momento, también
+            con menos de 48 h.
+          </p>
+        }
+      </section>
+    </div>
+  }
+</div>
