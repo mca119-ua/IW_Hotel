@@ -1,0 +1,379 @@
+<div class="contenedor pagina">
+  <app-nav-recepcion />
+
+  <header class="cabecera">
+    <div>
+      <h1>Nueva reserva</h1>
+      <p>Atención por teléfono o en el mostrador. El cliente no necesita haber iniciado sesión.</p>
+    </div>
+  </header>
+
+  @if (creada(); as c) {
+    <section class="tarjeta hecho" role="status" aria-labelledby="titulo-hecho">
+      <h2 id="titulo-hecho">Reserva creada</h2>
+      <p class="localizador">{{ c.reserva.localizador }}</p>
+      <p>
+        {{ c.reserva.espacio.tipo === 'HABITACION' ? 'Habitación' : '' }}
+        {{ c.reserva.espacio.nombre }}
+        @if (c.reserva.espacio.tipoHabitacion) {
+          ({{ c.reserva.espacio.tipoHabitacion }})
+        }
+        · {{ fechaReserva(c.reserva.inicio) }} · total {{ euros(c.reserva.total) }}, pago en el
+        hotel.
+      </p>
+      <p>Cliente: {{ nombreCompleto(c.cliente) }} ({{ c.cliente.email }}).</p>
+      @if (c.clienteNuevo) {
+        <p class="nota">
+          Se ha creado su cuenta y le hemos enviado el enlace de activación para que elija su
+          contraseña.
+        </p>
+      } @else {
+        <p class="nota">Se ha usado su cuenta existente, sin duplicarla.</p>
+      }
+      <div class="botones">
+        <a class="boton" [routerLink]="['/recepcion/reservas', c.reserva.localizador]"
+          >Ver la reserva</a
+        >
+        <button type="button" class="secundario" (click)="empezarOtra()">Nueva reserva</button>
+      </div>
+    </section>
+  } @else {
+    <ol class="pasos" aria-label="Pasos de la reserva">
+      <li [class.activo]="paso() === 1" [attr.aria-current]="paso() === 1 ? 'step' : null">
+        <span aria-hidden="true">1</span> Espacio y fechas
+      </li>
+      <li [class.activo]="paso() === 2" [attr.aria-current]="paso() === 2 ? 'step' : null">
+        <span aria-hidden="true">2</span> Cliente
+      </li>
+      <li [class.activo]="paso() === 3" [attr.aria-current]="paso() === 3 ? 'step' : null">
+        <span aria-hidden="true">3</span> Confirmar
+      </li>
+    </ol>
+
+    <div class="disposicion">
+      <div class="principal">
+        @switch (paso()) {
+          @case (1) {
+            <app-buscador-disponibilidad
+              [inicial]="busqueda()"
+              (buscar)="buscarDisponibilidad($event)"
+            />
+
+            @if (buscando()) {
+              <app-estado-carga texto="Buscando espacios libres…" />
+            } @else if (errorBusqueda(); as texto) {
+              <p class="mensaje-campo error-bloque" role="alert">{{ texto }}</p>
+            } @else if (resultados(); as r) {
+              <section class="tarjeta resultados" aria-labelledby="titulo-resultados">
+                @if (r.modo === 'habitacion') {
+                  <h2 id="titulo-resultados">
+                    Habitaciones libres · {{ noches(r.noches) }} · sin bloqueos ni solapes
+                  </h2>
+                  @if (r.opciones.length > 0) {
+                    <div class="tabla-envoltorio">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th scope="col">Tipo de habitación</th>
+                            <th scope="col" class="num">Libres</th>
+                            <th scope="col" class="num">Media / noche</th>
+                            <th scope="col" class="num">Total</th>
+                            <th scope="col"><span class="visualmente-oculto">Elegir</span></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          @for (o of r.opciones; track o.tipo.id) {
+                            <tr>
+                              <td>
+                                {{ o.tipo.nombre }}<br />
+                                <small>{{ o.plazas }} plazas · {{ o.vistas }}</small>
+                              </td>
+                              <td class="num">{{ o.habitacionesDisponibles }}</td>
+                              <td class="num">{{ euros(o.precioMedioNoche) }}</td>
+                              <td class="num">{{ euros(o.precioTotal) }}</td>
+                              <td>
+                                <button
+                                  type="button"
+                                  class="secundario"
+                                  (click)="elegirHabitacion(o)"
+                                >
+                                  Seleccionar
+                                </button>
+                              </td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                  } @else {
+                    <p class="vacio">No quedan habitaciones libres para esas fechas y huéspedes.</p>
+                  }
+                } @else {
+                  <h2 id="titulo-resultados">Salas libres · {{ r.horas }} h facturadas</h2>
+                  @if (r.opciones.length > 0) {
+                    <div class="tabla-envoltorio">
+                      <table>
+                        <thead>
+                          <tr>
+                            <th scope="col">Sala</th>
+                            <th scope="col" class="num">Aforo</th>
+                            <th scope="col" class="num">Por hora</th>
+                            <th scope="col" class="num">Total</th>
+                            <th scope="col"><span class="visualmente-oculto">Elegir</span></th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          @for (o of r.opciones; track o.sala.id) {
+                            <tr>
+                              <td>{{ o.sala.nombre }}</td>
+                              <td class="num">{{ o.sala.aforo }}</td>
+                              <td class="num">{{ euros(o.precioHora) }}</td>
+                              <td class="num">{{ euros(o.precioTotal) }}</td>
+                              <td>
+                                <button type="button" class="secundario" (click)="elegirSala(o)">
+                                  Seleccionar
+                                </button>
+                              </td>
+                            </tr>
+                          }
+                        </tbody>
+                      </table>
+                    </div>
+                  } @else {
+                    <p class="vacio">No quedan salas libres para esa franja y asistentes.</p>
+                  }
+                }
+              </section>
+            }
+          }
+
+          @case (2) {
+            <section class="tarjeta" aria-labelledby="titulo-cliente">
+              <h2 id="titulo-cliente">Identifica al cliente</h2>
+              <p class="nota">
+                Primero se busca si ya tiene cuenta, para no duplicarla. Si no la tiene, se da de
+                alta y recibe el enlace de activación para elegir su contraseña.
+              </p>
+              <form class="buscar-cliente" role="search" (submit)="buscarCliente($event)">
+                <div class="campo">
+                  <label for="buscar-cliente">Correo o teléfono</label>
+                  <input
+                    id="buscar-cliente"
+                    type="search"
+                    [value]="textoCliente()"
+                    [attr.aria-invalid]="errorCliente() ? true : null"
+                    (input)="escribirCliente($event)"
+                  />
+                </div>
+                <button type="submit" class="secundario" [disabled]="buscandoCliente()">
+                  Buscar
+                </button>
+              </form>
+              @if (errorCliente(); as texto) {
+                <p class="mensaje-campo" role="alert">{{ texto }}</p>
+              }
+
+              @if (coincidencias(); as lista) {
+                @if (lista.length > 0) {
+                  <ul class="coincidencias" aria-label="Clientes encontrados">
+                    @for (c of lista; track c.id) {
+                      <li>
+                        <div>
+                          <strong>{{ nombreCompleto(c) }}</strong><br />
+                          <small
+                            >{{ c.email }}
+                            @if (c.telefono) {
+                              · {{ c.telefono }}
+                            }
+                          </small>
+                          @if (c.estado === 'PENDIENTE_ACTIVACION') {
+                            <span class="insignia aviso">Sin activar</span>
+                          }
+                        </div>
+                        <button type="button" class="boton" (click)="usarCliente(c)">
+                          Usar esta cuenta
+                        </button>
+                      </li>
+                    }
+                  </ul>
+                } @else {
+                  <p class="vacio" role="status">
+                    No hay ningún cliente con «{{ textoCliente() }}».
+                  </p>
+                }
+                @if (!altaNueva()) {
+                  <button type="button" class="secundario" (click)="abrirAlta()">
+                    Crear cliente nuevo
+                  </button>
+                }
+              }
+
+              @if (altaNueva()) {
+                <form class="alta" (submit)="confirmarAlta($event)" novalidate>
+                  <h3>Cliente nuevo</h3>
+                  <div class="campos">
+                    <div class="campo">
+                      <label for="alta-nombre">Nombre *</label>
+                      <input
+                        id="alta-nombre"
+                        [value]="datosCliente().nombre"
+                        [attr.aria-invalid]="erroresCliente().nombre ? true : null"
+                        (input)="escribirDato('nombre', $event)"
+                      />
+                      @if (erroresCliente().nombre; as t) {
+                        <p class="mensaje-campo">{{ t }}</p>
+                      }
+                    </div>
+                    <div class="campo">
+                      <label for="alta-apellidos">Apellidos *</label>
+                      <input
+                        id="alta-apellidos"
+                        [value]="datosCliente().apellidos"
+                        [attr.aria-invalid]="erroresCliente().apellidos ? true : null"
+                        (input)="escribirDato('apellidos', $event)"
+                      />
+                      @if (erroresCliente().apellidos; as t) {
+                        <p class="mensaje-campo">{{ t }}</p>
+                      }
+                    </div>
+                    <div class="campo">
+                      <label for="alta-email">Correo electrónico *</label>
+                      <input
+                        id="alta-email"
+                        type="email"
+                        [value]="datosCliente().email"
+                        [attr.aria-invalid]="erroresCliente().email ? true : null"
+                        (input)="escribirDato('email', $event)"
+                      />
+                      @if (erroresCliente().email; as t) {
+                        <p class="mensaje-campo">{{ t }}</p>
+                      }
+                    </div>
+                    <div class="campo">
+                      <label for="alta-telefono">Teléfono</label>
+                      <input
+                        id="alta-telefono"
+                        type="tel"
+                        [value]="datosCliente().telefono"
+                        [attr.aria-invalid]="erroresCliente().telefono ? true : null"
+                        (input)="escribirDato('telefono', $event)"
+                      />
+                      @if (erroresCliente().telefono; as t) {
+                        <p class="mensaje-campo">{{ t }}</p>
+                      }
+                    </div>
+                  </div>
+                  <button type="submit" class="boton">Continuar</button>
+                </form>
+              }
+
+              <div class="botones">
+                <button type="button" class="secundario" (click)="irAPaso(1)">
+                  ← Cambiar espacio
+                </button>
+              </div>
+            </section>
+          }
+
+          @case (3) {
+            <section class="tarjeta" aria-labelledby="titulo-confirmar">
+              <h2 id="titulo-confirmar">Confirma los datos</h2>
+
+              @if (suplementosDisponibles().length > 0) {
+                <fieldset>
+                  <legend>
+                    {{ seleccion()?.modo === 'habitacion' ? 'Régimen' : 'Servicios' }}
+                  </legend>
+                  @for (s of suplementosDisponibles(); track s.id) {
+                    <label class="opcion">
+                      <input
+                        [type]="seleccion()?.modo === 'habitacion' ? 'radio' : 'checkbox'"
+                        name="suplemento"
+                        [checked]="elegidos().includes(s.id)"
+                        (change)="alternarSuplemento(s, $event)"
+                      />
+                      <span>{{ s.nombre }}</span>
+                      <small>+{{ euros(s.precio) }} / {{ unidadTexto(s.unidad) }}</small>
+                    </label>
+                  }
+                </fieldset>
+              }
+
+              <fieldset>
+                <legend>Forma de pago</legend>
+                <label class="opcion">
+                  <input type="radio" name="pago" checked disabled />
+                  <span>Pago en el hotel</span>
+                  <small>Se cobra en recepción (Clientes › Pagos pendientes).</small>
+                </label>
+              </fieldset>
+
+              <label class="opcion">
+                <input
+                  type="checkbox"
+                  [checked]="enviarCorreo()"
+                  (change)="enviarCorreo.set($any($event.target).checked)"
+                />
+                <span>Enviar correo de confirmación al cliente</span>
+              </label>
+
+              @if (errorCreacion(); as texto) {
+                <p class="mensaje-campo error-bloque" role="alert">{{ texto }}</p>
+              }
+
+              <div class="botones">
+                <button type="button" class="boton" [disabled]="creando()" (click)="crear()">
+                  {{ creando() ? 'Creando…' : 'Crear reserva' }}
+                </button>
+                <button type="button" class="secundario" (click)="irAPaso(2)">
+                  ← Cambiar cliente
+                </button>
+              </div>
+            </section>
+          }
+        }
+      </div>
+
+      @if (seleccion(); as s) {
+        <aside class="tarjeta resumen" aria-labelledby="titulo-resumen">
+          <h2 id="titulo-resumen">Tu selección</h2>
+          <p>
+            <strong
+              >{{ s.modo === 'habitacion' ? 'Habitación' : 'Sala' }} {{ nombreEspacio() }}</strong
+            >
+            <br /><small>{{ resumenSeleccion() }}</small>
+          </p>
+          @if (cliente(); as c) {
+            <p>
+              <strong>{{ nombreCompleto(c) }}</strong><br />
+              <small>
+                {{ c.email }} · {{ clienteExistente() ? 'cuenta existente' : 'cliente nuevo' }}
+              </small>
+            </p>
+          }
+          <ul class="lineas">
+            <li>
+              <span>{{ s.modo === 'habitacion' ? 'Habitación' : 'Sala' }}</span>
+              <span>{{ euros(precioEspacio()) }}</span>
+            </li>
+            @for (sup of suplementosElegidos(); track sup.id) {
+              <li>
+                <span>{{ sup.nombre }} · {{ lineaSuplemento(sup) }}</span>
+                <span>{{ euros(importe(sup)) }}</span>
+              </li>
+            }
+            <li class="total">
+              <span>Total estimado (IVA incl.)</span>
+              <strong>{{ euros(total()) }}</strong>
+            </li>
+          </ul>
+          @if (paso() !== 1) {
+            <button type="button" class="enlace" (click)="irAPaso(1)">
+              Cambiar espacio o fechas
+            </button>
+          }
+        </aside>
+      }
+    </div>
+  }
+</div>

@@ -1,0 +1,80 @@
+@use '../recepcion';
+
+.disposicion {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(18rem, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+
+  @media (max-width: 900px) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.titulo-lista {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 0.75rem;
+
+  h2 {
+    margin: 0;
+  }
+}
+
+small {
+  color: var(--color-gris);
+}
+
+.confirmar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.nota,
+.ayuda {
+  margin: 0.75rem 0 0;
+  color: var(--color-gris);
+  font-size: 0.85rem;
+}
+
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+
+  .boton {
+    align-self: flex-start;
+  }
+}
+
+.fechas {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+.ayuda {
+  margin: 0;
+}
+
+.conflicto {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--color-error);
+  border-radius: 8px;
+  background: #fbe9e7;
+  color: #7a1c16;
+
+  p {
+    margin: 0 0 0.4rem;
+  }
+
+  ul {
+    margin: 0 0 0.4rem;
+    padding-left: 1.1rem;
+  }
+}

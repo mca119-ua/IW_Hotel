@@ -1,0 +1,125 @@
+<div class="contenedor pagina">
+  <app-nav-recepcion />
+
+  <header class="cabecera">
+    <div>
+      <h1>Reservas</h1>
+      <p>Todas las reservas del hotel, de la web y de recepción.</p>
+    </div>
+    <a class="boton" routerLink="/recepcion/reservas/nueva">+ Nueva reserva</a>
+  </header>
+
+  <form
+    class="filtros tarjeta"
+    role="search"
+    aria-label="Buscar reservas"
+    (submit)="enviar($event)"
+  >
+    <div class="campo buscar">
+      <label for="texto">Localizador, cliente o teléfono</label>
+      <div class="con-boton">
+        <input
+          id="texto"
+          type="search"
+          placeholder="IMP-2612-…, Lucía, +34 612…"
+          [value]="texto()"
+          (input)="escribir($event)"
+        />
+        <button type="submit" class="secundario">Buscar</button>
+      </div>
+    </div>
+
+    <div class="campo">
+      <label for="estado">Estado</label>
+      <select id="estado" [value]="estado()" (change)="cambiarEstado($event)">
+        <option value="">Todos</option>
+        <option value="CONFIRMADA">Confirmada</option>
+        <option value="PENDIENTE_PAGO">Pago con tarjeta en curso</option>
+        <option value="CANCELADA">Cancelada</option>
+      </select>
+    </div>
+
+    <div class="campo">
+      <label for="entrada">Entrada</label>
+      <input id="entrada" type="date" [value]="entrada()" (change)="cambiarEntrada($event)" />
+    </div>
+
+    <div class="campo">
+      <label for="tipo">Tipo</label>
+      <select id="tipo" [value]="tipo()" (change)="cambiarTipo($event)">
+        <option value="">Todos</option>
+        <option value="HABITACION">Habitación</option>
+        <option value="SALA">Sala</option>
+      </select>
+    </div>
+
+    @if (hayFiltros()) {
+      <button type="button" class="enlace" (click)="limpiar()">Quitar filtros</button>
+    }
+  </form>
+
+  @if (cargando()) {
+    <app-estado-carga texto="Buscando reservas…" />
+  } @else if (error()) {
+    <app-estado-error
+      mensaje="No se han podido cargar las reservas. Comprueba tu conexión e inténtalo de nuevo."
+      (reintentar)="cargar()"
+    />
+  } @else if (ordenadas().length === 0) {
+    <div class="tarjeta" role="status">
+      <p class="vacio">No hay reservas que cumplan la búsqueda.</p>
+    </div>
+  } @else {
+    <p class="cuenta" aria-live="polite">
+      {{ ordenadas().length }} {{ ordenadas().length === 1 ? 'reserva' : 'reservas' }} · orden:
+      entrada
+    </p>
+    <div class="tarjeta tabla-envoltorio">
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Localizador</th>
+            <th scope="col">Cliente</th>
+            <th scope="col">Espacio</th>
+            <th scope="col">Fechas</th>
+            <th scope="col" class="num">Total</th>
+            <th scope="col">Estado</th>
+            <th scope="col"><span class="visualmente-oculto">Acciones</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (r of ordenadas(); track r.reserva.localizador) {
+            <tr>
+              <td class="localizador">{{ r.reserva.localizador }}</td>
+              <td>
+                {{ nombreCompleto(r.cliente) }}
+                @if (r.cliente.telefono) {
+                  <br /><small>{{ r.cliente.telefono }}</small>
+                }
+              </td>
+              <td>{{ espacioTexto(r.reserva) }}</td>
+              <td>{{ fechasTexto(r.reserva) }}</td>
+              <td class="num">{{ euros(r.reserva.total) }}</td>
+              <td>
+                <span class="insignia" [class]="claseEstado(r)">{{
+                  estadoTexto(r.reserva.estado)
+                }}</span>
+                <br />
+                <small [class]="claseCobro(r)">{{ cobroTexto(r) }}</small>
+              </td>
+              <td>
+                <a
+                  class="secundario"
+                  [routerLink]="['/recepcion/reservas', r.reserva.localizador]"
+                  [attr.aria-label]="'Ver la reserva ' + r.reserva.localizador"
+                >
+                  Ver
+                </a>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>

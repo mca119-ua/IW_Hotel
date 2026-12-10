@@ -1,0 +1,180 @@
+<div class="contenedor pagina">
+  <app-nav-recepcion />
+
+  <header class="cabecera">
+    <div>
+      <h1>Panel de recepción</h1>
+      <p>{{ titulo() }}</p>
+    </div>
+    <div class="acciones">
+      <a class="boton" routerLink="/recepcion/reservas/nueva">+ Nueva reserva</a>
+      <a class="secundario" routerLink="/recepcion/bloqueos">Bloquear espacio</a>
+    </div>
+  </header>
+
+  <div class="herramientas">
+    <form class="busqueda" role="search" (submit)="buscar($event)">
+      <label for="buscar-reserva" class="visualmente-oculto">Buscar reservas</label>
+      <input
+        id="buscar-reserva"
+        type="search"
+        placeholder="Buscar por localizador, cliente o teléfono"
+        [value]="busqueda()"
+        (input)="escribirBusqueda($event)"
+      />
+      <button type="submit" class="secundario">Buscar</button>
+    </form>
+
+    <div class="dia" role="group" aria-label="Día del panel">
+      <button type="button" class="secundario" (click)="cambiarDia(-1)">
+        <span aria-hidden="true">‹</span> Anterior
+      </button>
+      <label for="fecha-panel" class="visualmente-oculto">Fecha</label>
+      <input id="fecha-panel" type="date" [value]="fecha()" (change)="elegirFecha($event)" />
+      <button type="button" class="secundario" (click)="cambiarDia(1)">
+        Siguiente <span aria-hidden="true">›</span>
+      </button>
+      @if (fecha() !== hoy) {
+        <button type="button" class="enlace" (click)="volverAHoy()">Hoy</button>
+      }
+    </div>
+  </div>
+
+  @if (cargando()) {
+    <app-estado-carga texto="Cargando el panel del día…" />
+  } @else if (error()) {
+    <app-estado-error
+      mensaje="No se ha podido cargar el panel. Comprueba tu conexión e inténtalo de nuevo."
+      (reintentar)="cargar()"
+    />
+  } @else if (panel(); as p) {
+    <ul class="indicadores">
+      <li class="tarjeta">
+        <span class="etiqueta">Llegadas</span>
+        <strong>{{ p.llegadas.length }}</strong>
+        @if (comparacion(p.llegadas.length, anterior()?.llegadas?.length); as texto) {
+          <span class="contexto">{{ texto }}</span>
+        }
+      </li>
+      <li class="tarjeta">
+        <span class="etiqueta">Salidas</span>
+        <strong>{{ p.salidas.length }}</strong>
+        @if (comparacion(p.salidas.length, anterior()?.salidas?.length); as texto) {
+          <span class="contexto">{{ texto }}</span>
+        }
+      </li>
+      <li class="tarjeta">
+        <span class="etiqueta">Ocupación</span>
+        <strong>{{ porcentajeOcupacion() }} %</strong>
+        <span class="contexto">
+          {{ p.ocupacion.habitacionesOcupadas }} de
+          {{ p.ocupacion.habitacionesTotales }} habitaciones · {{ p.ocupacion.salasOcupadas }} de
+          {{ p.ocupacion.salasTotales }} salas
+        </span>
+      </li>
+      <li class="tarjeta">
+        <span class="etiqueta">Espacios bloqueados</span>
+        <strong>{{ bloqueados() }}</strong>
+        <span class="contexto">
+          {{ p.ocupacion.habitacionesBloqueadas }} habitaciones ·
+          {{ p.ocupacion.salasBloqueadas }} salas
+        </span>
+      </li>
+    </ul>
+
+    <div class="listas">
+      <section class="tarjeta" aria-labelledby="titulo-llegadas">
+        <h2 id="titulo-llegadas">Llegadas ({{ p.llegadas.length }})</h2>
+        @if (p.llegadas.length > 0) {
+          <div class="tabla-envoltorio">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Localizador</th>
+                  <th scope="col">Cliente</th>
+                  <th scope="col">Espacio</th>
+                  <th scope="col">Cobro</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (r of p.llegadas; track r.reserva.localizador) {
+                  <tr>
+                    <td>
+                      <a [routerLink]="['/recepcion/reservas', r.reserva.localizador]">
+                        {{ r.reserva.localizador }}
+                      </a>
+                    </td>
+                    <td>{{ nombreCompleto(r.cliente) }}</td>
+                    <td>
+                      {{ espacioTexto(r.reserva) }}<br /><small>{{ fechasTexto(r.reserva) }}</small>
+                    </td>
+                    <td>
+                      <span class="insignia" [class]="claseCobro(r)">{{ cobroTexto(r) }}</span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="vacio">No hay llegadas este día.</p>
+        }
+      </section>
+
+      <section class="tarjeta" aria-labelledby="titulo-salidas">
+        <h2 id="titulo-salidas">Salidas ({{ p.salidas.length }})</h2>
+        @if (p.salidas.length > 0) {
+          <div class="tabla-envoltorio">
+            <table>
+              <thead>
+                <tr>
+                  <th scope="col">Localizador</th>
+                  <th scope="col">Cliente</th>
+                  <th scope="col">Espacio</th>
+                  <th scope="col">Cobro</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (r of p.salidas; track r.reserva.localizador) {
+                  <tr>
+                    <td>
+                      <a [routerLink]="['/recepcion/reservas', r.reserva.localizador]">
+                        {{ r.reserva.localizador }}
+                      </a>
+                    </td>
+                    <td>{{ nombreCompleto(r.cliente) }}</td>
+                    <td>
+                      {{ espacioTexto(r.reserva) }}<br /><small>{{ fechasTexto(r.reserva) }}</small>
+                    </td>
+                    <td>
+                      <span class="insignia" [class]="claseCobro(r)">{{ cobroTexto(r) }}</span>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        } @else {
+          <p class="vacio">No hay salidas este día.</p>
+        }
+      </section>
+    </div>
+
+    <section class="tarjeta bloqueos" aria-labelledby="titulo-bloqueos">
+      <h2 id="titulo-bloqueos">Espacios bloqueados</h2>
+      @if (p.bloqueos.length > 0) {
+        <ul>
+          @for (b of p.bloqueos; track b.id) {
+            <li>
+              <strong>{{ b.nombreEspacio }}</strong>: {{ b.motivo }}, hasta el
+              {{ hastaTexto(b.hasta) }}
+            </li>
+          }
+        </ul>
+      } @else {
+        <p class="vacio">No hay espacios bloqueados este día.</p>
+      }
+      <a class="enlace-ver" routerLink="/recepcion/bloqueos">Gestionar bloqueos</a>
+    </section>
+  }
+</div>

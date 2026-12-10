@@ -36,25 +36,53 @@ const SECCIONES_IMPLEMENTADAS: Record<string, Type<unknown>> = {
   '/mi-cuenta/privacidad': MiPrivacidad,
 };
 
+type Cargador = () => Promise<Type<unknown>>;
+
+/** Secciones implementadas que se cargan bajo demanda (no engordan el bundle inicial). */
+const SECCIONES_DIFERIDAS: Record<string, Cargador> = {
+  '/recepcion/hoy': () =>
+    import('./paginas/recepcion/hoy/recepcion-hoy').then((m) => m.RecepcionHoy),
+  '/recepcion/reservas': () =>
+    import('./paginas/recepcion/reservas/recepcion-reservas').then((m) => m.RecepcionReservas),
+  '/recepcion/clientes': () =>
+    import('./paginas/recepcion/clientes/recepcion-clientes').then((m) => m.RecepcionClientes),
+  '/recepcion/bloqueos': () =>
+    import('./paginas/recepcion/bloqueos/recepcion-bloqueos').then((m) => m.RecepcionBloqueos),
+};
+
+/** Páginas de recepción que no están en el panel pero viven en su zona (mismo guard). */
+const RUTAS_RECEPCION: Route[] = [
+  {
+    path: 'reservas/nueva',
+    loadComponent: () =>
+      import('./paginas/recepcion/nueva-reserva/nueva-reserva').then((m) => m.NuevaReserva),
+    title: `Nueva reserva · ${HOTEL}`,
+  },
+  {
+    path: 'reservas/:localizador',
+    loadComponent: () =>
+      import('./paginas/recepcion/detalle-reserva/detalle-reserva').then((m) => m.DetalleReserva),
+    title: `Reserva · ${HOTEL}`,
+  },
+];
+
 /**
  * Zona privada de un rol (RF-03, RF-13): su panel y sus secciones, todas protegidas por el mismo guard.
  * Las secciones aún no implementadas se marcan como «Próximamente» en el panel.
  */
-function zonaPrivada(path: string, area: Area, rol: Rol): Route {
+function zonaPrivada(path: string, area: Area, rol: Rol, extra: Route[] = []): Route {
   const config = AREAS[area];
   const secciones: Route[] = config.accesos
     .filter((a) => a.ruta.startsWith(`/${path}/`))
     .map((a) => {
       const relativa = a.ruta.slice(path.length + 2);
       const componente = SECCIONES_IMPLEMENTADAS[a.ruta];
-      return componente
-        ? {
-            path: relativa,
-            component: componente,
-            title: `${a.titulo} · ${HOTEL}`,
-            data: { titulo: a.titulo },
-          }
-        : pendiente(relativa, a.titulo);
+      const cargador = SECCIONES_DIFERIDAS[a.ruta];
+      const comun = { path: relativa, title: `${a.titulo} · ${HOTEL}`, data: { titulo: a.titulo } };
+      if (componente) {
+        return { ...comun, component: componente };
+      }
+      return cargador ? { ...comun, loadComponent: cargador } : pendiente(relativa, a.titulo);
     });
   return {
     path,
@@ -62,6 +90,7 @@ function zonaPrivada(path: string, area: Area, rol: Rol): Route {
     canActivateChild: [conRol(rol)],
     children: [
       { path: '', component: Panel, title: `${config.nombre} · ${HOTEL}`, data: { area } },
+      ...extra,
       ...secciones,
     ],
   };
@@ -117,7 +146,7 @@ export const routes: Routes = [
 
   // ───────────── Zonas privadas, por rol (RNF-02, RNF-04) ─────────────
   zonaPrivada('mi-cuenta', 'cliente', 'CLIENTE'),
-  zonaPrivada('recepcion', 'recepcion', 'RECEPCION'),
+  zonaPrivada('recepcion', 'recepcion', 'RECEPCION', RUTAS_RECEPCION),
   zonaPrivada('admin', 'admin', 'WEBMASTER'),
   { path: 'acceso-denegado', component: AccesoDenegado, title: `Acceso denegado · ${HOTEL}` },
 
