@@ -9,4 +9,6 @@ import es.ua.iw.hotel.modelo.Usuario;
 public interface UsuarioRepository extends JpaRepository<Usuario, Long> {
 
     Optional<Usuario> findByEmailIgnoreCase(String email);
+
+    Optional<Usuario> findFirstByTelefono(String telefono);
 }

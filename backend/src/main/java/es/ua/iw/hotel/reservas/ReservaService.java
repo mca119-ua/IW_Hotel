@@ -119,8 +119,8 @@ public class ReservaService {
         List<Suplemento> elegidos = cargarSuplementos(p.suplementosElegidos());
 
         Reserva reserva = p.esHabitacion()
-                ? reservarHabitacion(p, cliente, elegidos, ahora)
-                : reservarSala(p, cliente, elegidos, ahora);
+                ? reservarHabitacion(p, cliente, cliente, OrigenReserva.WEB, null, elegidos, ahora)
+                : reservarSala(p, cliente, cliente, OrigenReserva.WEB, elegidos, ahora);
         reserva.anadirPago(MetodoPago.EN_HOTEL, ahora);
         try {
             reservas.saveAndFlush(reserva);
@@ -132,6 +132,33 @@ public class ReservaService {
         Descripcion d = describir(reserva);
         avisar(AvisoReserva.Tipo.CONFIRMADA, reserva, d);
         return aDto(reserva, d, false);
+    }
+
+    /**
+     * Reserva presencial o telefonica creada por recepcion (CU-06, RF-24, RF-26). Reutiliza toda la
+     * comprobacion de disponibilidad, aforo, fechas y calculo de precio de la reserva web.
+     */
+    public ReservaDto crearDesdeRecepcion(ReservaPeticion p, Long habitacionPreferidaId, Usuario cliente,
+            Usuario recepcionista, boolean enviarCorreoConfirmacion) {
+        Instant ahora = reloj.instant();
+        List<Suplemento> elegidos = cargarSuplementos(p.suplementosElegidos());
+
+        Reserva reserva = p.esHabitacion()
+                ? reservarHabitacion(p, cliente, recepcionista, OrigenReserva.RECEPCION, habitacionPreferidaId,
+                        elegidos, ahora)
+                : reservarSala(p, cliente, recepcionista, OrigenReserva.RECEPCION, elegidos, ahora);
+        reserva.anadirPago(MetodoPago.EN_HOTEL, ahora);
+        try {
+            reservas.saveAndFlush(reserva);
+        } catch (DataIntegrityViolationException e) {
+            throw new ConflictoException("El espacio ya no está libre en esas fechas.");
+        }
+
+        Descripcion d = describir(reserva);
+        if (enviarCorreoConfirmacion) {
+            avisar(AvisoReserva.Tipo.CONFIRMADA, reserva, d);
+        }
+        return aDto(reserva, d, true);
     }
 
     /** Una reserva por su localizador: la del propio cliente o, para el personal, cualquiera. */
@@ -247,13 +274,14 @@ public class ReservaService {
     private record Plan(Espacio espacio, PeriodoReserva periodo, BigDecimal precioEspacio) {
     }
 
-    private Reserva reservarHabitacion(ReservaPeticion p, Usuario cliente, List<Suplemento> elegidos, Instant ahora) {
+    private Reserva reservarHabitacion(ReservaPeticion p, Usuario cliente, Usuario creadaPor, OrigenReserva origen,
+            Long habitacionPreferida, List<Suplemento> elegidos, Instant ahora) {
         TipoHabitacion tipo = tipos.findById(p.tipoHabitacionId())
                 .orElseThrow(() -> new RecursoNoEncontradoException("Tipo de habitación", p.tipoHabitacionId()));
         validarSuplementos(elegidos, TipoEspacio.HABITACION, null);
-        Plan plan = planHabitacion(tipo, p.entrada(), p.salida(), p.personas(), null, null);
+        Plan plan = planHabitacion(tipo, p.entrada(), p.salida(), p.personas(), null, habitacionPreferida);
 
-        Reserva reserva = new Reserva(nuevoLocalizador(ahora), cliente, cliente, plan.espacio(), OrigenReserva.WEB,
+        Reserva reserva = new Reserva(nuevoLocalizador(ahora), cliente, creadaPor, plan.espacio(), origen,
                 plan.periodo().inicio().toInstant(), plan.periodo().fin().toInstant(), p.personas(),
                 plan.precioEspacio(), ahora);
         elegidos.forEach(s -> reserva.anadirSuplemento(s, cantidad(s, plan.periodo(), p.personas())));
@@ -307,13 +335,14 @@ public class ReservaService {
 
     // ───────────── Salas ─────────────
 
-    private Reserva reservarSala(ReservaPeticion p, Usuario cliente, List<Suplemento> elegidos, Instant ahora) {
+    private Reserva reservarSala(ReservaPeticion p, Usuario cliente, Usuario creadaPor, OrigenReserva origen,
+            List<Suplemento> elegidos, Instant ahora) {
         Sala sala = salas.findById(p.salaId()).filter(Sala::isActiva)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Sala", p.salaId()));
         Plan plan = planSala(sala, p.fecha(), p.horaInicio(), p.horaFin(), p.esDiaCompleto(), p.personas(), null);
         validarSuplementos(elegidos, TipoEspacio.SALA, sala);
 
-        Reserva reserva = new Reserva(nuevoLocalizador(ahora), cliente, cliente, plan.espacio(), OrigenReserva.WEB,
+        Reserva reserva = new Reserva(nuevoLocalizador(ahora), cliente, creadaPor, plan.espacio(), origen,
                 plan.periodo().inicio().toInstant(), plan.periodo().fin().toInstant(), p.personas(),
                 plan.precioEspacio(), ahora);
         elegidos.forEach(s -> reserva.anadirSuplemento(s, cantidad(s, plan.periodo(), p.personas())));

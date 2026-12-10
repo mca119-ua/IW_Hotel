@@ -29,4 +29,17 @@ public interface ReservaRepository extends JpaRepository<Reserva, Long> {
     @Query("select r.localizador from Reserva r where r.cliente.id = :clienteId and r.estado <> :excluido "
             + "and r.fin > :ahora order by r.inicio")
     List<String> localizadosSinEstado(Long clienteId, EstadoReserva excluido, Instant ahora);
+
+    /** Reservas activas (confirmadas o con retencion vigente) que se solapan con [desde, hasta) en un espacio. */
+    default List<Reserva> findActivasSolapadas(Long espacioId, Instant desde, Instant hasta, Instant ahora) {
+        return findActivasSolapadas(espacioId, desde, hasta, ahora, EstadoReserva.CONFIRMADA,
+                EstadoReserva.PENDIENTE_PAGO);
+    }
+
+    @EntityGraph(attributePaths = { "cliente", "espacio" })
+    @Query("select r from Reserva r where r.espacio.id = :espacioId "
+            + "and (r.estado = :confirmada or (r.estado = :pendiente and r.retenidaHasta > :ahora)) "
+            + "and r.inicio < :hasta and r.fin > :desde order by r.inicio")
+    List<Reserva> findActivasSolapadas(Long espacioId, Instant desde, Instant hasta, Instant ahora,
+            EstadoReserva confirmada, EstadoReserva pendiente);
 }
