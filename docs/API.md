@@ -313,7 +313,14 @@ Los errores de validación (`400`) añaden `errores`, con el campo y el motivo d
 | `POST` | `/perfil/cambio-contrasena` | token | Enviar el enlace para cambiar la contraseña |
 | `GET` · `DELETE` | `/perfil/sesiones` · `/perfil/sesiones/{id}` | token | Ver las sesiones / cerrar las demás o una |
 | `GET` | `/perfil/datos` | token | Descargar mis datos (JSON) |
+| `GET` | `/recepcion/panel` | RECEPCION | Panel del día: llegadas, salidas, ocupación y bloqueos |
+| `GET` | `/recepcion/reservas` | RECEPCION | Buscar reservas (localizador, cliente, teléfono, estado, entrada, tipo) |
 | `POST` | `/recepcion/reservas` | RECEPCION | Crear reserva presencial/telefónica (cliente nuevo o existente) |
+| `PATCH` | `/recepcion/reservas/{localizador}` | RECEPCION | Modificar fechas de cualquier reserva sin límite de 48 h |
+| `POST` | `/recepcion/reservas/{localizador}/cancelar` | RECEPCION | Cancelar cualquier reserva sin límite de 48 h y enviar correo |
+| `POST` | `/recepcion/reservas/{localizador}/pagos` | RECEPCION | Registrar cobro en el hotel (`EN_HOTEL`, `PAGADO`) |
+| `GET` | `/recepcion/pagos/pendientes` | RECEPCION | Reservas activas con importe pendiente de cobro |
+| `GET` | `/recepcion/clientes` · `/recepcion/clientes/alojados` | RECEPCION | Directorio de clientes / clientes alojados hoy con cobros pendientes |
 | `POST` | `/recepcion/bloqueos` | RECEPCION | Bloquear una habitación o sala (409 con `reservasAfectadas` si hay solape) |
 | `DELETE` | `/recepcion/bloqueos/{id}` | RECEPCION | Desbloquear un espacio |
 
@@ -849,6 +856,26 @@ Cuerpo `{"espacioId": 10, "desde": "2027-07-10T15:00:00+02:00", "hasta": "2027-0
 
 Libera un bloqueo activo (`liberado_en = now()`) y devuelve el espacio a la disponibilidad (`204`, CU-10). Si no existe o ya estaba liberado, `404`.
 
+### `GET /api/v1/recepcion/panel` — panel del día
+
+Parámetro opcional `fecha` (`AAAA-MM-DD`, por defecto hoy). Devuelve `llegadas`, `salidas`, `ocupacion` (habitaciones y salas totales, ocupadas y bloqueadas) y los `bloqueos` activos de ese día (CU-21, RF-13).
+
+### `GET /api/v1/recepcion/reservas` — buscador de reservas
+
+Filtros combinables: `localizador`, `cliente` (nombre, apellidos o correo), `telefono`, `estado`, `entrada` (`AAAA-MM-DD`) y `tipo` (`HABITACION` o `SALA`). Devuelve cada reserva junto con `cliente`, `creadaPor`, `importePagado` e `importePendiente` (CU-21, RF-26, RF-36).
+
+### `PATCH /api/v1/recepcion/reservas/{localizador}` y `POST /api/v1/recepcion/reservas/{localizador}/cancelar`
+
+Modificación de fechas (admite `?simular=true`) y cancelación (cuerpo opcional `{"motivo": "…"}`) de cualquier reserva **sin límite de 48 horas**, recomprobando disponibilidad y enviando correo al cliente (CU-15, HU-19, RF-25).
+
+### `GET /api/v1/recepcion/clientes` y `GET /api/v1/recepcion/clientes/alojados`
+
+Directorio de clientes (filtro opcional `buscar`) y listado de clientes con reserva no cancelada en curso hoy, incluyendo sus reservas activas e `importePendienteTotal` (CU-22, RF-37).
+
+### `GET /api/v1/recepcion/pagos/pendientes` y `POST /api/v1/recepcion/reservas/{localizador}/pagos`
+
+Listado de reservas activas con importe pendiente y registro de cobros en el hotel (`metodo: EN_HOTEL`, `estado: PAGADO`). El cuerpo `{"importe": 240.00}` es opcional: si se omite, cobra todo lo pendiente (`201`, CU-22, RF-37).
+
 ---
 
 ## 11. Reglas de negocio que aplica la API
@@ -882,11 +909,12 @@ Libera un bloqueo activo (`liberado_en = now()`) y devuelve el espacio a la disp
 | RF-29 | Las instalaciones se ocultan con `activa: false` sin borrarlas |
 | RF-30 | El formulario de contacto es público; los mensajes solo los lee el WEBMASTER |
 | RF-41 | Una sala solo ofrece suplementos de ámbito `SALA`, y al reservarla solo se pueden elegir los suyos |
+| RF-36, RF-37 | Recepción busca reservas con filtros combinados, consulta clientes alojados y registra cobros en el hotel |
 | RNF-02 | WEBMASTER > RECEPCION > CLIENTE: cada rol tiene los permisos de los inferiores |
 | RNF-07 | Error de acceso genérico y respuestas neutras en registro, reenvío y recuperación, exista o no el correo |
 | RNF-09 | Errores con el campo y el motivo, en formato RFC 9457 |
 
-Quedan fuera de esta versión, en los siguientes bloques de la [planificación](Planificacion.md): pago con tarjeta (TPVV), panel/búsqueda/cobros de recepción, usuarios e informes.
+Quedan fuera de esta versión, en los siguientes bloques de la [planificación](Planificacion.md): pago con tarjeta (TPVV), usuarios e informes.
 
 ---
 

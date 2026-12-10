@@ -6,11 +6,14 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 
@@ -30,7 +33,10 @@ import es.ua.iw.hotel.modelo.OrigenReserva;
 import es.ua.iw.hotel.modelo.Rol;
 import es.ua.iw.hotel.modelo.TipoEspacio;
 import es.ua.iw.hotel.recepcion.dto.BloqueoDto;
+import es.ua.iw.hotel.recepcion.dto.CobroDto;
+import es.ua.iw.hotel.recepcion.dto.PanelDiaDto;
 import es.ua.iw.hotel.recepcion.dto.ReservaRecepcionDto;
+import es.ua.iw.hotel.reservas.ReservaService;
 import es.ua.iw.hotel.reservas.dto.ReservaDto;
 import es.ua.iw.hotel.seguridad.Roles;
 import es.ua.iw.hotel.seguridad.SeguridadConfig;
@@ -48,7 +54,66 @@ class RecepcionControllerTest {
     private RecepcionService servicio;
 
     @MockitoBean
+    private RecepcionPanelService panelService;
+
+    @MockitoBean
+    private ReservaService reservaService;
+
+    @MockitoBean
     private SesionService sesiones;
+
+    @Test
+    void panelBuscadorClientesYCobrosRequierenRecepcionYRespondenCorrectamente() throws Exception {
+        OffsetDateTime ahora = OffsetDateTime.parse("2026-12-10T11:00:00+01:00");
+        when(panelService.panel(LocalDate.of(2026, 12, 10))).thenReturn(new PanelDiaDto(LocalDate.of(2026, 12, 10),
+                List.of(), List.of(), new PanelDiaDto.OcupacionDia(40, 2, 1, 3, 0, 0), List.of()));
+        when(panelService.buscarReservas("IMP", "lucia", "611", EstadoReserva.CONFIRMADA, LocalDate.of(2026, 12, 10),
+                TipoEspacio.HABITACION)).thenReturn(List.of());
+        when(panelService.listarClientes("lucia")).thenReturn(List.of());
+        when(panelService.clientesAlojados(null)).thenReturn(List.of());
+        when(panelService.pagosPendientes()).thenReturn(List.of());
+        when(panelService.registrarCobro(eq("IMP-2612-AAA111"), any())).thenReturn(new CobroDto(50L, "IMP-2612-AAA111",
+                MetodoPago.EN_HOTEL, EstadoPago.PAGADO, new BigDecimal("240.00"), ahora, new BigDecimal("240.00"),
+                new BigDecimal("240.00"), BigDecimal.ZERO));
+
+        var recep = jwt().jwt(j -> j.subject("2").claim("rol", "RECEPCION")).authorities(Roles.autoridades(Rol.RECEPCION));
+
+        mvc.perform(get("/api/v1/recepcion/panel").param("fecha", "2026-12-10").with(recep))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.ocupacion.habitacionesTotales").value(40));
+
+        mvc.perform(get("/api/v1/recepcion/reservas")
+                .param("localizador", "IMP").param("cliente", "lucia").param("telefono", "611")
+                .param("estado", "CONFIRMADA").param("entrada", "2026-12-10").param("tipo", "HABITACION")
+                .with(recep))
+                .andExpect(status().isOk());
+
+        mvc.perform(get("/api/v1/recepcion/clientes").param("buscar", "lucia").with(recep))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/recepcion/clientes/alojados").with(recep))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/v1/recepcion/pagos/pendientes").with(recep))
+                .andExpect(status().isOk());
+
+        mvc.perform(post("/api/v1/recepcion/reservas/IMP-2612-AAA111/pagos")
+                .with(recep)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"importe\":240.00}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.estado").value("PAGADO"));
+
+        mvc.perform(post("/api/v1/recepcion/reservas/IMP-2612-AAA111/cancelar")
+                .with(recep)
+                .contentType(MediaType.APPLICATION_JSON).content("{\"motivo\":\"No presentado\"}"))
+                .andExpect(status().isOk());
+        verify(reservaService).cancelar("IMP-2612-AAA111", 2L, true, "No presentado");
+
+        mvc.perform(patch("/api/v1/recepcion/reservas/IMP-2612-AAA111")
+                .param("simular", "true").with(recep)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"entrada\":\"2027-07-01\",\"salida\":\"2027-07-04\"}"))
+                .andExpect(status().isOk());
+        verify(reservaService).modificar(eq("IMP-2612-AAA111"), eq(2L), eq(true), any(), eq(true));
+    }
 
     @Test
     void soloRecepcionYWebmasterPuedenUsarEstosEndpoints() throws Exception {

@@ -134,6 +134,46 @@ public class Reserva {
         return pago;
     }
 
+    /** Total ya cobrado en pagos con estado PAGADO. */
+    public BigDecimal importePagado() {
+        return pagos.stream()
+                .filter(p -> p.getEstado() == EstadoPago.PAGADO)
+                .map(Pago::getImporte)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** Importe pendiente de cobro (0 si la reserva esta cancelada o ya pagada). */
+    public BigDecimal importePendiente() {
+        if (estado == EstadoReserva.CANCELADA) {
+            return BigDecimal.ZERO;
+        }
+        BigDecimal pendiente = total.subtract(importePagado());
+        return pendiente.signum() > 0 ? pendiente : BigDecimal.ZERO;
+    }
+
+    /**
+     * Registra un cobro en el hotel (CU-22, RF-37). Si cubre todo lo pendiente y existe un pago
+     * EN_HOTEL pendiente, lo marca como PAGADO; si es parcial, reduce el pendiente y crea el pago cobrado.
+     */
+    public Pago registrarCobroEnHotel(BigDecimal importe, Instant ahora) {
+        BigDecimal pendiente = importePendiente();
+        Pago pagoPendiente = pagos.stream()
+                .filter(p -> p.getEstado() == EstadoPago.PENDIENTE && p.getMetodo() == MetodoPago.EN_HOTEL)
+                .findFirst()
+                .orElse(null);
+        if (pagoPendiente != null && importe.compareTo(pendiente) == 0) {
+            pagoPendiente.ajustarImportePendiente(importe);
+            pagoPendiente.marcarPagado(ahora);
+            return pagoPendiente;
+        }
+        if (pagoPendiente != null) {
+            pagoPendiente.ajustarImportePendiente(pendiente.subtract(importe));
+        }
+        Pago cobro = Pago.cobrado(this, MetodoPago.EN_HOTEL, importe, ahora);
+        pagos.add(cobro);
+        return cobro;
+    }
+
     /** Cancela la reserva y libera el espacio (la restriccion de solapes solo mira las activas). */
     public void cancelar(Instant ahora) {
         cancelar(ahora, null);

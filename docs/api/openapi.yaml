@@ -1408,6 +1408,62 @@ paths:
       security:
       - bearer: []
   /api/v1/recepcion/reservas:
+    get:
+      tags:
+      - Recepción
+      summary: Buscar reservas desde recepción
+      description: "Filtros combinables por localizador, cliente (nombre/correo),\
+        \ teléfono, estado, fecha de entrada y tipo de espacio. Incluye cliente, origen,\
+        \ quién la creó y estado de cobro (CU-21, RF-26, RF-36)."
+      operationId: buscarReservas
+      parameters:
+      - name: localizador
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: cliente
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: telefono
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: estado
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - PENDIENTE_PAGO
+          - CONFIRMADA
+          - CANCELADA
+      - name: entrada
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      - name: tipo
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - HABITACION
+          - SALA
+      responses:
+        "200":
+          description: Reservas que coinciden con los filtros
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReservaRecepcionDetalleDto"
     post:
       tags:
       - Recepción
@@ -1464,6 +1520,128 @@ paths:
         "422":
           description: "Fechas pasadas, aforo superado, suplemento no permitido o\
             \ cuenta desactivada"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/recepcion/reservas/{localizador}/pagos:
+    post:
+      tags:
+      - Recepción
+      summary: Registrar cobro en el hotel
+      description: "Registra un cobro (método EN_HOTEL, estado PAGADO) sobre una reserva\
+        \ activa. Si no se envía importe, cobra todo lo pendiente (CU-22, RF-37)."
+      operationId: registrarCobro
+      parameters:
+      - name: localizador
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CobroPeticion"
+      responses:
+        "201":
+          description: Cobro registrado
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/CobroDto"
+        "404":
+          description: No existe la reserva
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: La reserva está cancelada o ya está completamente pagada
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: El importe es inválido o supera el pendiente
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Datos no válidos (ver «errores»)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/recepcion/reservas/{localizador}/cancelar:
+    post:
+      tags:
+      - Recepción
+      summary: Cancelar una reserva desde recepción (sin límite de 48 h)
+      description: "Cancela cualquier reserva en cualquier momento, libera el espacio,\
+        \ anula o reembolsa el pago y envía correo al cliente (CU-15, RF-25)."
+      operationId: cancelarReserva
+      parameters:
+      - name: localizador
+        in: path
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CancelacionPeticion"
+      responses:
+        "200":
+          description: Reserva cancelada
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ReservaDto"
+        "404":
+          description: No existe la reserva
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: Ya estaba cancelada
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Datos no válidos (ver «errores»)
           content:
             application/problem+json:
               schema:
@@ -2324,6 +2502,73 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/recepcion/reservas/{localizador}:
+    patch:
+      tags:
+      - Recepción
+      summary: Modificar una reserva desde recepción (sin límite de 48 h)
+      description: "Cambia las fechas de cualquier reserva confirmada sin restricció\
+        n de 48 h (CU-15, HU-19). Recompra disponibilidad y devuelve la diferencia\
+        \ de precio. Con simular=true solo calcula sin guardar."
+      operationId: modificarReserva
+      parameters:
+      - name: localizador
+        in: path
+        required: true
+        schema:
+          type: string
+      - name: simular
+        in: query
+        required: false
+        schema:
+          type: boolean
+          default: false
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModificacionPeticion"
+        required: true
+      responses:
+        "200":
+          description: Reserva modificada o simulación del cambio
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ModificacionReserva"
+        "404":
+          description: No existe la reserva
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: No está confirmada o el espacio no está libre en las nuevas
+            fechas
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: Fechas no válidas
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
   /api/v1/perfil:
     get:
       tags:
@@ -2596,6 +2841,92 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
       security:
       - bearer: []
+  /api/v1/recepcion/panel:
+    get:
+      tags:
+      - Recepción
+      summary: Panel del día en recepción
+      description: "Llegadas, salidas, ocupación y espacios bloqueados del día indicado\
+        \ o de hoy (CU-21, RF-13)."
+      operationId: panel
+      parameters:
+      - name: fecha
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          description: Resumen operativo del día
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/PanelDiaDto"
+  /api/v1/recepcion/pagos/pendientes:
+    get:
+      tags:
+      - Recepción
+      summary: Reservas con pagos pendientes
+      description: "Reservas activas con importe pendiente de cobro en el hotel (CU-22,\
+        \ RF-37)."
+      operationId: pagosPendientes
+      responses:
+        "200":
+          description: Reservas con cobro pendiente
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ReservaRecepcionDetalleDto"
+  /api/v1/recepcion/clientes:
+    get:
+      tags:
+      - Recepción
+      summary: Directorio de clientes
+      description: "Lista los clientes registrados, con filtro opcional por nombre,\
+        \ correo o teléfono."
+      operationId: listarClientes
+      parameters:
+      - name: buscar
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          description: Clientes
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ClienteRecepcionDto"
+  /api/v1/recepcion/clientes/alojados:
+    get:
+      tags:
+      - Recepción
+      summary: Clientes alojados hoy
+      description: "Clientes con alguna reserva no cancelada en curso hoy y su importe\
+        \ pendiente (CU-22, RF-37)."
+      operationId: clientesAlojados
+      parameters:
+      - name: fecha
+        in: query
+        required: false
+        schema:
+          type: string
+          format: date
+      responses:
+        "200":
+          description: Clientes alojados con sus reservas activas
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/ClienteAlojadoDto"
   /api/v1/perfil/sesiones:
     get:
       tags:
@@ -3893,6 +4224,58 @@ components:
           - PENDIENTE_ACTIVACION
           - ACTIVO
           - DESACTIVADO
+    CobroPeticion:
+      type: object
+      description: "Registro de un cobro en el hotel (CU-22, RF-37). Si no se indica\
+        \ «importe», se cobra el total pendiente."
+      properties:
+        importe:
+          type: number
+          description: Importe cobrado en euros (opcional; por defecto todo lo pendiente)
+          example: 480.0
+          minimum: 0.01
+    CobroDto:
+      type: object
+      description: "Resultado de registrar un cobro en el hotel (CU-22, RF-37)."
+      properties:
+        pagoId:
+          type: integer
+          format: int64
+        localizador:
+          type: string
+        metodo:
+          type: string
+          enum:
+          - TARJETA_TPVV
+          - EN_HOTEL
+        estado:
+          type: string
+          enum:
+          - PENDIENTE
+          - PAGADO
+          - RECHAZADO
+          - CANCELADO
+          - REEMBOLSADO
+        importe:
+          type: number
+        fecha:
+          type: string
+          format: date-time
+        totalReserva:
+          type: number
+        totalPagado:
+          type: number
+        importePendiente:
+          type: number
+    CancelacionPeticion:
+      type: object
+      description: Motivo opcional de la cancelación (CU-15).
+      properties:
+        motivo:
+          type: string
+          example: Cambio de planes
+          maxLength: 300
+          minLength: 0
     BloqueoPeticion:
       type: object
       description: "Datos para bloquear un espacio desde recepción (CU-09, RF-07)."
@@ -3960,15 +4343,6 @@ components:
         liberadoEn:
           type: string
           format: date-time
-    CancelacionPeticion:
-      type: object
-      description: Motivo opcional de la cancelación (CU-15).
-      properties:
-        motivo:
-          type: string
-          example: Cambio de planes
-          maxLength: 300
-          minLength: 0
     MensajeContactoPeticion:
       type: object
       properties:
@@ -4251,6 +4625,70 @@ components:
           minLength: 0
       required:
       - email
+    ModificacionPeticion:
+      type: object
+      description: "Nuevas fechas de una reserva (CU-15). Habitación: entrada y salida.\
+        \ Sala: fecha y franja de horas completas, o el día completo. El espacio,\
+        \ las personas y los suplementos no cambian."
+      properties:
+        entrada:
+          type: string
+          format: date
+          description: "Habitación: nuevo día de entrada"
+          example: 2027-06-30
+        salida:
+          type: string
+          format: date
+          description: "Habitación: nuevo día de salida"
+          example: 2027-07-03
+        fecha:
+          type: string
+          format: date
+          description: "Sala: nuevo día"
+          example: 2027-07-11
+        horaInicio:
+          type: string
+          description: "Sala: hora de inicio, en punto"
+          example: 10:00
+        horaFin:
+          type: string
+          description: "Sala: hora de fin, en punto"
+          example: 14:00
+        diaCompleto:
+          type: boolean
+          description: "Sala: todo el día"
+    ModificacionReserva:
+      type: object
+      description: "Resultado de cambiar las fechas: la diferencia de precio y, si\
+        \ se ha aplicado, la reserva nueva."
+      properties:
+        reserva:
+          $ref: "#/components/schemas/ReservaDto"
+          description: La reserva ya modificada; nula si solo se ha simulado
+        aplicada:
+          type: boolean
+          description: Si el cambio se ha guardado (false con simular=true)
+        totalAnterior:
+          type: number
+          example: 387.0
+        totalNuevo:
+          type: number
+          example: 412.0
+        diferencia:
+          type: number
+          description: "Total nuevo menos el anterior: positivo, a pagar de más; negativo,\
+            \ a devolver"
+          example: 25.0
+        inicio:
+          type: string
+          format: date-time
+        fin:
+          type: string
+          format: date-time
+        espacio:
+          type: string
+          description: Espacio con las fechas nuevas (en una habitación puede cambiar)
+          example: Habitación 102
     PerfilPeticion:
       type: object
       description: "Cambios del perfil: solo se modifican los campos que se envían.\
@@ -4344,70 +4782,6 @@ components:
         creadoEn:
           type: string
           format: date-time
-    ModificacionPeticion:
-      type: object
-      description: "Nuevas fechas de una reserva (CU-15). Habitación: entrada y salida.\
-        \ Sala: fecha y franja de horas completas, o el día completo. El espacio,\
-        \ las personas y los suplementos no cambian."
-      properties:
-        entrada:
-          type: string
-          format: date
-          description: "Habitación: nuevo día de entrada"
-          example: 2027-06-30
-        salida:
-          type: string
-          format: date
-          description: "Habitación: nuevo día de salida"
-          example: 2027-07-03
-        fecha:
-          type: string
-          format: date
-          description: "Sala: nuevo día"
-          example: 2027-07-11
-        horaInicio:
-          type: string
-          description: "Sala: hora de inicio, en punto"
-          example: 10:00
-        horaFin:
-          type: string
-          description: "Sala: hora de fin, en punto"
-          example: 14:00
-        diaCompleto:
-          type: boolean
-          description: "Sala: todo el día"
-    ModificacionReserva:
-      type: object
-      description: "Resultado de cambiar las fechas: la diferencia de precio y, si\
-        \ se ha aplicado, la reserva nueva."
-      properties:
-        reserva:
-          $ref: "#/components/schemas/ReservaDto"
-          description: La reserva ya modificada; nula si solo se ha simulado
-        aplicada:
-          type: boolean
-          description: Si el cambio se ha guardado (false con simular=true)
-        totalAnterior:
-          type: number
-          example: 387.0
-        totalNuevo:
-          type: number
-          example: 412.0
-        diferencia:
-          type: number
-          description: "Total nuevo menos el anterior: positivo, a pagar de más; negativo,\
-            \ a devolver"
-          example: 25.0
-        inicio:
-          type: string
-          format: date-time
-        fin:
-          type: string
-          format: date-time
-        espacio:
-          type: string
-          description: Espacio con las fechas nuevas (en una habitación puede cambiar)
-          example: Habitación 102
     TemporadaDto:
       type: object
       description: "Temporada (baja, media o alta) con los periodos de fechas que\
@@ -4471,6 +4845,117 @@ components:
           - NOCHE
           - PERSONA
           - HORA
+    ReservaRecepcionDetalleDto:
+      type: object
+      description: "Vista de recepción de una reserva: incluye cliente, quién la creó\
+        \ y estado de cobro (RF-26, RF-36)."
+      properties:
+        reserva:
+          $ref: "#/components/schemas/ReservaDto"
+        cliente:
+          $ref: "#/components/schemas/ResumenUsuario"
+        creadaPor:
+          $ref: "#/components/schemas/ResumenUsuario"
+        importePagado:
+          type: number
+          description: Importe ya cobrado en pagos PAGADO
+          example: 0.0
+        importePendiente:
+          type: number
+          description: Importe pendiente de cobro
+          example: 480.0
+    OcupacionDia:
+      type: object
+      properties:
+        habitacionesTotales:
+          type: integer
+          format: int32
+        habitacionesOcupadas:
+          type: integer
+          format: int32
+        habitacionesBloqueadas:
+          type: integer
+          format: int32
+        salasTotales:
+          type: integer
+          format: int32
+        salasOcupadas:
+          type: integer
+          format: int32
+        salasBloqueadas:
+          type: integer
+          format: int32
+    PanelDiaDto:
+      type: object
+      description: "Panel operativo del día en recepción: llegadas, salidas, ocupació\
+        n y bloqueos (CU-21, RF-13)."
+      properties:
+        fecha:
+          type: string
+          format: date
+        llegadas:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReservaRecepcionDetalleDto"
+        salidas:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReservaRecepcionDetalleDto"
+        ocupacion:
+          $ref: "#/components/schemas/OcupacionDia"
+        bloqueos:
+          type: array
+          items:
+            $ref: "#/components/schemas/BloqueoDto"
+    ClienteRecepcionDto:
+      type: object
+      description: Ficha de cliente en el directorio de recepción.
+      properties:
+        id:
+          type: integer
+          format: int64
+        nombre:
+          type: string
+        apellidos:
+          type: string
+        email:
+          type: string
+        telefono:
+          type: string
+        nacionalidad:
+          type: string
+        ciudad:
+          type: string
+        paisResidencia:
+          type: string
+        estado:
+          type: string
+          enum:
+          - PENDIENTE_ACTIVACION
+          - ACTIVO
+          - DESACTIVADO
+        emailConfirmado:
+          type: boolean
+        totalReservas:
+          type: integer
+          format: int32
+        importePendiente:
+          type: number
+    ClienteAlojadoDto:
+      type: object
+      description: "Cliente con estancia o reserva activa hoy y su importe pendiente\
+        \ de cobro (CU-22, RF-37)."
+      properties:
+        cliente:
+          $ref: "#/components/schemas/ResumenUsuario"
+        reservasActivas:
+          type: array
+          items:
+            $ref: "#/components/schemas/ReservaRecepcionDetalleDto"
+        importePendienteTotal:
+          type: number
+          description: Suma pendiente de cobro de sus reservas activas hoy
+          example: 480.0
     SesionDto:
       type: object
       description: "Sesión abierta del usuario, para verlas y cerrarlas desde el perfil\

@@ -42,4 +42,19 @@ public interface ReservaRepository extends JpaRepository<Reserva, Long> {
             + "and r.inicio < :hasta and r.fin > :desde order by r.inicio")
     List<Reserva> findActivasSolapadas(Long espacioId, Instant desde, Instant hasta, Instant ahora,
             EstadoReserva confirmada, EstadoReserva pendiente);
+
+    /** Todas las reservas con cliente y creador cargados, para el buscador de recepcion (CU-21, RF-36). */
+    @EntityGraph(attributePaths = { "cliente", "creadaPor", "espacio" })
+    @Query("select r from Reserva r order by r.inicio desc")
+    List<Reserva> findAllParaRecepcion();
+
+    /** Reservas no canceladas que se solapan con un rango [desde, hasta) (panel del dia y alojados). */
+    default List<Reserva> findNoCanceladasEnRango(Instant desde, Instant hasta) {
+        return findSinEstadoEnRango(desde, hasta, EstadoReserva.CANCELADA);
+    }
+
+    @EntityGraph(attributePaths = { "cliente", "creadaPor", "espacio" })
+    @Query("select r from Reserva r where r.estado <> :excluido "
+            + "and r.inicio < :hasta and r.fin > :desde order by r.inicio")
+    List<Reserva> findSinEstadoEnRango(Instant desde, Instant hasta, EstadoReserva excluido);
 }

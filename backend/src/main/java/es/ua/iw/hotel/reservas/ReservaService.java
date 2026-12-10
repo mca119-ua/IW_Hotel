@@ -168,6 +168,12 @@ public class ReservaService {
         return aDto(reserva, describir(reserva), personal);
     }
 
+    /** Convierte una reserva a DTO con vista de personal (sePuedeCancelar sin limite de 48 h). */
+    @Transactional(readOnly = true)
+    public ReservaDto aDtoPersonal(Reserva r) {
+        return aDto(r, describir(r), true);
+    }
+
     /** Reservas del cliente, de la entrada mas reciente a la mas antigua (CU-16). */
     @Transactional(readOnly = true)
     public List<ReservaDto> deCliente(Long usuarioId) {
