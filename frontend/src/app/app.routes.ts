@@ -75,7 +75,12 @@ export const routes: Routes = [
     loadComponent: () => import('./paginas/habitaciones/habitaciones').then((m) => m.Habitaciones),
     title: `Habitaciones · ${HOTEL}`,
   },
-  pendiente('habitaciones/:id', 'Habitación'),
+  {
+    path: 'habitaciones/:id',
+    loadComponent: () =>
+      import('./paginas/detalle-habitacion/detalle-habitacion').then((m) => m.DetalleHabitacion),
+    title: `Habitación · ${HOTEL}`,
+  },
   { path: 'salas', component: Salas, title: `Salas de conferencias · ${HOTEL}` },
   { path: 'instalaciones', component: Instalaciones, title: `Instalaciones · ${HOTEL}` },
   {

@@ -43,7 +43,7 @@
         @for (tipo of tipos(); track tipo.id) {
           <a
             class="enlace-tarjeta"
-            routerLink="/habitaciones"
+            [routerLink]="['/habitaciones', tipo.id]"
             [attr.aria-label]="'Ver ' + tipo.nombre"
           >
             <app-tarjeta-espacio

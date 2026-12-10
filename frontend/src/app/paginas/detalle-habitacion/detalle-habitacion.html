@@ -1,0 +1,209 @@
+<div class="contenedor pagina">
+  <nav class="migas" aria-label="Estás aquí">
+    <a routerLink="/">Inicio</a>
+    <span aria-hidden="true">/</span>
+    <a routerLink="/habitaciones">Habitaciones</a>
+    @if (tipo(); as t) {
+      <span aria-hidden="true">/</span>
+      <span aria-current="page">{{ t.nombre }}</span>
+    }
+  </nav>
+
+  @if (cargando()) {
+    <app-estado-carga texto="Cargando la habitación…" />
+  } @else if (noEncontrada()) {
+    <div class="no-encontrada" role="status">
+      <h1>Habitación no encontrada</h1>
+      <p>El tipo de habitación que buscas no existe o ya no está disponible.</p>
+      <a class="boton" routerLink="/habitaciones">Ver todas las habitaciones</a>
+    </div>
+  } @else if (error()) {
+    <app-estado-error
+      mensaje="No se ha podido cargar la habitación. Comprueba tu conexión e inténtalo de nuevo."
+      (reintentar)="cargar()"
+    />
+  } @else if (tipo(); as t) {
+    <header class="cabecera">
+      <h1>{{ t.nombre }}</h1>
+      <p>{{ t.descripcion }}</p>
+    </header>
+
+    <div class="disposicion">
+      <div class="contenido">
+        <section class="galeria" aria-label="Fotos">
+          <img class="foto-principal" [src]="fotoPrincipal()" [alt]="t.nombre" />
+          @if (fotos().length > 1) {
+            <ul class="miniaturas">
+              @for (foto of fotos(); track foto; let i = $index) {
+                <li>
+                  <button
+                    type="button"
+                    [class.activa]="foto === fotoPrincipal()"
+                    [attr.aria-pressed]="foto === fotoPrincipal()"
+                    [attr.aria-label]="'Ver foto ' + (i + 1) + ' de ' + fotos().length"
+                    (click)="elegirFoto(i)"
+                  >
+                    <img [src]="foto" alt="" loading="lazy" />
+                  </button>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+
+        @if (resumen(); as r) {
+          <section class="bloque" aria-labelledby="titulo-caracteristicas">
+            <h2 id="titulo-caracteristicas">Características</h2>
+            <ul class="caracteristicas">
+              <li>{{ caracteristicasTexto() }}</li>
+              <li>{{ plantas() }}</li>
+              <li>
+                {{ r.plazasMax === 1 ? 'Para 1 persona' : 'Hasta ' + r.plazasMax + ' personas' }}
+              </li>
+            </ul>
+          </section>
+        }
+
+        <section class="bloque" aria-labelledby="titulo-tarifas">
+          <h2 id="titulo-tarifas">Tarifa por noche</h2>
+          <table>
+            <caption class="visualmente-oculto">
+              Precio por noche en cada temporada, IVA incluido
+            </caption>
+            <thead>
+              <tr>
+                <th scope="col">Temporada</th>
+                <th scope="col">Precio</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (nivel of niveles; track nivel) {
+                <tr [class.actual]="nivel === temporadaActual()">
+                  <th scope="row">
+                    {{ nivelTexto(nivel) }}
+                    @if (periodosDe(nivel); as periodos) {
+                      <span class="periodos">{{ periodos }}</span>
+                    }
+                    @if (nivel === temporadaActual()) {
+                      <span class="marca">Actual</span>
+                    }
+                  </th>
+                  <td>{{ euros(precioDe(nivel)) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </section>
+
+        @if (regimenes().length > 0) {
+          <section class="bloque" aria-labelledby="titulo-regimen">
+            <h2 id="titulo-regimen">Régimen</h2>
+            <p class="nota">Suplemento por habitación y noche; se elige al reservar.</p>
+            <ul class="regimenes">
+              @for (regimen of regimenes(); track regimen.id) {
+                <li>
+                  <span>{{ regimen.nombre }}</span>
+                  <strong>{{ precioRegimen(regimen) }}</strong>
+                </li>
+              }
+            </ul>
+          </section>
+        }
+      </div>
+
+      <aside class="caja" aria-labelledby="titulo-caja">
+        <p class="desde" id="titulo-caja">
+          Desde <strong>{{ euros(precioActual()) }}</strong> / noche
+        </p>
+
+        <div class="campos">
+          <div class="campo">
+            <label for="entrada">Entrada</label>
+            <input
+              id="entrada"
+              type="date"
+              [min]="hoy"
+              [value]="entrada()"
+              [attr.aria-invalid]="errores().entrada ? true : null"
+              [attr.aria-describedby]="errores().entrada ? 'entrada-error' : null"
+              (change)="cambiarEntrada($event)"
+            />
+            @if (errores().entrada; as texto) {
+              <p id="entrada-error" class="mensaje-campo" role="alert">{{ texto }}</p>
+            }
+          </div>
+
+          <div class="campo">
+            <label for="salida">Salida</label>
+            <input
+              id="salida"
+              type="date"
+              [min]="entrada() || hoy"
+              [value]="salida()"
+              [attr.aria-invalid]="errores().salida ? true : null"
+              [attr.aria-describedby]="errores().salida ? 'salida-error' : null"
+              (change)="cambiarSalida($event)"
+            />
+            @if (errores().salida; as texto) {
+              <p id="salida-error" class="mensaje-campo" role="alert">{{ texto }}</p>
+            }
+          </div>
+
+          <div class="campo">
+            <label for="huespedes">Huéspedes</label>
+            <select id="huespedes" [value]="huespedes()" (change)="cambiarHuespedes($event)">
+              @for (n of opcionesHuespedes(); track n) {
+                <option [value]="n">{{ n === 1 ? '1 huésped' : n + ' huéspedes' }}</option>
+              }
+            </select>
+          </div>
+        </div>
+
+        <div class="resultado" aria-live="polite">
+          @if (comprobando()) {
+            <app-estado-carga texto="Comprobando la disponibilidad…" />
+          } @else if (disponible(); as d) {
+            <ul class="desglose">
+              @for (tramo of tramos(); track $index) {
+                <li>
+                  <span>
+                    {{ noches(tramo.noches) }} × {{ euros(tramo.precio) }}
+                    <small>{{ nivelTexto(tramo.temporada) }}</small>
+                  </span>
+                  <span>{{ euros(tramo.importe) }}</span>
+                </li>
+              }
+            </ul>
+            <p class="total">
+              <span>Total estimado</span>
+              <strong>{{ euros(d.opcion.precioTotal) }}</strong>
+            </p>
+            <p class="libres">
+              {{
+                d.opcion.habitacionesDisponibles === 1
+                  ? 'Queda 1 habitación de este tipo'
+                  : 'Quedan ' + d.opcion.habitacionesDisponibles + ' habitaciones de este tipo'
+              }}
+              para {{ noches(d.noches) }}.
+            </p>
+            <a class="boton reservar" routerLink="/reserva" [queryParams]="parametrosReserva()">
+              Reservar
+            </a>
+          } @else if (completo()) {
+            <p class="aviso" role="status">
+              No quedan habitaciones de este tipo para esas fechas y huéspedes. Prueba con otras
+              fechas o <a routerLink="/habitaciones">elige otro tipo de habitación</a>.
+            </p>
+          } @else if (errorConsulta(); as mensaje) {
+            <div class="aviso error" role="alert">
+              <p>{{ mensaje }}</p>
+              <button type="button" class="enlace" (click)="comprobar()">Volver a comprobar</button>
+            </div>
+          }
+        </div>
+
+        <p class="sin-cuenta">No necesitas cuenta para consultar.</p>
+      </aside>
+    </div>
+  }
+</div>
