@@ -313,6 +313,9 @@ Los errores de validación (`400`) añaden `errores`, con el campo y el motivo d
 | `POST` | `/perfil/cambio-contrasena` | token | Enviar el enlace para cambiar la contraseña |
 | `GET` · `DELETE` | `/perfil/sesiones` · `/perfil/sesiones/{id}` | token | Ver las sesiones / cerrar las demás o una |
 | `GET` | `/perfil/datos` | token | Descargar mis datos (JSON) |
+| `POST` | `/recepcion/reservas` | RECEPCION | Crear reserva presencial/telefónica (cliente nuevo o existente) |
+| `POST` | `/recepcion/bloqueos` | RECEPCION | Bloquear una habitación o sala (409 con `reservasAfectadas` si hay solape) |
+| `DELETE` | `/recepcion/bloqueos/{id}` | RECEPCION | Desbloquear un espacio |
 
 Todas las rutas cuelgan de `/api/v1`. El detalle de cada campo y respuesta está en la [especificación OpenAPI](api/openapi.yaml).
 
@@ -823,6 +826,31 @@ Para el usuario de la sesión (cualquier rol). Todas las rutas requieren token y
 
 ---
 
+## 10b. Recepción: reservas presenciales y bloqueos
+
+Requiere rol **`RECEPCION`** o **`WEBMASTER`** (RNF-02).
+
+### `POST /api/v1/recepcion/reservas` — crear reserva presencial o telefónica
+
+Crea una reserva con `origen: "RECEPCION"` sobre un único espacio, reutilizando la comprobación de disponibilidad, fechas (RF-19), aforo (RF-20) y cálculo de precio congelado (RF-16, RF-17, RF-27).
+
+- Busca al cliente en `cliente.email` o `cliente.telefono`: si existe reutiliza su cuenta sin duplicarla (`clienteNuevo: false`); si no existe, la crea en `PENDIENTE_ACTIVACION` (`clienteNuevo: true`) y envía el enlace de activación de un solo uso por correo (CU-06 a CU-08, RF-05).
+- `enviarCorreo` (por defecto `true`) permite desmarcar el envío del correo de confirmación de reserva (RF-24).
+- Responde `201` con `reserva`, `cliente`, `creadaPor` y `clienteNuevo`.
+
+### `POST /api/v1/recepcion/bloqueos` — bloquear un espacio
+
+Cuerpo `{"espacioId": 10, "desde": "2027-07-10T15:00:00+02:00", "hasta": "2027-07-12T12:00:00+02:00", "motivo": "Pintura"}`. Responde `201` con el bloqueo registrado y quién lo creó (CU-09, RF-07).
+
+- Si existen reservas activas solapadas en ese periodo, responde `409 Conflict` incluyendo la lista `reservasAfectadas` (localizador, estado, inicio, fin y cliente).
+- Un espacio bloqueado deja de aparecer como disponible y no se puede reservar.
+
+### `DELETE /api/v1/recepcion/bloqueos/{id}` — desbloquear un espacio
+
+Libera un bloqueo activo (`liberado_en = now()`) y devuelve el espacio a la disponibilidad (`204`, CU-10). Si no existe o ya estaba liberado, `404`.
+
+---
+
 ## 11. Reglas de negocio que aplica la API
 
 | Requisito | Cómo lo aplica la API |
@@ -841,7 +869,9 @@ Para el usuario de la sesión (cualquier rol). Todas las rutas requieren token y
 | RF-22 | La reserva devuelve el desglose (espacio y suplementos, IVA incluido) y `cancelableHasta` |
 | RF-24 | Localizador único (`IMP-AAMM-XXXXXX`) y correo de confirmación |
 | RF-25, CU-15 | Cancelar libera el espacio, anula o reembolsa el pago y avisa por correo; cambiar las fechas recomprueba la disponibilidad y muestra la diferencia de precio. El cliente, solo hasta 48 h antes |
-| RF-26 | Se guardan el origen (`WEB`), quién la creó y cuándo se creó, modificó o canceló |
+| RF-05, CU-06 | Recepción busca al cliente por correo/teléfono y reutiliza su cuenta; si es nuevo la crea pendiente y envía enlace |
+| RF-07, CU-09 | Los bloqueos impiden reservar el espacio y se rechazan con `409` (`reservasAfectadas`) si hay reservas activas solapadas |
+| RF-26 | Se guardan el origen (`WEB` o `RECEPCION`), quién la creó y cuándo se creó, modificó o canceló |
 | RF-06, CU-17 | La contraseña se elige con un enlace de un solo uso y con caducidad; nunca se envía por correo |
 | RF-21, RNF-08 | El registro exige todos los datos personales y aceptar la política de privacidad; crea la cuenta en `PENDIENTE_ACTIVACION` |
 | RF-27 | Cambiar tarifas o suplementos no altera las reservas hechas: sus precios quedan congelados |
@@ -856,7 +886,7 @@ Para el usuario de la sesión (cualquier rol). Todas las rutas requieren token y
 | RNF-07 | Error de acceso genérico y respuestas neutras en registro, reenvío y recuperación, exista o no el correo |
 | RNF-09 | Errores con el campo y el motivo, en formato RFC 9457 |
 
-Quedan fuera de esta versión, en los siguientes bloques de la [planificación](Planificacion.md): pago con tarjeta (TPVV), reservas desde recepción, bloqueos, usuarios e informes.
+Quedan fuera de esta versión, en los siguientes bloques de la [planificación](Planificacion.md): pago con tarjeta (TPVV), panel/búsqueda/cobros de recepción, usuarios e informes.
 
 ---
 

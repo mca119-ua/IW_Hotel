@@ -21,6 +21,7 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import es.ua.iw.hotel.recepcion.BloqueoConflictoException;
 import es.ua.iw.hotel.seguridad.CredencialesInvalidasException;
 import es.ua.iw.hotel.seguridad.EnlacesAcceso;
 
@@ -40,6 +41,13 @@ public class ManejadorErrores extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ConflictoException.class)
     ProblemDetail conflicto(ConflictoException e) {
         return problema(HttpStatus.CONFLICT, "Conflicto con el estado actual", e.getMessage());
+    }
+
+    @ExceptionHandler(BloqueoConflictoException.class)
+    ProblemDetail bloqueoConflicto(BloqueoConflictoException e) {
+        ProblemDetail p = problema(HttpStatus.CONFLICT, "Conflicto con reservas activas", e.getMessage());
+        p.setProperty("reservasAfectadas", e.getReservasAfectadas());
+        return p;
     }
 
     @ExceptionHandler(ReglaNegocioException.class)

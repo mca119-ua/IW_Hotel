@@ -54,6 +54,10 @@ tags:
     \ Un espacio está libre si está activo y no tiene bloqueos, reservas confirmadas\
     \ ni retenciones de pago en vigor que se solapen con lo pedido. Precios con IVA\
     \ incluido y sin suplementos."
+- name: Recepción
+  description: "Operaciones de mostrador y teléfono: reservas presenciales, bloqueos\
+    \ de espacios, panel del día, búsqueda de reservas, clientes y cobros. Requiere\
+    \ rol RECEPCION o WEBMASTER."
 - name: Temporadas
   description: "Temporadas baja, media y alta, y los periodos de fechas de cada una.\
     \ El precio de cada noche u hora es la tarifa de la temporada de su fecha (RF-16)."
@@ -1397,6 +1401,130 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
         "400":
           description: Datos no válidos (ver «errores»)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/recepcion/reservas:
+    post:
+      tags:
+      - Recepción
+      summary: Crear una reserva presencial o telefónica
+      description: "Crea una reserva con origen RECEPCION sobre un único espacio,\
+        \ reutilizando la comprobación de disponibilidad, aforo, fechas y cálculo\
+        \ de precio. Busca al cliente por correo o teléfono: si existe reutiliza su\
+        \ cuenta; si no, la crea en PENDIENTE_ACTIVACION y envía enlace de un solo\
+        \ uso (CU-06 a CU-08, RF-05, RF-24, RF-26)."
+      operationId: crearReserva
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReservaRecepcionPeticion"
+        required: true
+      responses:
+        "201":
+          description: Reserva confirmada
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/ReservaRecepcionDto"
+        "400":
+          description: Datos no válidos (ver «errores»)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Sin sesión
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: Requiere rol RECEPCION o WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: "No existe el tipo de habitación, la sala o algún suplemento"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: El espacio ya no está libre en esas fechas u horas
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: "Fechas pasadas, aforo superado, suplemento no permitido o\
+            \ cuenta desactivada"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/recepcion/bloqueos:
+    post:
+      tags:
+      - Recepción
+      summary: Bloquear un espacio
+      description: "Bloquea una habitación o sala en un periodo con motivo, registrando\
+        \ quién lo crea (CU-09, RF-07). Si hay reservas activas solapadas responde\
+        \ 409 listando «reservasAfectadas»."
+      operationId: crearBloqueo
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BloqueoPeticion"
+        required: true
+      responses:
+        "201":
+          description: Espacio bloqueado
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/BloqueoDto"
+        "400":
+          description: Datos no válidos
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Sin sesión
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: Requiere rol RECEPCION o WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: No existe el espacio
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: Hay reservas activas solapadas (ver «reservasAfectadas») o
+            ya existe un bloqueo
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: Fechas no válidas o pasadas
           content:
             application/problem+json:
               schema:
@@ -2850,6 +2978,44 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
       security:
       - bearer: []
+  /api/v1/recepcion/bloqueos/{id}:
+    delete:
+      tags:
+      - Recepción
+      summary: Desbloquear un espacio
+      description: "Libera un bloqueo activo y devuelve el espacio a la disponibilidad\
+        \ (CU-10, RF-07)."
+      operationId: desbloquear
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: Espacio desbloqueado
+        "401":
+          description: Sin sesión
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: Requiere rol RECEPCION o WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "404":
+          description: No existe el bloqueo o ya estaba liberado
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
   /api/v1/perfil/sesiones/{id}:
     delete:
       tags:
@@ -3567,6 +3733,233 @@ components:
         motivoCancelacion:
           type: string
           description: "Motivo indicado al cancelar, si lo hay"
+    DatosClienteRecepcion:
+      type: object
+      description: "Datos del cliente. Si el correo o el teléfono ya pertenecen a\
+        \ una cuenta existente, se reutiliza sin duplicarla; si no existe, se crea\
+        \ en PENDIENTE_ACTIVACION y se envía el enlace de activación."
+      properties:
+        nombre:
+          type: string
+          example: Ana
+          maxLength: 80
+          minLength: 0
+        apellidos:
+          type: string
+          example: Pérez Ruiz
+          maxLength: 120
+          minLength: 0
+        email:
+          type: string
+          format: email
+          example: ana.perez@example.com
+          maxLength: 160
+          minLength: 0
+        telefono:
+          type: string
+          example: +34 611 222 333
+          maxLength: 25
+          minLength: 0
+          pattern: "^$|^\\+?[0-9 ()-]{6,25}$"
+        fechaNacimiento:
+          type: string
+          format: date
+        nacionalidad:
+          type: string
+          maxLength: 60
+          minLength: 0
+        paisResidencia:
+          type: string
+          maxLength: 60
+          minLength: 0
+        codigoPostal:
+          type: string
+          maxLength: 12
+          minLength: 0
+        ciudad:
+          type: string
+          maxLength: 80
+          minLength: 0
+      required:
+      - apellidos
+      - email
+      - nombre
+    ReservaRecepcionPeticion:
+      type: object
+      description: "Petición de reserva presencial o telefónica desde recepción (CU-06,\
+        \ RF-05, RF-24, RF-26)."
+      properties:
+        tipoHabitacionId:
+          type: integer
+          format: int64
+          description: "Tipo de habitación que se reserva. Indica este o salaId, no\
+            \ los dos."
+          example: 2
+        habitacionId:
+          type: integer
+          format: int64
+          description: "Opcional (solo habitaciones): id de una habitación concreta\
+            \ preferida si está libre."
+        salaId:
+          type: integer
+          format: int64
+          description: "Sala que se reserva. Indica esta o tipoHabitacionId, no los\
+            \ dos."
+        entrada:
+          type: string
+          format: date
+          description: "Habitación: día de entrada (desde las 15:00)"
+          example: 2027-06-28
+        salida:
+          type: string
+          format: date
+          description: "Habitación: día de salida (hasta las 12:00)"
+          example: 2027-07-02
+        fecha:
+          type: string
+          format: date
+          description: "Sala: día de uso"
+          example: 2027-03-10
+        horaInicio:
+          type: string
+          description: "Sala: hora de inicio, en punto"
+          example: 09:00
+        horaFin:
+          type: string
+          description: "Sala: hora de fin, en punto"
+          example: 13:00
+        diaCompleto:
+          type: boolean
+          description: "Sala: todo el día (se cobra como 8 horas, RF-17)"
+        personas:
+          type: integer
+          format: int32
+          description: Huéspedes (habitación) o asistentes (sala)
+          example: 2
+          maximum: 500
+          minimum: 1
+        suplementos:
+          type: array
+          description: Ids de los suplementos elegidos
+          example:
+          - 2
+          items:
+            type: integer
+            format: int64
+          maxItems: 10
+          minItems: 0
+        cliente:
+          $ref: "#/components/schemas/DatosClienteRecepcion"
+        enviarCorreo:
+          type: boolean
+          description: Enviar correo de confirmación al cliente (RF-24). Por defecto
+            true.
+          example: true
+      required:
+      - cliente
+      - personas
+    ReservaRecepcionDto:
+      type: object
+      description: "Resultado de crear una reserva desde recepción, con el cliente\
+        \ y quién la creó (RF-05, RF-26)."
+      properties:
+        reserva:
+          $ref: "#/components/schemas/ReservaDto"
+        cliente:
+          $ref: "#/components/schemas/ResumenUsuario"
+        creadaPor:
+          $ref: "#/components/schemas/ResumenUsuario"
+        clienteNuevo:
+          type: boolean
+          description: true si se creó una cuenta nueva de cliente (y se envió enlace
+            de activación)
+    ResumenUsuario:
+      type: object
+      properties:
+        id:
+          type: integer
+          format: int64
+        nombre:
+          type: string
+        apellidos:
+          type: string
+        email:
+          type: string
+        telefono:
+          type: string
+        estado:
+          type: string
+          enum:
+          - PENDIENTE_ACTIVACION
+          - ACTIVO
+          - DESACTIVADO
+    BloqueoPeticion:
+      type: object
+      description: "Datos para bloquear un espacio desde recepción (CU-09, RF-07)."
+      properties:
+        espacioId:
+          type: integer
+          format: int64
+          description: Id del espacio (habitación o sala) a bloquear
+          example: 1
+        desde:
+          type: string
+          format: date-time
+          description: Inicio del bloqueo (ISO 8601)
+          example: 2027-07-10T15:00:00+02:00
+        hasta:
+          type: string
+          format: date-time
+          description: "Fin del bloqueo (ISO 8601), posterior a «desde»"
+          example: 2027-07-12T12:00:00+02:00
+        motivo:
+          type: string
+          description: "Motivo del bloqueo (mantenimiento, reforma, evento interno…\
+            )"
+          example: Pintura y mantenimiento
+          maxLength: 200
+          minLength: 0
+      required:
+      - desde
+      - espacioId
+      - hasta
+      - motivo
+    BloqueoDto:
+      type: object
+      description: "Bloqueo temporal de una habitación o sala (CU-09, RF-07)."
+      properties:
+        id:
+          type: integer
+          format: int64
+        espacioId:
+          type: integer
+          format: int64
+        tipoEspacio:
+          type: string
+          enum:
+          - HABITACION
+          - SALA
+        nombreEspacio:
+          type: string
+        desde:
+          type: string
+          format: date-time
+        hasta:
+          type: string
+          format: date-time
+        motivo:
+          type: string
+        creadoPorId:
+          type: integer
+          format: int64
+        creadoPorNombre:
+          type: string
+        creadoEn:
+          type: string
+          format: date-time
+        liberadoEn:
+          type: string
+          format: date-time
     CancelacionPeticion:
       type: object
       description: Motivo opcional de la cancelación (CU-15).
