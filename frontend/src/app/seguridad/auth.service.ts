@@ -1,13 +1,22 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, catchError, map, of, tap } from 'rxjs';
-import { Rol, SesionGuardada, TokenRespuesta, UsuarioActual } from './auth.modelos';
+import {
+  MensajeRespuesta,
+  RegistroPeticion,
+  Rol,
+  SesionGuardada,
+  TokenRespuesta,
+  UsuarioActual,
+} from './auth.modelos';
 
 /** Clave con la que se guarda la sesión en el navegador. */
 export const CLAVE_SESION = 'hotel-imperial.sesion';
 
 export const API_TOKEN = '/api/v1/auth/token';
 export const API_LOGOUT = '/api/v1/auth/logout';
+export const API_REGISTRO = '/api/v1/auth/registro';
+export const API_ACTIVACION_REENVIAR = '/api/v1/auth/activacion/reenviar';
 
 /** Cada rol tiene los permisos de los anteriores (RNF-02): CLIENTE < RECEPCION < WEBMASTER. */
 const NIVEL: Record<Rol, number> = { CLIENTE: 1, RECEPCION: 2, WEBMASTER: 3 };
@@ -47,6 +56,26 @@ export class AuthService {
       tap((r) => this.guardar({ token: r.accessToken, usuario: r.usuario, sesion: r.sesion })),
       map((r) => r.usuario),
     );
+  }
+
+  /** Registra un cliente nuevo y solicita el envío del enlace de activación (CU-02, RF-21). */
+  registrar(datos: RegistroPeticion): Observable<MensajeRespuesta> {
+    return this.http.post<MensajeRespuesta>(API_REGISTRO, {
+      ...datos,
+      nombre: datos.nombre.trim(),
+      apellidos: datos.apellidos.trim(),
+      nacionalidad: datos.nacionalidad.trim(),
+      email: datos.email.trim(),
+      telefono: datos.telefono.trim(),
+      paisResidencia: datos.paisResidencia.trim(),
+      codigoPostal: datos.codigoPostal.trim(),
+      ciudad: datos.ciudad.trim(),
+    });
+  }
+
+  /** Solicita el reenvío del enlace de activación para una cuenta pendiente (CU-17). */
+  reenviarActivacion(email: string): Observable<MensajeRespuesta> {
+    return this.http.post<MensajeRespuesta>(API_ACTIVACION_REENVIAR, { email: email.trim() });
   }
 
   /** Cierra la sesión en el servidor y en el navegador. Si el servidor falla, se olvida igualmente. */

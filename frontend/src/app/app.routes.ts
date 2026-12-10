@@ -14,6 +14,7 @@ import { MiPrivacidad } from './paginas/mi-cuenta/privacidad/mi-privacidad';
 import { MisReservas } from './paginas/mi-cuenta/reservas/mis-reservas';
 import { NoEncontrada } from './paginas/no-encontrada/no-encontrada';
 import { Area, AREAS, Panel } from './paginas/panel/panel';
+import { Registro } from './paginas/registro/registro';
 import { Salas } from './paginas/salas/salas';
 import { Rol } from './seguridad/auth.modelos';
 import { conRol } from './seguridad/guards';
@@ -83,7 +84,7 @@ export const routes: Routes = [
   { path: 'contacto', component: Contacto, title: `Contacto · ${HOTEL}` },
   { path: 'iniciar-sesion', component: IniciarSesion, title: `Iniciar sesión · ${HOTEL}` },
   pendiente('recuperar-contrasena', 'Recuperar acceso'),
-  pendiente('registro', 'Registrarse'),
+  { path: 'registro', component: Registro, title: `Registrarse · ${HOTEL}` },
   { path: 'aviso-legal', component: AvisoLegal, title: `Aviso legal · ${HOTEL}` },
   { path: 'privacidad', component: Privacidad, title: `Política de privacidad · ${HOTEL}` },
   { path: 'cookies', component: Cookies, title: `Política de cookies · ${HOTEL}` },

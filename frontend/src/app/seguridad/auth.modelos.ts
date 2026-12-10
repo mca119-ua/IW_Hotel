@@ -39,3 +39,36 @@ export interface SesionGuardada {
 
 /** Por qué se llega a la página de inicio de sesión (parámetro «motivo»). */
 export type MotivoAcceso = 'cierre' | 'inactividad' | 'caducada';
+
+/** Datos del formulario de registro de cliente (CU-02, RF-21, RNF-08). */
+export interface RegistroPeticion {
+  nombre: string;
+  apellidos: string;
+  fechaNacimiento: string;
+  nacionalidad: string;
+  email: string;
+  telefono: string;
+  paisResidencia: string;
+  codigoPostal: string;
+  ciudad: string;
+  privacidad: boolean;
+  aceptaBoletin: boolean;
+}
+
+/** Respuesta neutra que no revela si un correo tiene cuenta (RNF-07). */
+export interface MensajeRespuesta {
+  mensaje: string;
+}
+
+/** Error de validación en un campo concreto (RFC 9457, RNF-09). */
+export interface CampoError {
+  campo: string;
+  mensaje: string;
+}
+
+/** Estructura de error devuelta por la API en formato Problem Details. */
+export interface ProblemaApi {
+  title?: string;
+  detail?: string;
+  errores?: CampoError[];
+}
