@@ -127,6 +127,47 @@ Devuelve los datos del usuario al que pertenece el token, con su `rol` (para lle
 
 > Un token de una sesión cerrada o caducada devuelve `401` **en cualquier petición, también en las públicas**. Si la web recibe un `401`, debe olvidar el token y seguir sin sesión.
 
+### Registro y activación de la cuenta
+
+El registro es **público** (CU-02, RF-21, RNF-08) y nunca envía una contraseña por correo (RF-06): crea la cuenta en `PENDIENTE_ACTIVACION` y envía al correo un enlace de un solo uso (`/activar?token=…`) que caduca en 24 horas.
+
+#### `POST /api/v1/auth/registro` — registrar un cliente nuevo
+
+```http
+POST /api/v1/auth/registro
+Content-Type: application/json
+
+{
+  "nombre": "Carlos",
+  "apellidos": "Navarro Gómez",
+  "fechaNacimiento": "1995-04-12",
+  "nacionalidad": "Española",
+  "email": "carlos.navarro@example.com",
+  "telefono": "+34 612 345 678",
+  "paisResidencia": "España",
+  "codigoPostal": "03001",
+  "ciudad": "Alicante",
+  "privacidad": true,
+  "aceptaBoletin": false
+}
+```
+
+- Responde `202` con un mensaje neutro (`{"mensaje": "…"}`), exista o no el correo (RNF-07).
+- Si el correo ya pertenece a una cuenta `ACTIVO` o `DESACTIVADO`, no se crea nada ni se envía correo; si sigue en `PENDIENTE_ACTIVACION`, se reenvía un enlace nuevo invalidando el anterior.
+- `aceptaBoletin` es opcional (`false` por defecto). Todos los demás campos son obligatorios y `privacidad` debe ser `true` (`400` con `errores` si falta alguno o el formato no es válido).
+
+#### `POST /api/v1/auth/activar` — activar la cuenta con el enlace
+
+Cuerpo `{"token": "…", "password": "Imperial2027!"}`. Responde `204`.
+
+- Solo admite enlaces de tipo `ACTIVACION` que no hayan caducado ni se hayan usado (`410 Gone` si no vale, indicando que pida uno nuevo).
+- La contraseña debe tener entre 8 y 72 caracteres, con al menos una letra y un número (`400` con `errores` si no).
+- Guarda la contraseña cifrada (BCrypt), marca el correo como confirmado, gasta el enlace y pasa la cuenta a `ACTIVO`. A partir de entonces se puede iniciar sesión con `POST /api/v1/auth/token`.
+
+#### `POST /api/v1/auth/activacion/reenviar` — reenviar el enlace de activación
+
+Cuerpo `{"email": "carlos.navarro@example.com"}`. Responde `202` con un mensaje neutro (RNF-07). Solo envía un enlace nuevo (invalidando el anterior) si existe una cuenta en `PENDIENTE_ACTIVACION` con ese correo.
+
 ### Enlaces de un solo uso: elegir la contraseña
 
 Las contraseñas nunca se envían por correo (RF-06). El usuario recibe un enlace con un `token` de un solo uso (`/activar?token=…` o `/nueva-contrasena?token=…` en la web) y elige su contraseña con él (CU-17):
@@ -214,6 +255,9 @@ Los errores de validación (`400`) añaden `errores`, con el campo y el motivo d
 
 | Método | Ruta | | Descripción |
 |---|---|:-:|---|
+| `POST` | `/auth/registro` | 🔓 | Registrar una cuenta nueva de cliente y enviar el enlace de activación |
+| `POST` | `/auth/activar` | 🔓 | Activar la cuenta y elegir la contraseña con el enlace de activación |
+| `POST` | `/auth/activacion/reenviar` | 🔓 | Reenviar el enlace de activación (respuesta neutra) |
 | `POST` | `/auth/token` | 🔓 | Iniciar sesión (obtener un token) |
 | `POST` | `/auth/logout` | token | Cerrar sesión |
 | `GET` | `/auth/yo` | token | Usuario de la sesión |
@@ -783,6 +827,7 @@ Para el usuario de la sesión (cualquier rol). Todas las rutas requieren token y
 | RF-25, CU-15 | Cancelar libera el espacio, anula o reembolsa el pago y avisa por correo; cambiar las fechas recomprueba la disponibilidad y muestra la diferencia de precio. El cliente, solo hasta 48 h antes |
 | RF-26 | Se guardan el origen (`WEB`), quién la creó y cuándo se creó, modificó o canceló |
 | RF-06, CU-17 | La contraseña se elige con un enlace de un solo uso y con caducidad; nunca se envía por correo |
+| RF-21, RNF-08 | El registro exige todos los datos personales y aceptar la política de privacidad; crea la cuenta en `PENDIENTE_ACTIVACION` |
 | RF-27 | Cambiar tarifas o suplementos no altera las reservas hechas: sus precios quedan congelados |
 | RF-28 | Una habitación o sala con reservas o bloqueos se desactiva en vez de borrarse |
 | RF-31, RF-32 | El cliente edita su perfil y las ofertas, cambia la contraseña por enlace y cierra sus sesiones |
@@ -792,10 +837,10 @@ Para el usuario de la sesión (cualquier rol). Todas las rutas requieren token y
 | RF-30 | El formulario de contacto es público; los mensajes solo los lee el WEBMASTER |
 | RF-41 | Una sala solo ofrece suplementos de ámbito `SALA`, y al reservarla solo se pueden elegir los suyos |
 | RNF-02 | WEBMASTER > RECEPCION > CLIENTE: cada rol tiene los permisos de los inferiores |
-| RNF-07 | Error de acceso genérico, exista o no el correo |
+| RNF-07 | Error de acceso genérico y respuestas neutras en registro y reenvío, exista o no el correo |
 | RNF-09 | Errores con el campo y el motivo, en formato RFC 9457 |
 
-Quedan fuera de esta versión, en los siguientes bloques de la [planificación](Planificacion.md): pago con tarjeta (TPVV), registro de clientes, reservas desde recepción, bloqueos, usuarios e informes.
+Quedan fuera de esta versión, en los siguientes bloques de la [planificación](Planificacion.md): pago con tarjeta (TPVV), recuperación de contraseña olvidada, reservas desde recepción, bloqueos, usuarios e informes.
 
 ---
 

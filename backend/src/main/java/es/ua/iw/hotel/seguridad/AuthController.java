@@ -15,7 +15,10 @@ import es.ua.iw.hotel.comun.RecursoNoEncontradoException;
 import es.ua.iw.hotel.repositorio.UsuarioRepository;
 import es.ua.iw.hotel.seguridad.dto.EnlaceInfo;
 import es.ua.iw.hotel.seguridad.dto.EnlacePeticion;
+import es.ua.iw.hotel.seguridad.dto.MensajeRespuesta;
 import es.ua.iw.hotel.seguridad.dto.NuevaContrasenaPeticion;
+import es.ua.iw.hotel.seguridad.dto.ReenvioActivacionPeticion;
+import es.ua.iw.hotel.seguridad.dto.RegistroPeticion;
 import es.ua.iw.hotel.seguridad.dto.TokenPeticion;
 import es.ua.iw.hotel.seguridad.dto.TokenRespuesta;
 import es.ua.iw.hotel.seguridad.dto.UsuarioActual;
@@ -35,13 +38,15 @@ public class AuthController {
     private final SesionService sesiones;
     private final UsuarioRepository usuarios;
     private final EnlacesAcceso enlaces;
+    private final RegistroService registro;
 
     public AuthController(TokenService tokens, SesionService sesiones, UsuarioRepository usuarios,
-            EnlacesAcceso enlaces) {
+            EnlacesAcceso enlaces, RegistroService registro) {
         this.tokens = tokens;
         this.sesiones = sesiones;
         this.usuarios = usuarios;
         this.enlaces = enlaces;
+        this.registro = registro;
     }
 
     @PostMapping("/token")
@@ -55,6 +60,43 @@ public class AuthController {
     public TokenRespuesta token(@Valid @RequestBody TokenPeticion peticion,
             @Parameter(hidden = true) @RequestHeader(value = HttpHeaders.USER_AGENT, required = false) String userAgent) {
         return tokens.emitir(peticion.email(), peticion.password(), peticion.recordarSesion(), userAgent);
+    }
+
+    @PostMapping("/registro")
+    @Operation(summary = "Registrar una cuenta de cliente",
+            description = "Público (CU-02, RF-21, RNF-08). Crea la cuenta en PENDIENTE_ACTIVACION y envía al correo "
+                    + "un enlace de un solo uso (caduca en 24 h) para elegir la contraseña. Si el correo ya existe, "
+                    + "la respuesta es la misma para no revelarlo (RNF-07) y, si la cuenta ya está activa, no se crea nada.")
+    @ApiResponse(responseCode = "202", description = "Solicitud recibida (respuesta neutra)")
+    @ApiResponse(responseCode = "400", description = "Falta algún campo obligatorio, un formato no es válido o no se aceptó la privacidad")
+    public ResponseEntity<MensajeRespuesta> registro(@Valid @RequestBody RegistroPeticion peticion) {
+        registro.registrar(peticion);
+        return ResponseEntity.accepted().body(new MensajeRespuesta(
+                "Si el correo es válido, te hemos enviado un enlace para activar tu cuenta y elegir tu contraseña."));
+    }
+
+    @PostMapping("/activar")
+    @Operation(summary = "Activar la cuenta con un enlace",
+            description = "Público (CU-17, RF-06). Comprueba que el enlace de activación no ha caducado ni se ha usado, "
+                    + "guarda la contraseña cifrada (BCrypt), confirma el correo y pasa la cuenta a ACTIVO.")
+    @ApiResponse(responseCode = "204", description = "Cuenta activada y contraseña guardada")
+    @ApiResponse(responseCode = "400", description = "La contraseña no cumple la regla (8-72 caracteres, letra y número)")
+    @ApiResponse(responseCode = "410", description = "El enlace ha caducado, ya se ha usado o no existe")
+    public ResponseEntity<Void> activar(@Valid @RequestBody NuevaContrasenaPeticion peticion) {
+        enlaces.activarCuenta(peticion.token(), peticion.password());
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/activacion/reenviar")
+    @Operation(summary = "Reenviar el enlace de activación",
+            description = "Público (CU-17). Envía un nuevo enlace de activación e invalida el anterior si existe una "
+                    + "cuenta pendiente con ese correo. La respuesta es siempre la misma (RNF-07).")
+    @ApiResponse(responseCode = "202", description = "Solicitud recibida (respuesta neutra)")
+    @ApiResponse(responseCode = "400", description = "El correo falta o no tiene un formato válido")
+    public ResponseEntity<MensajeRespuesta> reenviarActivacion(@Valid @RequestBody ReenvioActivacionPeticion peticion) {
+        registro.reenviarActivacion(peticion.email());
+        return ResponseEntity.accepted().body(new MensajeRespuesta(
+                "Si existe una cuenta pendiente de activar con ese correo, te hemos enviado un nuevo enlace."));
     }
 
     @PostMapping("/enlace")

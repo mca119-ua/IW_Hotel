@@ -47,8 +47,9 @@ public class OpenApiConfig {
     public static final String CONTACTO_TELEFONO = "+34 651 496 950";
 
     private static final String ESQUEMA_SEGURIDAD = "bearer";
-    /** Operaciones de /auth que no requieren sesion: iniciarla y elegir la contrasena con un enlace. */
+    /** Operaciones de /auth que no requieren sesion: registro, activacion, inicio de sesion y enlaces. */
     private static final java.util.Set<String> RUTAS_AUTH_PUBLICAS = java.util.Set.of("/api/v1/auth/token",
+            "/api/v1/auth/registro", "/api/v1/auth/activar", "/api/v1/auth/activacion/reenviar",
             "/api/v1/auth/enlace", "/api/v1/auth/contrasena");
     private static final String ESQUEMA_ERROR = "ProblemDetail";
 
