@@ -2,6 +2,7 @@ import { Type } from '@angular/core';
 import { Route, Routes } from '@angular/router';
 import { AccesoDenegado } from './paginas/acceso-denegado/acceso-denegado';
 import { Contacto } from './paginas/contacto/contacto';
+import { ElegirContrasena } from './paginas/elegir-contrasena/elegir-contrasena';
 import { EnConstruccion } from './paginas/en-construccion/en-construccion';
 import { Estado } from './paginas/estado/estado';
 import { IniciarSesion } from './paginas/iniciar-sesion/iniciar-sesion';
@@ -14,6 +15,7 @@ import { MiPrivacidad } from './paginas/mi-cuenta/privacidad/mi-privacidad';
 import { MisReservas } from './paginas/mi-cuenta/reservas/mis-reservas';
 import { NoEncontrada } from './paginas/no-encontrada/no-encontrada';
 import { Area, AREAS, Panel } from './paginas/panel/panel';
+import { RecuperarContrasena } from './paginas/recuperar-contrasena/recuperar-contrasena';
 import { Registro } from './paginas/registro/registro';
 import { Salas } from './paginas/salas/salas';
 import { Rol } from './seguridad/auth.modelos';
@@ -83,7 +85,19 @@ export const routes: Routes = [
   },
   { path: 'contacto', component: Contacto, title: `Contacto · ${HOTEL}` },
   { path: 'iniciar-sesion', component: IniciarSesion, title: `Iniciar sesión · ${HOTEL}` },
-  pendiente('recuperar-contrasena', 'Recuperar acceso'),
+  { path: 'recuperar-contrasena', component: RecuperarContrasena, title: `Recuperar acceso · ${HOTEL}` },
+  {
+    path: 'activar',
+    component: ElegirContrasena,
+    title: `Activar cuenta · ${HOTEL}`,
+    data: { modo: 'activacion' },
+  },
+  {
+    path: 'nueva-contrasena',
+    component: ElegirContrasena,
+    title: `Nueva contraseña · ${HOTEL}`,
+    data: { modo: 'recuperacion' },
+  },
   { path: 'registro', component: Registro, title: `Registrarse · ${HOTEL}` },
   { path: 'aviso-legal', component: AvisoLegal, title: `Aviso legal · ${HOTEL}` },
   { path: 'privacidad', component: Privacidad, title: `Política de privacidad · ${HOTEL}` },

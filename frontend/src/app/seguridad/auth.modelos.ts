@@ -38,7 +38,17 @@ export interface SesionGuardada {
 }
 
 /** Por qué se llega a la página de inicio de sesión (parámetro «motivo»). */
-export type MotivoAcceso = 'cierre' | 'inactividad' | 'caducada';
+export type MotivoAcceso = 'cierre' | 'inactividad' | 'caducada' | 'contrasena-cambiada';
+
+export type TipoToken = 'ACTIVACION' | 'RECUPERACION';
+
+/** Información de un enlace de un solo uso todavía vigente (POST /api/v1/auth/enlace). */
+export interface EnlaceInfo {
+  tipo: TipoToken;
+  nombre: string;
+  email: string;
+  caducaEn: string;
+}
 
 /** Datos del formulario de registro de cliente (CU-02, RF-21, RNF-08). */
 export interface RegistroPeticion {

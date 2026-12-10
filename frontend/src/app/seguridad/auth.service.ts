@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, catchError, map, of, tap } from 'rxjs';
 import {
+  EnlaceInfo,
   MensajeRespuesta,
   RegistroPeticion,
   Rol,
@@ -17,6 +18,10 @@ export const API_TOKEN = '/api/v1/auth/token';
 export const API_LOGOUT = '/api/v1/auth/logout';
 export const API_REGISTRO = '/api/v1/auth/registro';
 export const API_ACTIVACION_REENVIAR = '/api/v1/auth/activacion/reenviar';
+export const API_ENLACE = '/api/v1/auth/enlace';
+export const API_ACTIVAR = '/api/v1/auth/activar';
+export const API_RECUPERAR = '/api/v1/auth/recuperar';
+export const API_NUEVA_CONTRASENA = '/api/v1/auth/nueva-contrasena';
 
 /** Cada rol tiene los permisos de los anteriores (RNF-02): CLIENTE < RECEPCION < WEBMASTER. */
 const NIVEL: Record<Rol, number> = { CLIENTE: 1, RECEPCION: 2, WEBMASTER: 3 };
@@ -76,6 +81,28 @@ export class AuthService {
   /** Solicita el reenvío del enlace de activación para una cuenta pendiente (CU-17). */
   reenviarActivacion(email: string): Observable<MensajeRespuesta> {
     return this.http.post<MensajeRespuesta>(API_ACTIVACION_REENVIAR, { email: email.trim() });
+  }
+
+  /** Comprueba si un enlace de un solo uso sigue vigente antes de pedir la contraseña. */
+  comprobarEnlace(token: string): Observable<EnlaceInfo> {
+    return this.http.post<EnlaceInfo>(API_ENLACE, { token: token.trim() });
+  }
+
+  /** Activa una cuenta eligiendo la contraseña desde un enlace de activación (CU-17). */
+  activarCuenta(token: string, password: string): Observable<void> {
+    return this.http.post<void>(API_ACTIVAR, { token: token.trim(), password });
+  }
+
+  /** Solicita un enlace de recuperación de contraseña (respuesta neutra, RNF-07). */
+  solicitarRecuperacion(email: string): Observable<MensajeRespuesta> {
+    return this.http.post<MensajeRespuesta>(API_RECUPERAR, { email: email.trim() });
+  }
+
+  /** Guarda una contraseña nueva desde un enlace de recuperación y cierra las sesiones abiertas. */
+  restablecerContrasena(token: string, password: string): Observable<void> {
+    return this.http.post<void>(API_NUEVA_CONTRASENA, { token: token.trim(), password }).pipe(
+      tap(() => this.olvidarSesion()),
+    );
   }
 
   /** Cierra la sesión en el servidor y en el navegador. Si el servidor falla, se olvida igualmente. */

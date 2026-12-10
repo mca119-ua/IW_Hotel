@@ -9,6 +9,7 @@ const MENSAJES: Record<MotivoAcceso, string> = {
   cierre: 'Has cerrado sesión.',
   inactividad: 'Hemos cerrado tu sesión por inactividad. Vuelve a entrar para continuar donde lo dejaste.',
   caducada: 'Tu sesión ha caducado. Vuelve a entrar para continuar.',
+  'contrasena-cambiada': 'Contraseña cambiada. Ya puedes iniciar sesión con tu nueva contraseña.',
 };
 
 /**
