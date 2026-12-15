@@ -114,16 +114,16 @@
             <thead>
               <tr>
                 <th scope="col">Sala</th>
-                <th scope="col">Por hora</th>
-                <th scope="col">Día completo (8 h)</th>
+                <th scope="col" class="num">Hora desde</th>
+                <th scope="col" class="num">Día completo</th>
               </tr>
             </thead>
             <tbody>
               @for (sala of salas(); track sala.id) {
                 <tr>
                   <th scope="row">{{ sala.nombre }}</th>
-                  <td>desde {{ euros(precioDesde(sala.tarifas)) }}</td>
-                  <td>{{ euros(precioDiaCompleto(sala)) }}</td>
+                  <td class="num">{{ euros(precioDesde(sala.tarifas)) }}</td>
+                  <td class="num">{{ euros(precioDiaCompleto(sala)) }}</td>
                 </tr>
               }
             </tbody>

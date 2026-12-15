@@ -96,6 +96,11 @@ export function urlFoto(foto: Foto | string | null | undefined): string {
   return typeof foto === 'string' ? foto : foto.url;
 }
 
+/** URL de la foto marcada como principal o, si no hay, de la primera; null si no hay fotos. */
+export function fotoPrincipal(fotos: Foto[]): string | null {
+  return (fotos.find((foto) => foto.principal) ?? fotos[0])?.url ?? null;
+}
+
 /** Precio más bajo de unas tarifas, para el «desde X €». */
 export function precioDesde(tarifas: Tarifas): number {
   return Math.min(tarifas.baja, tarifas.media, tarifas.alta);

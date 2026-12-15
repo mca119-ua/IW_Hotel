@@ -1,6 +1,6 @@
 .acceso {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   min-height: 34rem;
   margin-block: 2rem;
   overflow: hidden;
@@ -14,7 +14,11 @@
   flex-direction: column;
   justify-content: flex-end;
   padding: 2.5rem;
-  background: linear-gradient(160deg, #3a4b64, var(--color-marino) 70%);
+  // Foto del hotel oscurecida hacia abajo para que el lema se lea bien
+  background:
+    linear-gradient(180deg, rgba(14, 21, 31, 0.15) 0%, rgba(14, 21, 31, 0.85) 75%),
+    url('/img/catalogo/doble-superior-terraza.jpg') center / cover,
+    var(--color-marino);
   color: #fff;
 
   .lema {

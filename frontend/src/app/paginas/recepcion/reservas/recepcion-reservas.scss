@@ -10,6 +10,7 @@
 
 .buscar {
   flex: 1 1 20rem;
+  min-width: 0;
 }
 
 .con-boton {
@@ -49,5 +50,102 @@ small {
   &.aviso {
     color: #8a6a14;
     font-weight: 600;
+  }
+}
+
+/* Móvil: cada reserva es una tarjeta en vez de una fila de una tabla que hay que desplazar.
+   Localizador y estado arriba; cliente, espacio y fechas en medio; total y «Ver» abajo. */
+@media (max-width: 40rem) {
+  // La tarjeta que envuelve la tabla sobra: cada reserva ya es una tarjeta
+  .tabla-envoltorio {
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    background: none;
+  }
+
+  .tabla-envoltorio .tabla-reservas {
+    display: block;
+    min-width: 0;
+
+    thead {
+      display: none;
+    }
+
+    tbody {
+      display: block;
+    }
+
+    tr {
+      display: grid;
+      grid-template-areas:
+        'localizador estado'
+        'cliente cliente'
+        'espacio espacio'
+        'fechas fechas'
+        'total accion';
+      grid-template-columns: minmax(0, 1fr) auto;
+      row-gap: 0.3rem;
+      margin-bottom: 0.75rem;
+      padding: 0.9rem 1rem;
+      border: 1px solid var(--color-borde);
+      border-radius: 12px;
+      background: #fff;
+    }
+
+    td {
+      padding: 0;
+      border: 0;
+    }
+
+    .localizador {
+      grid-area: localizador;
+      align-self: center;
+      font-weight: 600;
+    }
+
+    .estado {
+      grid-area: estado;
+      padding-left: 1rem;
+      text-align: right;
+    }
+
+    .cliente {
+      grid-area: cliente;
+      margin-top: 0.25rem;
+      font-weight: 600;
+    }
+
+    .espacio {
+      grid-area: espacio;
+    }
+
+    .fechas {
+      grid-area: fechas;
+      color: var(--color-gris);
+    }
+
+    // Una línea separa el pie de la tarjeta; sin hueco entre columnas para que no se corte
+    .total,
+    .accion {
+      margin-top: 0.4rem;
+      padding-top: 0.6rem;
+      border-top: 1px solid var(--color-gris-claro);
+    }
+
+    .total {
+      grid-area: total;
+      align-self: center;
+      color: var(--color-marino);
+      font-size: 1.05rem;
+      font-weight: 700;
+      text-align: left;
+    }
+
+    .accion {
+      grid-area: accion;
+      padding-left: 1rem;
+      text-align: right;
+    }
   }
 }

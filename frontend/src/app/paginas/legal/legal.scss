@@ -69,6 +69,7 @@ code {
 
 /* Las tablas anchas se desplazan en horizontal en el móvil sin romper la página */
 .tabla {
+  position: relative; // recorta los textos ocultos (absolutos) que haya dentro
   overflow-x: auto;
 }
 

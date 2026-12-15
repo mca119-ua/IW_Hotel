@@ -1,7 +1,7 @@
-import { Component, OnInit, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { forkJoin } from 'rxjs';
-import { Instalacion, Sala, TipoHabitacion } from '../../catalogo/catalogo.modelos';
+import { catchError, forkJoin, of } from 'rxjs';
+import { Habitacion, Instalacion, Sala, TipoHabitacion } from '../../catalogo/catalogo.modelos';
 import { CatalogoService } from '../../catalogo/catalogo.service';
 import { BuscadorDisponibilidad } from '../../catalogo/componentes/buscador-disponibilidad/buscador-disponibilidad';
 import {
@@ -11,7 +11,7 @@ import {
 import { EstadoCarga } from '../../catalogo/componentes/estado-carga/estado-carga';
 import { EstadoError } from '../../catalogo/componentes/estado-error/estado-error';
 import { TarjetaEspacio } from '../../catalogo/componentes/tarjeta-espacio/tarjeta-espacio';
-import { euros, precioDesde } from '../../catalogo/formato';
+import { euros, fotoPrincipal, precioDesde } from '../../catalogo/formato';
 
 /**
  * Portada de la web pública (CU-01, CU-04; RF-12, RF-18): cabecera con el
@@ -29,6 +29,16 @@ export class Inicio implements OnInit {
   private readonly router = inject(Router);
 
   protected readonly tipos = signal<TipoHabitacion[]>([]);
+  /** Las fotos van en cada habitación, no en el tipo: se toman de ahí. */
+  private readonly habitaciones = signal<Habitacion[]>([]);
+  protected readonly fotosTipos = computed(() => {
+    const fotos = new Map<number, string | null>();
+    for (const tipo of this.tipos()) {
+      const delTipo = this.habitaciones().filter((h) => h.activa && h.tipo.id === tipo.id);
+      fotos.set(tipo.id, fotoPrincipal(delTipo.flatMap((h) => h.fotos)));
+    }
+    return fotos;
+  });
   protected readonly salas = signal<Sala[]>([]);
   protected readonly instalaciones = signal<Instalacion[]>([]);
   protected readonly cargando = signal(true);
@@ -46,11 +56,14 @@ export class Inicio implements OnInit {
     this.error.set(false);
     forkJoin({
       tipos: this.catalogo.tiposHabitacion(),
+      // Solo aportan las fotos: si fallan, las tarjetas salen con la foto por defecto
+      habitaciones: this.catalogo.habitaciones().pipe(catchError(() => of([]))),
       salas: this.catalogo.salas(),
       instalaciones: this.catalogo.instalaciones(),
     }).subscribe({
-      next: ({ tipos, salas, instalaciones }) => {
+      next: ({ tipos, habitaciones, salas, instalaciones }) => {
         this.tipos.set(tipos);
+        this.habitaciones.set(habitaciones);
         this.salas.set(salas);
         this.instalaciones.set(instalaciones);
         this.cargando.set(false);

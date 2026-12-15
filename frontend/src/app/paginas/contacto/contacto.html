@@ -118,7 +118,8 @@
 
           <label class="casilla">
             <input type="checkbox" formControlName="privacidad" />
-            He leído y acepto la <a routerLink="/privacidad">política de privacidad</a>.
+            <!-- En un span: en la etiqueta flex, cada trozo de texto iría separado por el gap -->
+            <span>He leído y acepto la <a routerLink="/privacidad">política de privacidad</a>.</span>
           </label>
           @if (invalido('privacidad')) {
             <p class="mensaje-campo">Debes aceptar la política de privacidad para enviar el mensaje.</p>

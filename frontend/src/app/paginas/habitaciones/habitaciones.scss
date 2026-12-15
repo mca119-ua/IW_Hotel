@@ -16,7 +16,8 @@
   }
 }
 
-.etiqueta {
+// Con .intro delante para ganar a «.intro p», que la dejaba gris
+.intro .etiqueta {
   margin: 0 0 0.35rem;
   color: var(--color-dorado);
   font-size: 0.8rem;
@@ -94,7 +95,7 @@
 
 .rejilla {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
   gap: 1.25rem;
 }
 

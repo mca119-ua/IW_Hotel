@@ -37,10 +37,15 @@ const INSTALACIONES: Instalacion[] = [
   instalacion(3, 'Gimnasio y spa', 'Todos los días 7:00 – 22:00', 'SOLO_ALOJADOS'),
 ];
 
+const SALAS = [
+  { id: 41, nombre: 'Sala Atlántico', fotos: [foto(9, '/img/catalogo/sala-atlantico.jpg', true)] },
+];
+
 describe('Instalaciones', () => {
   function crear(
     catalogo: Record<string, unknown> = { instalaciones: vi.fn(() => of(INSTALACIONES)) },
   ) {
+    catalogo = { salas: vi.fn(() => of(SALAS)), ...catalogo };
     TestBed.configureTestingModule({
       imports: [Instalaciones],
       providers: [
@@ -102,6 +107,24 @@ describe('Instalaciones', () => {
     const { html } = crear({ instalaciones: vi.fn(() => of(conOculta)) });
 
     expect(html.textContent).not.toContain('Terraza panorámica');
+  });
+
+  it('pone en la tarjeta de salas la foto de la primera sala', () => {
+    const { html } = crear();
+
+    expect(html.querySelector('.tarjeta-salas img')?.getAttribute('src')).toBe(
+      '/img/catalogo/sala-atlantico.jpg',
+    );
+  });
+
+  it('deja la foto por defecto en la tarjeta de salas si fallan las salas', () => {
+    const { html } = crear({
+      instalaciones: vi.fn(() => of(INSTALACIONES)),
+      salas: vi.fn(() => throwError(() => new Error('sin conexión'))),
+    });
+
+    expect(titulos(html)).toContain('Salas de conferencias');
+    expect(html.querySelector('.tarjeta-salas img')?.getAttribute('src')).toBe('img/sin-foto.svg');
   });
 
   it('enlaza con el catálogo de salas y con la búsqueda de disponibilidad', () => {
