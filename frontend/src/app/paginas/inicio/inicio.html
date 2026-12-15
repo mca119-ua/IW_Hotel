@@ -49,6 +49,7 @@
             <app-tarjeta-espacio
               [titulo]="tipo.nombre"
               [descripcion]="tipo.descripcion"
+              [foto]="fotosTipos().get(tipo.id)"
               [precio]="'Desde ' + euros(precioDesde(tipo.tarifas)) + ' / noche'"
             />
           </a>

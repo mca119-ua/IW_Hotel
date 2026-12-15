@@ -1,4 +1,5 @@
 import { Habitacion, TipoHabitacion } from '../../catalogo/catalogo.modelos';
+import { fotoPrincipal } from '../../catalogo/formato';
 
 /** Filtros de la página de habitaciones; `null` = sin filtrar por ese campo. */
 export interface FiltrosTipos {
@@ -103,8 +104,7 @@ export function plantasTexto(plantas: number[]): string {
 }
 
 function fotoDelTipo(habitaciones: Habitacion[]): string | null {
-  const fotos = habitaciones.flatMap((h) => h.fotos);
-  return (fotos.find((foto) => foto.principal) ?? fotos[0])?.url ?? null;
+  return fotoPrincipal(habitaciones.flatMap((h) => h.fotos));
 }
 
 function distintos<T extends string | number>(valores: T[]): T[] {

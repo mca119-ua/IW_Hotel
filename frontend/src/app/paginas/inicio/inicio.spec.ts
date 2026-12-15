@@ -15,6 +15,37 @@ const TIPOS = [
   },
 ];
 
+const HABITACIONES = [
+  {
+    id: 7,
+    numero: 101,
+    planta: 1,
+    tipo: TIPOS[0],
+    plazas: 2,
+    vistas: 'Jardín',
+    superficieM2: 24,
+    activa: true,
+    fotos: [
+      {
+        id: 3,
+        url: '/img/catalogo/bano.jpg',
+        tipo: null,
+        tamanoBytes: null,
+        orden: 1,
+        principal: false,
+      },
+      {
+        id: 2,
+        url: '/img/catalogo/doble-vista-jardin.jpg',
+        tipo: null,
+        tamanoBytes: null,
+        orden: 0,
+        principal: true,
+      },
+    ],
+  },
+];
+
 const SALAS = [
   {
     id: 1,
@@ -46,6 +77,7 @@ const INSTALACIONES = [
 function catalogoDePrueba(extra: Record<string, unknown> = {}) {
   return {
     tiposHabitacion: () => of(TIPOS),
+    habitaciones: () => of(HABITACIONES),
     salas: () => of(SALAS),
     instalaciones: () => of(INSTALACIONES),
     ...extra,
@@ -76,6 +108,27 @@ describe('Inicio', () => {
     expect(texto).toContain('120 personas');
     expect(texto).toContain('Recepción 24 horas');
     expect(texto).toContain('Abierto al público');
+  });
+
+  it('pone en cada tipo de habitación la foto principal de sus habitaciones', () => {
+    const { fixture } = preparar();
+    const img = (fixture.nativeElement as HTMLElement).querySelector(
+      'img[alt="Doble vista jardín"]',
+    );
+
+    expect(img?.getAttribute('src')).toBe('/img/catalogo/doble-vista-jardin.jpg');
+  });
+
+  it('muestra los tipos con la foto por defecto si fallan las habitaciones', () => {
+    const { fixture } = preparar(
+      catalogoDePrueba({ habitaciones: () => throwError(() => new Error('sin conexión')) }),
+    );
+    const html = fixture.nativeElement as HTMLElement;
+
+    expect(html.textContent).toContain('Doble vista jardín');
+    expect(html.querySelector('img[alt="Doble vista jardín"]')?.getAttribute('src')).toBe(
+      'img/sin-foto.svg',
+    );
   });
 
   it('lleva la búsqueda a los resultados con los parámetros elegidos', () => {

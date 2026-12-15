@@ -5,7 +5,7 @@ import { CatalogoService } from '../../catalogo/catalogo.service';
 import { EstadoCarga } from '../../catalogo/componentes/estado-carga/estado-carga';
 import { EstadoError } from '../../catalogo/componentes/estado-error/estado-error';
 import { TarjetaEspacio } from '../../catalogo/componentes/tarjeta-espacio/tarjeta-espacio';
-import { accesoTexto } from '../../catalogo/formato';
+import { accesoTexto, fotoPrincipal } from '../../catalogo/formato';
 
 /**
  * Página de instalaciones (CU-01; RF-18, RF-29; O-1): las zonas visibles del hotel,
@@ -22,6 +22,8 @@ export class Instalaciones implements OnInit {
   private readonly catalogo = inject(CatalogoService);
 
   protected readonly instalaciones = signal<Instalacion[]>([]);
+  /** Foto de la tarjeta de salas: la de la primera sala del catálogo. */
+  protected readonly fotoSalas = signal<string | null>(null);
   protected readonly cargando = signal(true);
   protected readonly error = signal(false);
 
@@ -45,10 +47,14 @@ export class Instalaciones implements OnInit {
         this.cargando.set(false);
       },
     });
+    // Aparte: si falla, la tarjeta de salas se queda con la foto por defecto
+    this.catalogo.salas().subscribe({
+      next: (salas) => this.fotoSalas.set(salas.length > 0 ? fotoPrincipal(salas[0].fotos) : null),
+      error: () => this.fotoSalas.set(null),
+    });
   }
 
   protected foto(instalacion: Instalacion): string | null {
-    const fotos = instalacion.fotos;
-    return (fotos.find((foto) => foto.principal) ?? fotos[0])?.url ?? null;
+    return fotoPrincipal(instalacion.fotos);
   }
 }

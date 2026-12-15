@@ -119,7 +119,63 @@ BEGIN
         ('Aparcamiento propio',  'Plazas cubiertas y puntos de carga para vehículo eléctrico. 18 € / día.',
             'Abierto todo el día', 'PUBLICO', 5, TRUE);
 
-    -- Foto provisional hasta tener las reales (frontend/public/img/sin-foto.svg)
+    -- Foto provisional (frontend/public/img/sin-foto.svg); abajo se cambia por la real si la hay
     INSERT INTO foto (espacio_id, url, principal) SELECT id, '/img/sin-foto.svg', TRUE FROM espacio;
     INSERT INTO foto (instalacion_id, url, principal) SELECT id, '/img/sin-foto.svg', TRUE FROM instalacion;
 END $$;
+
+-- ───────────── Fotos reales (frontend/public/img/catalogo) ─────────────
+-- Fuera del bloque anterior para que también llegue a las bases de datos que ya tienen el
+-- catálogo. Solo cambia las fotos provisionales: las que haya subido el webmaster no se tocan.
+UPDATE foto f
+   SET url = m.url
+  FROM habitacion h
+  JOIN tipo_habitacion t ON t.id = h.tipo_id
+  JOIN (VALUES
+        ('Doble vista jardín',         '/img/catalogo/doble-vista-jardin.jpg'),
+        ('Doble vista mar',            '/img/catalogo/doble-vista-mar.jpg'),
+        ('Doble superior con terraza', '/img/catalogo/doble-superior-terraza.jpg'),
+        ('Suite vista mar',            '/img/catalogo/suite-vista-mar.jpg')
+       ) AS m(tipo, url) ON m.tipo = t.nombre
+ WHERE f.espacio_id = h.espacio_id
+   AND f.url = '/img/sin-foto.svg';
+
+UPDATE foto f
+   SET url = m.url
+  FROM sala s
+  JOIN (VALUES
+        ('Sala Atlántico', '/img/catalogo/sala-atlantico.jpg'),
+        ('Sala Poniente',  '/img/catalogo/sala-poniente.jpg'),
+        ('Sala Mirador',   '/img/catalogo/sala-mirador.jpg')
+       ) AS m(nombre, url) ON m.nombre = s.nombre
+ WHERE f.espacio_id = s.espacio_id
+   AND f.url = '/img/sin-foto.svg';
+
+UPDATE foto f
+   SET url = m.url
+  FROM instalacion i
+  JOIN (VALUES
+        ('Recepción 24 horas',   '/img/catalogo/recepcion.jpg'),
+        ('Restaurante Imperial', '/img/catalogo/restaurante.jpg'),
+        ('Gimnasio y spa',       '/img/catalogo/gimnasio.jpg'),
+        ('Terraza panorámica',   '/img/catalogo/terraza-panoramica.jpg'),
+        ('Aparcamiento propio',  '/img/catalogo/aparcamiento.jpg')
+       ) AS m(nombre, url) ON m.nombre = i.nombre
+ WHERE f.instalacion_id = i.id
+   AND f.url = '/img/sin-foto.svg';
+
+-- Fotos de galería de las habitaciones (baño y balcón), detrás de la principal.
+-- Solo se añaden si la habitación aún no las tiene.
+INSERT INTO foto (espacio_id, url, orden, principal)
+SELECT h.espacio_id, m.url, m.orden, FALSE
+  FROM habitacion h
+  JOIN tipo_habitacion t ON t.id = h.tipo_id
+  JOIN (VALUES
+        ('Doble vista jardín',         '/img/catalogo/bano.jpg',             1),
+        ('Doble vista mar',            '/img/catalogo/balcon-vista-mar.jpg', 1),
+        ('Doble vista mar',            '/img/catalogo/bano.jpg',             2),
+        ('Doble superior con terraza', '/img/catalogo/bano.jpg',             1),
+        ('Suite vista mar',            '/img/catalogo/balcon-vista-mar.jpg', 1),
+        ('Suite vista mar',            '/img/catalogo/bano.jpg',             2)
+       ) AS m(tipo, url, orden) ON m.tipo = t.nombre
+ WHERE NOT EXISTS (SELECT 1 FROM foto f WHERE f.espacio_id = h.espacio_id AND f.url = m.url);
