@@ -74,40 +74,44 @@
       {{ ordenadas().length }} {{ ordenadas().length === 1 ? 'reserva' : 'reservas' }} · orden:
       entrada
     </p>
+    <!-- En el móvil cada fila se ve como una tarjeta (CSS). Los roles ARIA mantienen la tabla
+         para los lectores de pantalla, que algunos navegadores pierden al cambiar el display -->
     <div class="tarjeta tabla-envoltorio">
-      <table>
-        <thead>
-          <tr>
-            <th scope="col">Localizador</th>
-            <th scope="col">Cliente</th>
-            <th scope="col">Espacio</th>
-            <th scope="col">Fechas</th>
-            <th scope="col" class="num">Total</th>
-            <th scope="col">Estado</th>
-            <th scope="col"><span class="visualmente-oculto">Acciones</span></th>
+      <table role="table" class="tabla-reservas">
+        <thead role="rowgroup">
+          <tr role="row">
+            <th role="columnheader" scope="col">Localizador</th>
+            <th role="columnheader" scope="col">Cliente</th>
+            <th role="columnheader" scope="col">Espacio</th>
+            <th role="columnheader" scope="col">Fechas</th>
+            <th role="columnheader" scope="col" class="num">Total</th>
+            <th role="columnheader" scope="col">Estado</th>
+            <th role="columnheader" scope="col">
+              <span class="visualmente-oculto">Acciones</span>
+            </th>
           </tr>
         </thead>
-        <tbody>
+        <tbody role="rowgroup">
           @for (r of ordenadas(); track r.reserva.localizador) {
-            <tr>
-              <td class="localizador">{{ r.reserva.localizador }}</td>
-              <td>
+            <tr role="row">
+              <td role="cell" class="localizador">{{ r.reserva.localizador }}</td>
+              <td role="cell" class="cliente">
                 {{ nombreCompleto(r.cliente) }}
                 @if (r.cliente.telefono) {
                   <br /><small>{{ r.cliente.telefono }}</small>
                 }
               </td>
-              <td>{{ espacioTexto(r.reserva) }}</td>
-              <td>{{ fechasTexto(r.reserva) }}</td>
-              <td class="num">{{ euros(r.reserva.total) }}</td>
-              <td>
+              <td role="cell" class="espacio">{{ espacioTexto(r.reserva) }}</td>
+              <td role="cell" class="fechas">{{ fechasTexto(r.reserva) }}</td>
+              <td role="cell" class="num total">{{ euros(r.reserva.total) }}</td>
+              <td role="cell" class="estado">
                 <span class="insignia" [class]="claseEstado(r)">{{
                   estadoTexto(r.reserva.estado)
                 }}</span>
                 <br />
                 <small [class]="claseCobro(r)">{{ cobroTexto(r) }}</small>
               </td>
-              <td>
+              <td role="cell" class="accion">
                 <a
                   class="secundario"
                   [routerLink]="['/recepcion/reservas', r.reserva.localizador]"
