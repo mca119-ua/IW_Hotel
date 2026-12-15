@@ -34,7 +34,8 @@
   }
 }
 
-.etiqueta {
+// Con .intro delante para ganar a «.intro p», que la dejaba gris
+.intro .etiqueta {
   margin: 0 0 0.3rem;
   color: var(--color-dorado);
   font-size: 0.8rem;
@@ -238,7 +239,7 @@
 
   .datos {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
     gap: 0.75rem 1.5rem;
     margin: 1rem 0;
 
@@ -296,9 +297,11 @@
     }
 
     dd {
+      min-width: 0;
       margin: 0;
       font-weight: 600;
-      white-space: nowrap;
+      // Los importes caben siempre; el origen («Web · 28 nov 2026 a las…») tiene que poder partirse
+      text-align: right;
     }
 
     .cantidad {
@@ -359,7 +362,7 @@
 
   .campos {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(10rem, 100%), 1fr));
     gap: 0.75rem 1rem;
     margin-bottom: 0.75rem;
   }

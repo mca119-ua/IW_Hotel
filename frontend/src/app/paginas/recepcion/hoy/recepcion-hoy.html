@@ -76,8 +76,10 @@
         <span class="etiqueta">Espacios bloqueados</span>
         <strong>{{ bloqueados() }}</strong>
         <span class="contexto">
-          {{ p.ocupacion.habitacionesBloqueadas }} habitaciones ·
-          {{ p.ocupacion.salasBloqueadas }} salas
+          {{ p.ocupacion.habitacionesBloqueadas }}
+          {{ p.ocupacion.habitacionesBloqueadas === 1 ? 'habitación' : 'habitaciones' }} ·
+          {{ p.ocupacion.salasBloqueadas }}
+          {{ p.ocupacion.salasBloqueadas === 1 ? 'sala' : 'salas' }}
         </span>
       </li>
     </ul>

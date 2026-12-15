@@ -18,7 +18,7 @@ h1 {
 
 .rejilla {
   display: grid;
-  grid-template-columns: minmax(16rem, 22rem) 1fr;
+  grid-template-columns: minmax(16rem, 22rem) minmax(0, 1fr);
   gap: 2rem;
   align-items: start;
 }
@@ -55,7 +55,10 @@ h1 {
     }
 
     dd {
+      min-width: 0;
       margin: 0;
+      // El correo no tiene espacios: sin esto se sale de la tarjeta
+      overflow-wrap: anywhere;
     }
   }
 }
@@ -173,6 +176,6 @@ textarea {
 
 @media (max-width: 52rem) {
   .rejilla {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }

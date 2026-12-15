@@ -184,7 +184,9 @@ table {
 
 .campos {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  // minmax(0, …): con 1fr las columnas no bajan del ancho mínimo del input de fecha
+  // (unos 180 px) y los campos se salían de la caja
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
 }
 
@@ -192,6 +194,7 @@ table {
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
+  min-width: 0;
 
   &:last-child {
     grid-column: 1 / -1;
@@ -206,6 +209,7 @@ table {
 
   input,
   select {
+    width: 100%;
     min-width: 0;
     padding: 0.5rem 0.6rem;
     border: 1px solid #a9b0bc;

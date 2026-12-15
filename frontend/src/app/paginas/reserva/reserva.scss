@@ -288,7 +288,7 @@
   color: #7a1c16;
 }
 
-.boton,
+// .boton ya hereda la fuente en los estilos globales; aquí el font: inherit le quitaba la negrita
 .boton-secundario {
   font: inherit;
   cursor: pointer;
@@ -348,7 +348,7 @@
 
 .resumen-final {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
   gap: 0.85rem 1.5rem;
   margin: 1.25rem 0;
 

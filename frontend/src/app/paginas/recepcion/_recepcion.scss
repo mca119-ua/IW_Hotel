@@ -37,7 +37,15 @@
 }
 
 .tabla-envoltorio {
+  // relative: los textos .visualmente-oculto (absolutos) de la tabla se recortan aquí;
+  // si no, escapan del scroll y ensanchan toda la página en el móvil
+  position: relative;
   overflow-x: auto;
+
+  // En pantallas estrechas la tabla se desplaza en vez de aplastar las columnas
+  table {
+    min-width: 36rem;
+  }
 }
 
 table {
@@ -97,6 +105,7 @@ table {
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
+  min-width: 0;
 
   label {
     color: var(--color-gris);
@@ -109,6 +118,7 @@ table {
   input,
   select,
   textarea {
+    width: 100%;
     min-width: 0;
     padding: 0.5rem 0.6rem;
     border: 1px solid #a9b0bc;

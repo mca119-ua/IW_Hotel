@@ -60,6 +60,13 @@ a {
   padding-inline: var(--margen-lateral);
 }
 
+/* <main> ya es un .contenedor: las páginas que vuelven a usarlo no deben sumar otro margen,
+   o su contenido queda más adentro que el logo de la cabecera y el pie */
+.contenedor .contenedor {
+  max-width: none;
+  padding-inline: 0;
+}
+
 .boton {
   display: inline-block;
   padding: 0.6rem 1.25rem;
@@ -67,6 +74,20 @@ a {
   border-radius: 4px;
   background: var(--color-dorado);
   color: var(--color-marino-oscuro);
+  // Sin esto, un <button class="boton"> usa la fuente pequeña del navegador y no la de la web
+  font: inherit;
   font-weight: 600;
+  text-align: center;
   text-decoration: none;
+  cursor: pointer;
+
+  &:hover {
+    border-color: #a57f2c;
+    background: #a57f2c;
+  }
+
+  &:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+  }
 }

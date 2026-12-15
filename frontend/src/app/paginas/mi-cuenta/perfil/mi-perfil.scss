@@ -29,7 +29,8 @@
   }
 }
 
-.etiqueta {
+// Con .intro delante para ganar a «.intro p», que la dejaba gris
+.intro .etiqueta {
   margin: 0 0 0.3rem;
   color: var(--color-dorado);
   font-size: 0.8rem;
@@ -91,7 +92,7 @@
 
 .campos {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
   gap: 0.9rem 1rem;
   margin-bottom: 1.25rem;
 }
