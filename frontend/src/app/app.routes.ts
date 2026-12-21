@@ -48,7 +48,13 @@ const SECCIONES_DIFERIDAS: Record<string, Cargador> = {
     import('./paginas/recepcion/clientes/recepcion-clientes').then((m) => m.RecepcionClientes),
   '/recepcion/bloqueos': () =>
     import('./paginas/recepcion/bloqueos/recepcion-bloqueos').then((m) => m.RecepcionBloqueos),
+  '/admin/mensajes': () =>
+    import('./paginas/admin/mensajes/mensajes-contacto').then((m) => m.MensajesContacto),
 };
+
+/** Página principal del webmaster, en lugar del panel común. */
+const cargarPanelAdmin: Cargador = () =>
+  import('./paginas/admin/panel-admin/panel-admin').then((m) => m.PanelAdmin);
 
 /** Páginas de recepción que no están en el panel pero viven en su zona (mismo guard). */
 const RUTAS_RECEPCION: Route[] = [
@@ -70,7 +76,12 @@ const RUTAS_RECEPCION: Route[] = [
  * Zona privada de un rol (RF-03, RF-13): su panel y sus secciones, todas protegidas por el mismo guard.
  * Las secciones aún no implementadas se marcan como «Próximamente» en el panel.
  */
-function zonaPrivada(path: string, area: Area, rol: Rol, extra: Route[] = []): Route {
+function zonaPrivada(
+  path: string,
+  area: Area,
+  rol: Rol,
+  { extra = [], inicio }: { extra?: Route[]; inicio?: Cargador } = {},
+): Route {
   const config = AREAS[area];
   const secciones: Route[] = config.accesos
     .filter((a) => a.ruta.startsWith(`/${path}/`))
@@ -89,7 +100,11 @@ function zonaPrivada(path: string, area: Area, rol: Rol, extra: Route[] = []): R
     canActivate: [conRol(rol)],
     canActivateChild: [conRol(rol)],
     children: [
-      { path: '', component: Panel, title: `${config.nombre} · ${HOTEL}`, data: { area } },
+      {
+        path: '',
+        title: `${config.nombre} · ${HOTEL}`,
+        ...(inicio ? { loadComponent: inicio } : { component: Panel, data: { area } }),
+      },
       ...extra,
       ...secciones,
     ],
@@ -153,8 +168,8 @@ export const routes: Routes = [
 
   // ───────────── Zonas privadas, por rol (RNF-02, RNF-04) ─────────────
   zonaPrivada('mi-cuenta', 'cliente', 'CLIENTE'),
-  zonaPrivada('recepcion', 'recepcion', 'RECEPCION', RUTAS_RECEPCION),
-  zonaPrivada('admin', 'admin', 'WEBMASTER'),
+  zonaPrivada('recepcion', 'recepcion', 'RECEPCION', { extra: RUTAS_RECEPCION }),
+  zonaPrivada('admin', 'admin', 'WEBMASTER', { inicio: cargarPanelAdmin }),
   { path: 'acceso-denegado', component: AccesoDenegado, title: `Acceso denegado · ${HOTEL}` },
 
   { path: '**', component: NoEncontrada, title: `Página no encontrada · ${HOTEL}` },

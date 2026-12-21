@@ -50,16 +50,4 @@
   </section>
 }
 
-<ul class="accesos">
-  @for (acceso of config().accesos; track acceso.ruta) {
-    <li>
-      <a [routerLink]="acceso.ruta" class="acceso">
-        <span class="titulo">{{ acceso.titulo }}</span>
-        <span class="descripcion">{{ acceso.descripcion }}</span>
-        @if (!acceso.disponible) {
-          <span class="proximamente">Próximamente</span>
-        }
-      </a>
-    </li>
-  }
-</ul>
+<app-accesos-area [accesos]="config().accesos" />

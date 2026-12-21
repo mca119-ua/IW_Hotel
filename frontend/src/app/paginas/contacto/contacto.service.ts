@@ -25,4 +25,9 @@ export class ContactoService {
   enviar(peticion: MensajeContactoPeticion): Observable<MensajeContacto> {
     return this.http.post<MensajeContacto>('/api/v1/contacto', peticion);
   }
+
+  /** Mensajes recibidos, los más recientes primero. Solo para el webmaster. */
+  listar(): Observable<MensajeContacto[]> {
+    return this.http.get<MensajeContacto[]>('/api/v1/contacto');
+  }
 }

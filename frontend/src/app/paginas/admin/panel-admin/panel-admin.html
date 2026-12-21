@@ -1,0 +1,55 @@
+<div class="contenedor pagina">
+  <header class="cabecera">
+    <div>
+      <p class="zona">Administración</p>
+      <h1>Hola, {{ usuario()?.nombre }}</h1>
+      <p>Resumen del hotel y accesos a su mantenimiento.</p>
+    </div>
+  </header>
+
+  <section class="resumen" aria-labelledby="titulo-resumen">
+    <h2 id="titulo-resumen">{{ nombreMes }}</h2>
+
+    @if (cargando()) {
+      <app-estado-carga texto="Cargando el resumen del mes…" />
+    } @else if (error()) {
+      <app-estado-error
+        mensaje="No se ha podido cargar el resumen del mes. Comprueba tu conexión e inténtalo de nuevo."
+        (reintentar)="cargar()"
+      />
+    } @else {
+      @if (sinActividad()) {
+        <p class="vacio">Todavía no hay reservas, estancias ni ingresos este mes.</p>
+      }
+      <ul class="indicadores">
+        @for (i of indicadores(); track i.nombre) {
+          <li class="tarjeta">
+            <span class="etiqueta">{{ i.nombre }}</span>
+            <strong>{{ i.valor }}</strong>
+            <span class="contexto">{{ i.detalle }}</span>
+            @if (i.variacion; as v) {
+              <span class="variacion" [class]="v.sentido">
+                @if (v.sentido !== 'igual') {
+                  <span aria-hidden="true">{{ v.sentido === 'sube' ? '▲' : '▼' }}</span>
+                }
+                {{ comparacion(v) }}
+              </span>
+            }
+          </li>
+        }
+      </ul>
+      <p class="nota">
+        @if (anterior()) {
+          El mes aún no ha terminado: se compara con {{ nombrePrevio }} completo.
+        } @else {
+          No se han podido cargar los datos de {{ nombrePrevio }} para comparar.
+        }
+      </p>
+    }
+  </section>
+
+  <section aria-labelledby="titulo-secciones">
+    <h2 id="titulo-secciones">Secciones</h2>
+    <app-accesos-area [accesos]="accesos" />
+  </section>
+</div>
