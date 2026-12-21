@@ -6,16 +6,9 @@ import { fechaDe, horaDe, mensajeProblema } from '../../reservas/formato-reserva
 import { MisReservas, Reserva } from '../../reservas/reservas.modelos';
 import { ReservasService } from '../../reservas/reservas.service';
 import { AuthService } from '../../seguridad/auth.service';
+import { Acceso, AccesosArea } from './accesos-area/accesos-area';
 
 export type Area = 'cliente' | 'recepcion' | 'admin';
-
-interface Acceso {
-  titulo: string;
-  descripcion: string;
-  ruta: string;
-  /** false: la sección llega en otro sprint y se marca como «Próximamente». */
-  disponible: boolean;
-}
 
 interface ConfigArea {
   nombre: string;
@@ -108,6 +101,12 @@ export const AREAS: Record<Area, ConfigArea> = {
         disponible: false,
       },
       {
+        titulo: 'Mensajes',
+        descripcion: 'Lo que se envía desde el formulario de contacto.',
+        ruta: '/admin/mensajes',
+        disponible: true,
+      },
+      {
         titulo: 'Recepción',
         descripcion: 'El webmaster también puede hacer todo lo de recepción.',
         ruta: '/recepcion',
@@ -117,9 +116,12 @@ export const AREAS: Record<Area, ConfigArea> = {
   },
 };
 
-/** Página principal de una zona privada: saludo, fecha y accesos a sus secciones (RF-13). */
+/**
+ * Página principal de las zonas de cliente y recepción: saludo, fecha y accesos a sus secciones
+ * (RF-13). La del webmaster es PanelAdmin.
+ */
 @Component({
-  imports: [RouterLink],
+  imports: [RouterLink, AccesosArea],
   selector: 'app-panel',
   styleUrl: './panel.scss',
   templateUrl: './panel.html',

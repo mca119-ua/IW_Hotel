@@ -92,6 +92,18 @@ describe('Control de acceso por rol', () => {
     }
   });
 
+  it('el webmaster ve su panel y los mensajes; recepción no', async () => {
+    conSesion('WEBMASTER');
+    expect(await ir('/admin')).toBe('/admin');
+    expect((harness.routeNativeElement as HTMLElement).textContent).toContain('Resumen del hotel');
+    TestBed.resetTestingModule();
+    expect(await ir('/admin/mensajes')).toBe('/admin/mensajes');
+    expect((harness.routeNativeElement as HTMLElement).textContent).toContain('Mensajes de contacto');
+    TestBed.resetTestingModule();
+    conSesion('RECEPCION');
+    expect(await ir('/admin/mensajes')).toBe('/acceso-denegado');
+  });
+
   it('todas las rutas de las zonas privadas tienen su guard', () => {
     for (const path of ['mi-cuenta', 'recepcion', 'admin']) {
       const zona = routes.find((r) => r.path === path) as Route;
