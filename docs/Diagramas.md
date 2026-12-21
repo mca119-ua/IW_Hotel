@@ -1,7 +1,7 @@
 # Diagramas — Hotel Imperial (Grupo 4)
 
 Fuentes: [Especificacion.md](Especificacion.md), los mockups 1–5 y las respuestas del profesor.
-Los diagramas están hechos en Mermaid y se muestran como imágenes ([diagramas/](diagramas/)). Debajo de cada una está su código, plegado. Las imágenes están generadas con Mermaid en tema oscuro, salvo la del diagrama de datos, que tiene un diseño propio (ver sección 1). Si se cambia un código, hay que actualizar también su imagen. Los scripts de la BD son las migraciones Flyway de [db/migration](../backend/src/main/resources/db/migration): V1 (esquema inicial), V2 (sesiones y datos de las salas), V3 (fotos subidas) y V4 (tarifas por tipo de habitación y temporada, pagos que caducan y sin historial de reservas).
+Los diagramas están hechos en Mermaid y se muestran como imágenes ([diagramas/](diagramas/)). Debajo de cada una está su código, plegado. Las imágenes están generadas con Mermaid en tema oscuro, salvo la del diagrama de datos, que tiene un diseño propio (ver sección 1). Si se cambia un código, hay que actualizar también su imagen. Los scripts de la BD son las migraciones Flyway de [db/migration](../backend/src/main/resources/db/migration): V1 (esquema inicial), V2 (sesiones y datos de las salas), V3 (fotos subidas), V4 (tarifas por tipo de habitación y temporada, pagos que caducan y sin historial de reservas), V5 (motivo de cancelación) y V6 (espera de activación del registro).
 
 Contenido:
 1. Diagrama de datos (entidad-relación)
@@ -17,7 +17,7 @@ Contenido:
 
 ![Diagrama entidad-relación](diagramas/Diagrama-de-datos.png)
 
-> La imagen muestra las mismas tablas, campos y relaciones que el código, con otro diseño, una leyenda, algunos comentarios y los valores de los enumerados en un recuadro aparte. Las notas de cada campo (por ejemplo, «10 min, solo PENDIENTE_PAGO») están en el código.
+> La imagen (pendiente de añadir `ESPERA_ACTIVACION`, de la migración V6) muestra las mismas tablas, campos y relaciones que el código, con otro diseño, una leyenda, algunos comentarios y los valores de los enumerados en un recuadro aparte. Las notas de cada campo (por ejemplo, «10 min, solo PENDIENTE_PAGO») están en el código.
 
 <details>
 <summary>Código Mermaid</summary>
@@ -28,6 +28,7 @@ erDiagram
     USUARIO ||--o{ RESERVA : "crea"
     USUARIO ||--o{ TOKEN_ACCESO : "recibe"
     USUARIO ||--o{ SESION : "abre"
+    USUARIO |o--o{ ESPERA_ACTIVACION : "espera"
     USUARIO ||--o{ BLOQUEO : "crea"
 
     ESPACIO ||--o| HABITACION : "es una"
@@ -76,6 +77,13 @@ erDiagram
         enum tipo "ACTIVACION, RECUPERACION"
         timestamp caduca_en
         boolean usado
+    }
+    ESPERA_ACTIVACION {
+        bigint id PK
+        bigint usuario_id FK "nulo si el correo ya tenía cuenta"
+        string identificador_hash UK "se guarda solo el hash"
+        timestamp caduca_en "24 h"
+        boolean usada
     }
     SESION {
         bigint id PK
@@ -240,7 +248,7 @@ El precio depende del **tipo de habitación** (o de la sala) y de la **temporada
 | **`ESPACIO` como supertipo de `HABITACION` y `SALA`** (clave compartida) | Habitaciones y salas son «todas reservables» y tienen fotos y bloqueos. `BLOQUEO`, `RESERVA` y `FOTO` apuntan a una sola tabla. |
 | **Una sola tabla `USUARIO` con `rol`** | Los tres perfiles comparten login. El webmaster tiene los permisos de recepción y cliente (RNF-02), que se resuelven por rol. |
 | **`TOKEN_ACCESO`: enlace en lugar de contraseña** | La cuenta nueva queda en `PENDIENTE_ACTIVACION` y el cliente elige su contraseña desde un enlace de un solo uso que caduca (15 min en el mockup de recuperación). No se envía ninguna contraseña (RNF-01). |
-| **Cuenta activada para pasar de «Identificarse»** | Al registrarse durante una reserva se inicia sesión con la cuenta aún en `PENDIENTE_ACTIVACION`. Angular consulta cada pocos segundos el estado de la cuenta y, cuando pasa a `ACTIVO` (correo confirmado y contraseña elegida), activa «Continuar con mi reserva». Funciona aunque el enlace se abra en otro dispositivo (RF-39, RF-40, RF-42). |
+| **Cuenta activada para pasar de «Identificarse»** | Una cuenta en `PENDIENTE_ACTIVACION` no puede tener sesión. Al registrarse durante una reserva, la API devuelve un identificador aleatorio (`ESPERA_ACTIVACION`) con el que Angular consulta cada pocos segundos si la cuenta ha pasado a `ACTIVO` (correo confirmado y contraseña elegida). Entonces activa «Continuar con mi reserva», que canjea el identificador, una sola vez, por la sesión. Se devuelve siempre, también si el correo ya tenía cuenta, para no revelarlo (RNF-07). Funciona aunque el enlace se abra en otro dispositivo (RF-39, RF-40, RF-42). |
 | **`SESION` como tabla** | El cliente ve sus sesiones abiertas y puede cerrar una o todas (RF-31); «recordarme» alarga la caducidad (RNF-06). Se guarda solo el hash. |
 | **Equipamiento y servicios por sala** | `SALA_EQUIPAMIENTO` permite filtrar las salas (RF-04) y `SALA_SUPLEMENTO` indica qué servicios ofrece cada una (RF-41). |
 | **`inicio` / `fin` como fecha-hora** | Habitaciones por noches (entrada 15:00, salida 12:00) y salas por horas o por día. Un mismo rango sirve para todo y para detectar solapes. |
@@ -466,7 +474,7 @@ flowchart LR
 **Decididas por el equipo y acordadas con el profesor**
 - Una reserva = un solo espacio, sin carrito (RF-14). Se comentó con el profesor y se queda así.
 - Contraseña: enlace de un solo uso, nunca por correo (RF-06). Se comentó con el profesor y se queda así.
-- Registro durante una reserva: sesión automática, pero no se pasa de «Identificarse» hasta activar la cuenta; el sistema lo detecta y activa «Continuar con mi reserva» (RF-39, RF-40, RF-42).
+- Registro durante una reserva: no se pasa de «Identificarse» hasta activar la cuenta; el sistema lo detecta, activa «Continuar con mi reserva» e inicia la sesión automáticamente (RF-39, RF-40, RF-42).
 - Retención de 10 minutos durante el pago, con liberación si se cancela, se rechaza sin reintento o caduca (RF-15).
 - Tarifa por tipo de habitación (o sala) y temporada, con la temporada relacionada con la tarifa (revisión del profesor). Las fechas de cada temporada van en sus periodos.
 - El pago con tarjeta se cancela si no se completa en 10 minutos, y la reserva con él (revisión del profesor).

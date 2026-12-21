@@ -9,6 +9,7 @@ import {
   API_ENLACE,
   API_NUEVA_CONTRASENA,
 } from '../../seguridad/auth.service';
+import { guardarEspera } from '../../seguridad/espera-registro';
 import { ElegirContrasena } from './elegir-contrasena';
 
 describe('ElegirContrasena', () => {
@@ -46,7 +47,29 @@ describe('ElegirContrasena', () => {
     harness.detectChanges();
   }
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    http.verify();
+    sessionStorage.clear();
+  });
+
+  it('si el registro se hizo en esta pestaña durante una reserva, al activar permite continuarla', async () => {
+    const volver = '/reserva?tipoHabitacionId=2&entrada=2027-01-11&salida=2027-01-14';
+    guardarEspera({ correo: 'carlos@example.com', identificador: 'abc', volver });
+    const html = await abrir('/activar?token=tok-act');
+    http
+      .expectOne(API_ENLACE)
+      .flush({ tipo: 'ACTIVACION', nombre: 'Carlos', email: 'carlos@example.com', caducaEn: '2026-12-11T12:00:00Z' });
+    harness.detectChanges();
+    escribir(html, 'password', 'Imperial2027!');
+    escribir(html, 'confirmarPassword', 'Imperial2027!');
+    enviar(html);
+    http.expectOne(API_ACTIVAR).flush(null);
+    harness.detectChanges();
+
+    const enlace = html.querySelector<HTMLAnchorElement>('.enlace-boton')!;
+    expect(enlace.textContent).toContain('Continuar con mi reserva');
+    expect(enlace.getAttribute('href')).toBe(`/registro?volver=${encodeURIComponent(volver)}`);
+  });
 
   it('en /activar comprueba el enlace, valida ambas contraseñas, permite mostrar y muestra «Cuenta activada»', async () => {
     const html = await abrir('/activar?token=tok-act');

@@ -7,39 +7,90 @@
   <section class="panel" aria-labelledby="titulo-registro">
     @if (correoRegistrado(); as correo) {
       <div class="confirmacion" role="status">
-        <p class="etiqueta-estado">Paso final · Activación pendiente</p>
-        <h1 id="titulo-registro">Revisa tu correo</h1>
-        <p class="subtitulo">
-          Hemos enviado un enlace de un solo uso a <strong>{{ correo }}</strong> para que actives tu cuenta y elijas tu
-          contraseña.
+        <p class="etiqueta-estado">
+          {{ activada() ? 'Cuenta activada' : 'Paso final · Activación pendiente' }}
         </p>
-        <p class="detalle">
-          El enlace caduca en <strong>24 horas</strong>. Si no lo ves en tu bandeja de entrada, revisa la carpeta de
-          correo no deseado.
-        </p>
+        @if (activada()) {
+          <h1 id="titulo-registro">Tu cuenta ya está activada</h1>
+          <p class="subtitulo">
+            Continúa con tu reserva: conservamos lo que habías elegido y volveremos a comprobar que sigue disponible.
+          </p>
+        } @else {
+          <h1 id="titulo-registro">Revisa tu correo</h1>
+          <p class="subtitulo">
+            Hemos enviado un enlace de un solo uso a <strong>{{ correo }}</strong> para que actives tu cuenta y elijas tu
+            contraseña.
+          </p>
+          <p class="detalle">
+            El enlace caduca en <strong>24 horas</strong>. Si no lo ves en tu bandeja de entrada, revisa la carpeta de
+            correo no deseado.
+          </p>
 
-        @if (avisoReenvio(); as texto) {
-          <p class="aviso" role="status">{{ texto }}</p>
+          @if (avisoReenvio(); as texto) {
+            <p class="aviso" role="status">{{ texto }}</p>
+          }
+
+          @if (errorReenvio(); as texto) {
+            <div class="error" role="alert"><span aria-hidden="true">⚠</span> {{ texto }}</div>
+          }
+
+          <div class="acciones-confirmacion">
+            <button type="button" class="enviar" [disabled]="reenviando()" (click)="reenviarEnlace()">
+              {{ reenviando() ? 'Reenviando…' : 'Reenviar enlace' }}
+            </button>
+            <button type="button" class="secundario" (click)="corregirCorreo()">Corregir correo</button>
+          </div>
         }
 
-        @if (errorReenvio(); as texto) {
-          <div class="error" role="alert"><span aria-hidden="true">⚠</span> {{ texto }}</div>
+        @if (enReserva()) {
+          <div class="continuar">
+            @if (caducada()) {
+              <div class="error" role="alert">
+                <span aria-hidden="true">⚠</span> Ha pasado demasiado tiempo. Inicia sesión con tu correo y tu
+                contraseña para continuar con tu reserva.
+              </div>
+            } @else {
+              @if (errorContinuar(); as texto) {
+                <div class="error" role="alert"><span aria-hidden="true">⚠</span> {{ texto }}</div>
+              }
+              @if (!activada()) {
+                <p id="continuar-nota" class="nota">
+                  Deja esta página abierta: el botón se activará solo cuando elijas tu contraseña desde el enlace,
+                  aunque lo abras en otro dispositivo. Mientras tanto, la reserva no está hecha ni el espacio retenido.
+                </p>
+              }
+              <button
+                type="button"
+                class="enviar"
+                [disabled]="!activada() || continuando()"
+                [attr.aria-describedby]="activada() ? null : 'continuar-nota'"
+                (click)="continuarReserva()"
+              >
+                {{ continuando() ? 'Iniciando sesión…' : 'Continuar con mi reserva' }}
+              </button>
+            }
+          </div>
         }
 
-        <div class="acciones-confirmacion">
-          <button type="button" class="enviar" [disabled]="reenviando()" (click)="reenviarEnlace()">
-            {{ reenviando() ? 'Reenviando…' : 'Reenviar enlace' }}
-          </button>
-          <button type="button" class="secundario" (click)="corregirCorreo()">Corregir correo</button>
-        </div>
-
-        <p class="pie-enlace">
-          ¿Ya has activado tu cuenta? <a routerLink="/iniciar-sesion">Iniciar sesión</a>
-        </p>
+        @if (!activada()) {
+          <p class="pie-enlace">
+            @if (enReserva()) {
+              ¿Ya tenías cuenta con este correo? No recibirás ningún enlace:
+              <a routerLink="/iniciar-sesion" [queryParams]="paramsVolver()">inicia sesión</a>.
+            } @else {
+              ¿Ya has activado tu cuenta?
+              <a routerLink="/iniciar-sesion" [queryParams]="paramsVolver()">Iniciar sesión</a>
+            }
+          </p>
+        }
       </div>
     } @else {
       <h1 id="titulo-registro">Crear una cuenta</h1>
       <p class="subtitulo">Completa tus datos. Te enviaremos un enlace al correo para elegir tu contraseña.</p>
+
+      @if (enReserva()) {
+        <p class="aviso">Crea tu cuenta y volverás a tu reserva con lo que has elegido.</p>
+      }
 
       @if (error(); as texto) {
         <div #cajaError class="error" role="alert" tabindex="-1">
@@ -227,7 +278,10 @@
               type="checkbox"
               formControlName="privacidad"
               [attr.aria-invalid]="invalido('privacidad')"
-              [attr.aria-describedby]="invalido('privacidad') ? 'privacidad-error' : null"
+              [attr.aria-describedby]="
+                invalido('privacidad') ? 'privacidad-error' : enReserva() ? 'privacidad-nota' : null
+              "
+              (change)="alCambiarPrivacidad()"
             />
             <span>
               He leído y acepto la <a routerLink="/privacidad">política de privacidad</a>.
@@ -239,12 +293,24 @@
           }
         </div>
 
-        <button type="submit" class="enviar" [disabled]="enviando()">
-          {{ enviando() ? 'Creando cuenta…' : 'Crear cuenta' }}
-        </button>
+        @if (enReserva()) {
+          <p id="privacidad-nota" class="nota" role="status">
+            @if (enviando()) {
+              Creando tu cuenta…
+            } @else if (datosCompletos()) {
+              Al aceptar la política de privacidad crearemos tu cuenta y te enviaremos el enlace por correo.
+            } @else {
+              Completa todos los datos obligatorios para poder aceptar la política de privacidad.
+            }
+          </p>
+        } @else {
+          <button type="submit" class="enviar" [disabled]="enviando()">
+            {{ enviando() ? 'Creando cuenta…' : 'Crear cuenta' }}
+          </button>
+        }
       </form>
 
-      <p class="pie-enlace">¿Ya tienes cuenta? <a routerLink="/iniciar-sesion">Iniciar sesión</a></p>
+      <p class="pie-enlace">¿Ya tienes cuenta? <a routerLink="/iniciar-sesion" [queryParams]="paramsVolver()">Iniciar sesión</a></p>
     }
   </section>
 </div>

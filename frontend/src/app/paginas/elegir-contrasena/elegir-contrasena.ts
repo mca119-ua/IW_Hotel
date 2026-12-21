@@ -11,6 +11,7 @@ import {
 import { Router, RouterLink } from '@angular/router';
 import { EnlaceInfo, ProblemaApi } from '../../seguridad/auth.modelos';
 import { AuthService } from '../../seguridad/auth.service';
+import { leerEspera } from '../../seguridad/espera-registro';
 
 /** Misma regla que el backend (NuevaContrasenaPeticion.REGLA): 8–72 caracteres, al menos una letra y un número. */
 const REGLA_CONTRASENA = /^(?=.*\p{L})(?=.*\d).{8,72}$/u;
@@ -49,6 +50,9 @@ export class ElegirContrasena implements OnInit {
   /** Parámetro ?token=... y data.modo de la ruta (withComponentInputBinding). */
   readonly token = input<string>();
   readonly modo = input<ModoEnlace>('activacion');
+
+  /** Registro a mitad de una reserva hecho en esta misma pestaña: se vuelve a él para continuar (RF-42). */
+  protected readonly espera = leerEspera();
 
   protected readonly esActivacion = computed(() => this.modo() === 'activacion');
   protected readonly estado = signal<EstadoPagina>('comprobando');

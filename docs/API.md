@@ -153,7 +153,7 @@ Content-Type: application/json
 }
 ```
 
-- Responde `202` con un mensaje neutro (`{"mensaje": "…"}`), exista o no el correo (RNF-07).
+- Responde `202` con un mensaje neutro y un identificador (`{"mensaje": "…", "identificador": "…"}`), exista o no el correo (RNF-07). El identificador sirve para esperar la activación durante una reserva (ver más abajo); fuera de ella se puede ignorar.
 - Si el correo ya pertenece a una cuenta `ACTIVO` o `DESACTIVADO`, no se crea nada ni se envía correo; si sigue en `PENDIENTE_ACTIVACION`, se reenvía un enlace nuevo invalidando el anterior.
 - `aceptaBoletin` es opcional (`false` por defecto). Todos los demás campos son obligatorios y `privacidad` debe ser `true` (`400` con `errores` si falta alguno o el formato no es válido).
 
@@ -168,6 +168,19 @@ Cuerpo `{"token": "…", "password": "Imperial2027!"}`. Responde `204`.
 #### `POST /api/v1/auth/activacion/reenviar` — reenviar el enlace de activación
 
 Cuerpo `{"email": "carlos.navarro@example.com"}`. Responde `202` con un mensaje neutro (RNF-07). Solo envía un enlace nuevo (invalidando el anterior) si existe una cuenta en `PENDIENTE_ACTIVACION` con ese correo.
+
+#### Registro durante una reserva: esperar la activación e iniciar sesión
+
+El `identificador` que devuelve el registro permite saber si la cuenta ya está activada, aunque el enlace se abra en otro dispositivo, e iniciar la sesión sin volver a pedir la contraseña (RF-39, RF-42). Es aleatorio, de un solo uso, caduca en 24 horas y en la BD se guarda solo su hash. Un registro nuevo con el mismo correo invalida el anterior.
+
+| Método | Ruta | Cuerpo | Respuesta |
+|---|---|---|---|
+| `POST` | `/api/v1/auth/activacion/estado` | `{"identificador": "…"}` | `200` con `{"activada": true}` o `false`. No lo gasta: la web lo consulta cada 4 segundos |
+| `POST` | `/api/v1/auth/activacion/sesion` | `{"identificador": "…"}` | `200` con la misma respuesta que `/auth/token` (sesión sin «Recordarme»); gasta el identificador. `409` si la cuenta aún no está activada |
+
+- Las dos son públicas y responden `410 Gone` si el identificador ha caducado, ya se ha canjeado o no existe: hay que iniciar sesión con la contraseña.
+- Si el correo ya tenía cuenta, `activada` es siempre `false`, igual que con una cuenta sin activar (RNF-07).
+- Solo da sesión a cuentas de cliente **sin reservas**. Si recepción ya había creado la cuenta con una reserva, quien se registra con ese correo podría no ser su dueño: la persona activa la cuenta y entra con su contraseña.
 
 ### Recuperación de contraseña olvidada
 
@@ -274,6 +287,7 @@ Los errores de validación (`400`) añaden `errores`, con el campo y el motivo d
 | `POST` | `/auth/registro` | 🔓 | Registrar una cuenta nueva de cliente y enviar el enlace de activación |
 | `POST` | `/auth/activar` | 🔓 | Activar la cuenta y elegir la contraseña con el enlace de activación |
 | `POST` | `/auth/activacion/reenviar` | 🔓 | Reenviar el enlace de activación (respuesta neutra) |
+| `POST` | `/auth/activacion/estado` · `/auth/activacion/sesion` | 🔓 | Con el identificador del registro: saber si la cuenta se ha activado / iniciar sesión sin volver a pedir la contraseña |
 | `POST` | `/auth/recuperar` | 🔓 | Solicitar enlace de recuperación de contraseña (15 min, respuesta neutra) |
 | `POST` | `/auth/nueva-contrasena` | 🔓 | Guardar nueva contraseña con enlace de recuperación y cerrar sesiones |
 | `POST` | `/auth/token` | 🔓 | Iniciar sesión (obtener un token) |
@@ -976,6 +990,7 @@ Los porcentajes llevan un decimal. Para comparar con el periodo anterior en el p
 | RF-26 | Se guardan el origen (`WEB` o `RECEPCION`), quién la creó y cuándo se creó, modificó o canceló |
 | RF-06, CU-17 | La contraseña se elige con un enlace de un solo uso y con caducidad; nunca se envía por correo |
 | RF-21, RNF-08 | El registro exige todos los datos personales y aceptar la política de privacidad; crea la cuenta en `PENDIENTE_ACTIVACION` |
+| RF-39, RF-42 | Tras registrarse durante una reserva, la web detecta la activación e inicia la sesión con el identificador del registro |
 | RF-27 | Cambiar tarifas o suplementos no altera las reservas hechas: sus precios quedan congelados |
 | RF-28 | Una habitación o sala con reservas o bloqueos se desactiva en vez de borrarse |
 | RF-31, RF-32 | El cliente edita su perfil y las ofertas, cambia la contraseña por enlace y cierra sus sesiones |

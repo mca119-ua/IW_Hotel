@@ -15,6 +15,7 @@ import es.ua.iw.hotel.modelo.EstadoUsuario;
 import es.ua.iw.hotel.modelo.TipoToken;
 import es.ua.iw.hotel.modelo.TokenAcceso;
 import es.ua.iw.hotel.modelo.Usuario;
+import es.ua.iw.hotel.repositorio.EsperaActivacionRepository;
 import es.ua.iw.hotel.repositorio.TokenAccesoRepository;
 import es.ua.iw.hotel.repositorio.UsuarioRepository;
 
@@ -37,15 +38,17 @@ public class EnlacesAcceso {
     private final TokenAccesoRepository tokens;
     private final UsuarioRepository usuarios;
     private final SesionService sesiones;
+    private final EsperaActivacionRepository esperas;
     private final PasswordEncoder encoder;
     private final Clock reloj;
     private final SecureRandom aleatorio = new SecureRandom();
 
     public EnlacesAcceso(TokenAccesoRepository tokens, UsuarioRepository usuarios, SesionService sesiones,
-            PasswordEncoder encoder, Clock reloj) {
+            EsperaActivacionRepository esperas, PasswordEncoder encoder, Clock reloj) {
         this.tokens = tokens;
         this.usuarios = usuarios;
         this.sesiones = sesiones;
+        this.esperas = esperas;
         this.encoder = encoder;
         this.reloj = reloj;
     }
@@ -109,6 +112,7 @@ public class EnlacesAcceso {
         tokens.invalidar(u.getId(), enlace.token().getTipo());
         if (enlace.token().getTipo() == TipoToken.RECUPERACION) {
             sesiones.cerrarTodas(u.getId());
+            esperas.invalidar(u.getId());
         }
         return u;
     }

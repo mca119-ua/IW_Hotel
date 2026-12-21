@@ -24,7 +24,16 @@
             Tu correo ha quedado confirmado y tu contraseña se ha guardado correctamente. Ya puedes entrar en tu área
             de cliente.
           </p>
-          <a routerLink="/iniciar-sesion" class="enviar enlace-boton">Iniciar sesión</a>
+          @if (espera; as reserva) {
+            <a routerLink="/registro" [queryParams]="{ volver: reserva.volver }" class="enviar enlace-boton">
+              Continuar con mi reserva
+            </a>
+          } @else {
+            <p class="detalle">
+              Si estabas haciendo una reserva, vuelve a la página en la que te registraste: ya puedes continuar.
+            </p>
+            <a routerLink="/iniciar-sesion" class="enviar enlace-boton">Iniciar sesión</a>
+          }
         </div>
       }
 

@@ -28,6 +28,7 @@ import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import es.ua.iw.hotel.comun.ConflictoException;
 import es.ua.iw.hotel.modelo.EstadoUsuario;
 import es.ua.iw.hotel.modelo.Rol;
 import es.ua.iw.hotel.modelo.Usuario;
@@ -64,6 +65,9 @@ class AuthControllerTest {
 
     @MockitoBean
     private RecuperacionService recuperacion;
+
+    @MockitoBean
+    private EsperaActivacionService esperas;
 
     @Test
     void recuperarContrasenaEsPublicoDevuelve202YValidaCorreo() throws Exception {
@@ -115,8 +119,10 @@ class AuthControllerTest {
                   "privacidad": true
                 }
                 """;
+        when(registro.registrar(org.mockito.ArgumentMatchers.any())).thenReturn("identificador");
         mvc.perform(post("/api/v1/auth/registro").contentType(MediaType.APPLICATION_JSON).content(valido))
                 .andExpect(status().isAccepted())
+                .andExpect(jsonPath("$.identificador").value("identificador"))
                 .andExpect(jsonPath("$.mensaje").isNotEmpty());
         verify(registro).registrar(org.mockito.ArgumentMatchers.any());
 
@@ -132,6 +138,28 @@ class AuthControllerTest {
                 .andExpect(jsonPath("$.errores[?(@.campo == 'nombre')]").exists())
                 .andExpect(jsonPath("$.errores[?(@.campo == 'email')]").exists())
                 .andExpect(jsonPath("$.errores[?(@.campo == 'privacidad')]").exists());
+    }
+
+    @Test
+    void esperarLaActivacionEsPublicoYDistingueSinActivarYNoValido() throws Exception {
+        String cuerpo = "{\"identificador\":\"abc\"}";
+        when(esperas.activada("abc")).thenReturn(true);
+        mvc.perform(post("/api/v1/auth/activacion/estado").contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.activada").value(true));
+
+        when(esperas.canjear(eq("abc"), org.mockito.ArgumentMatchers.any()))
+                .thenThrow(new ConflictoException("La cuenta todavía no está activada."))
+                .thenThrow(new EsperaActivacionService.EsperaNoValidaException());
+        mvc.perform(post("/api/v1/auth/activacion/sesion").contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                .andExpect(status().isConflict());
+        mvc.perform(post("/api/v1/auth/activacion/sesion").contentType(MediaType.APPLICATION_JSON).content(cuerpo))
+                .andExpect(status().isGone())
+                .andExpect(jsonPath("$.detail").isNotEmpty());
+
+        mvc.perform(post("/api/v1/auth/activacion/estado").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"identificador\":\"\"}"))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

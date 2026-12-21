@@ -70,6 +70,12 @@ export interface MensajeRespuesta {
   mensaje: string;
 }
 
+/** Respuesta del registro: igual tanto si el correo ya tenía cuenta como si no (RNF-07). */
+export interface RegistroRespuesta extends MensajeRespuesta {
+  /** De un solo uso, para saber si la cuenta se ha activado y canjearlo por la sesión (RF-39, RF-42). */
+  identificador: string;
+}
+
 /** Error de validación en un campo concreto (RFC 9457, RNF-09). */
 export interface CampoError {
   campo: string;

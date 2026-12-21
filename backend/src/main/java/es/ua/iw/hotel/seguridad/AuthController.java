@@ -15,11 +15,14 @@ import es.ua.iw.hotel.comun.RecursoNoEncontradoException;
 import es.ua.iw.hotel.repositorio.UsuarioRepository;
 import es.ua.iw.hotel.seguridad.dto.EnlaceInfo;
 import es.ua.iw.hotel.seguridad.dto.EnlacePeticion;
+import es.ua.iw.hotel.seguridad.dto.EsperaActivacionPeticion;
+import es.ua.iw.hotel.seguridad.dto.EstadoActivacion;
 import es.ua.iw.hotel.seguridad.dto.MensajeRespuesta;
 import es.ua.iw.hotel.seguridad.dto.NuevaContrasenaPeticion;
 import es.ua.iw.hotel.seguridad.dto.RecuperarContrasenaPeticion;
 import es.ua.iw.hotel.seguridad.dto.ReenvioActivacionPeticion;
 import es.ua.iw.hotel.seguridad.dto.RegistroPeticion;
+import es.ua.iw.hotel.seguridad.dto.RegistroRespuesta;
 import es.ua.iw.hotel.seguridad.dto.TokenPeticion;
 import es.ua.iw.hotel.seguridad.dto.TokenRespuesta;
 import es.ua.iw.hotel.seguridad.dto.UsuarioActual;
@@ -41,15 +44,18 @@ public class AuthController {
     private final EnlacesAcceso enlaces;
     private final RegistroService registro;
     private final RecuperacionService recuperacion;
+    private final EsperaActivacionService esperas;
 
     public AuthController(TokenService tokens, SesionService sesiones, UsuarioRepository usuarios,
-            EnlacesAcceso enlaces, RegistroService registro, RecuperacionService recuperacion) {
+            EnlacesAcceso enlaces, RegistroService registro, RecuperacionService recuperacion,
+            EsperaActivacionService esperas) {
         this.tokens = tokens;
         this.sesiones = sesiones;
         this.usuarios = usuarios;
         this.enlaces = enlaces;
         this.registro = registro;
         this.recuperacion = recuperacion;
+        this.esperas = esperas;
     }
 
     @PostMapping("/token")
@@ -69,13 +75,15 @@ public class AuthController {
     @Operation(summary = "Registrar una cuenta de cliente",
             description = "Público (CU-02, RF-21, RNF-08). Crea la cuenta en PENDIENTE_ACTIVACION y envía al correo "
                     + "un enlace de un solo uso (caduca en 24 h) para elegir la contraseña. Si el correo ya existe, "
-                    + "la respuesta es la misma para no revelarlo (RNF-07) y, si la cuenta ya está activa, no se crea nada.")
+                    + "la respuesta es la misma para no revelarlo (RNF-07) y, si la cuenta ya está activa, no se crea nada. "
+                    + "Devuelve siempre un identificador para esperar la activación durante una reserva (RF-42).")
     @ApiResponse(responseCode = "202", description = "Solicitud recibida (respuesta neutra)")
     @ApiResponse(responseCode = "400", description = "Falta algún campo obligatorio, un formato no es válido o no se aceptó la privacidad")
-    public ResponseEntity<MensajeRespuesta> registro(@Valid @RequestBody RegistroPeticion peticion) {
-        registro.registrar(peticion);
-        return ResponseEntity.accepted().body(new MensajeRespuesta(
-                "Si el correo es válido, te hemos enviado un enlace para activar tu cuenta y elegir tu contraseña."));
+    public ResponseEntity<RegistroRespuesta> registro(@Valid @RequestBody RegistroPeticion peticion) {
+        String identificador = registro.registrar(peticion);
+        return ResponseEntity.accepted().body(new RegistroRespuesta(
+                "Si el correo es válido, te hemos enviado un enlace para activar tu cuenta y elegir tu contraseña.",
+                identificador));
     }
 
     @PostMapping("/activar")
@@ -100,6 +108,32 @@ public class AuthController {
         registro.reenviarActivacion(peticion.email());
         return ResponseEntity.accepted().body(new MensajeRespuesta(
                 "Si existe una cuenta pendiente de activar con ese correo, te hemos enviado un nuevo enlace."));
+    }
+
+    @PostMapping("/activacion/estado")
+    @Operation(summary = "Consultar si se ha activado la cuenta de un registro",
+            description = "Público (RF-42). Con el identificador que devolvió el registro, indica si la cuenta ya está "
+                    + "activada, aunque el enlace se haya abierto en otro dispositivo. No gasta el identificador. Si el "
+                    + "correo ya tenía cuenta, responde siempre que no está activada (RNF-07).")
+    @ApiResponse(responseCode = "200", description = "Estado de la activación")
+    @ApiResponse(responseCode = "400", description = "Falta el identificador")
+    @ApiResponse(responseCode = "410", description = "El identificador ha caducado, ya se ha canjeado o no existe")
+    public EstadoActivacion estadoActivacion(@Valid @RequestBody EsperaActivacionPeticion peticion) {
+        return new EstadoActivacion(esperas.activada(peticion.identificador()));
+    }
+
+    @PostMapping("/activacion/sesion")
+    @Operation(summary = "Iniciar sesión tras activar la cuenta de un registro",
+            description = "Público (RF-39). Canjea el identificador del registro por una sesión de la cuenta recién "
+                    + "activada, sin volver a pedir la contraseña. Es de un solo uso. La sesión es la normal, sin "
+                    + "«Recordarme».")
+    @ApiResponse(responseCode = "200", description = "Sesión abierta y token emitido")
+    @ApiResponse(responseCode = "400", description = "Falta el identificador")
+    @ApiResponse(responseCode = "409", description = "La cuenta todavía no está activada")
+    @ApiResponse(responseCode = "410", description = "El identificador ha caducado, ya se ha canjeado o no existe")
+    public TokenRespuesta sesionTrasActivar(@Valid @RequestBody EsperaActivacionPeticion peticion,
+            @Parameter(hidden = true) @RequestHeader(value = HttpHeaders.USER_AGENT, required = false) String userAgent) {
+        return esperas.canjear(peticion.identificador(), userAgent);
     }
 
     @PostMapping("/recuperar")

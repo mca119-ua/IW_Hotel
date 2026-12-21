@@ -26,30 +26,37 @@ public class RegistroService {
     private final UsuarioRepository usuarios;
     private final EnlacesAcceso enlaces;
     private final ServicioCorreo correo;
+    private final EsperaActivacionService esperas;
 
-    public RegistroService(UsuarioRepository usuarios, EnlacesAcceso enlaces, ServicioCorreo correo) {
+    public RegistroService(UsuarioRepository usuarios, EnlacesAcceso enlaces, ServicioCorreo correo,
+            EsperaActivacionService esperas) {
         this.usuarios = usuarios;
         this.enlaces = enlaces;
         this.correo = correo;
+        this.esperas = esperas;
     }
 
     /**
      * Registra un cliente en {@link EstadoUsuario#PENDIENTE_ACTIVACION} y envia el enlace de activacion.
      * Si el correo ya existe y la cuenta esta activa o desactivada, no hace nada (RNF-07).
+     *
+     * @return identificador con el que la web espera la activacion (RF-42); se devuelve siempre (RNF-07)
      */
-    public void registrar(RegistroPeticion p) {
+    public String registrar(RegistroPeticion p) {
         Optional<Usuario> existente = usuarios.findByEmailIgnoreCase(p.email().strip());
         if (existente.isPresent()) {
             Usuario u = existente.get();
-            if (u.getEstado() == EstadoUsuario.PENDIENTE_ACTIVACION) {
-                enviarEnlaceActivacion(u);
+            if (u.getEstado() != EstadoUsuario.PENDIENTE_ACTIVACION) {
+                return esperas.crear(null);
             }
-            return;
+            enviarEnlaceActivacion(u);
+            return esperas.crear(u.getId());
         }
         Usuario nuevo = usuarios.save(Usuario.nuevoCliente(p.nombre(), p.apellidos(), p.email(), p.telefono(),
                 p.fechaNacimiento(), p.nacionalidad(), p.paisResidencia(), p.codigoPostal(), p.ciudad(),
                 p.quiereBoletin()));
         enviarEnlaceActivacion(nuevo);
+        return esperas.crear(nuevo.getId());
     }
 
     /**
