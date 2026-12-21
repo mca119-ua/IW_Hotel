@@ -23,7 +23,7 @@ IW_Hotel/
 │       ├── db/catalogo/       catálogo de prueba (también en la API desplegada)
 │       └── db/seed/           cuentas, bloqueos y reservas de prueba (solo en local)
 │   ├── Dockerfile             imagen de la API para el despliegue
-│   └── arranque.sh            arranque de la imagen (convierte la conexión de Render a JDBC)
+│   └── arranque.sh            arranque de la imagen (convierte DATABASE_URL a JDBC si hace falta)
 ├── frontend/             aplicación Angular
 │   ├── src/app/layout/        cabecera y pie del layout principal
 │   ├── src/app/paginas/       una carpeta por página
@@ -144,18 +144,21 @@ El backend expone una API REST en `/api/v1`: catálogo del hotel (habitaciones, 
 
 ## Despliegue (API pública en Render)
 
-La API está **publicada en <https://hotel-imperial-api.onrender.com>** (Swagger en <https://hotel-imperial-api.onrender.com/swagger-ui.html>). Se despliega en [Render](https://render.com) con el plan gratuito, desde la rama `develop`. Lo describe [render.yaml](render.yaml): una base de datos PostgreSQL y un servicio web que construye la imagen de [backend/Dockerfile](backend/Dockerfile). Solo se despliega la API, no el frontend.
+La API está **publicada en <https://hotel-imperial-api.onrender.com>** (Swagger en <https://hotel-imperial-api.onrender.com/swagger-ui.html>). Se despliega en [Render](https://render.com) con el plan gratuito, desde la rama `develop`. Lo describe [render.yaml](render.yaml): un servicio web que construye la imagen de [backend/Dockerfile](backend/Dockerfile). La base de datos es un PostgreSQL 17 en [Neon](https://neon.com), también con el plan gratuito. Solo se despliega la API, no el frontend.
 
 **Datos de la API desplegada**: el esquema y el catálogo de prueba, **sin las cuentas de prueba** (su contraseña es pública). El único usuario es un webmaster cuyo correo y contraseña se definen en Render con variables de entorno, y que no se publican.
 
 ### Primera vez
 
-1. Entrar en https://dashboard.render.com con la cuenta de GitHub y dar acceso al repositorio.
-2. **New → Blueprint**, elegir este repositorio y la rama `develop`. Render lee `render.yaml`.
-3. Rellenar las variables que pide:
+1. Crear en https://console.neon.tech un proyecto con PostgreSQL 17 en Frankfurt, la misma región que el servicio de Render. En **Connect**, desactivar **Connection pooling** y copiar los datos de la conexión.
+2. Entrar en https://dashboard.render.com con la cuenta de GitHub y dar acceso al repositorio.
+3. **New → Blueprint**, elegir este repositorio y la rama `develop`. Render lee `render.yaml`.
+4. Rellenar las variables que pide:
+   - `DB_URL`: `jdbc:postgresql://HOST/BASE?sslmode=require`, sin usuario ni contraseña.
+   - `DB_USER` y `DB_PASSWORD`: el usuario y la contraseña de Neon.
    - `HOTEL_WEBMASTER_EMAIL`: correo del webmaster de la API desplegada.
    - `HOTEL_WEBMASTER_PASSWORD`: su contraseña (al menos 12 caracteres). No se publica en ningún sitio.
-4. **Apply**. La primera construcción tarda unos minutos. Al terminar, el servicio `hotel-imperial-api` tiene una URL `https://….onrender.com`: la API está en `/api/v1` y Swagger en `/swagger-ui.html`.
+5. **Apply**. La primera construcción tarda unos minutos. Al terminar, el servicio `hotel-imperial-api` tiene una URL `https://….onrender.com`: la API está en `/api/v1` y Swagger en `/swagger-ui.html`.
 
 Cada cambio que entra en `develop` se vuelve a desplegar solo.
 
@@ -164,7 +167,8 @@ Cada cambio que entra en `develop` se vuelve a desplegar solo.
 | Variable | Valor |
 |---|---|
 | `SPRING_PROFILES_ACTIVE` | `prod` (sin cuentas de prueba, detalles de salud ocultos) |
-| `DATABASE_URL` | La conexión a la BD, que pone Render. En otro hosting se pueden usar `DB_URL`, `DB_USER` y `DB_PASSWORD` |
+| `DB_URL` / `DB_USER` / `DB_PASSWORD` | La conexión a la BD de Neon |
+| `DATABASE_URL` | Alternativa a las tres anteriores: `postgresql://usuario:clave@host/bd`. Solo se usa si no está `DB_URL` |
 | `HOTEL_JWT_SECRETO` | Secreto de los tokens; Render lo genera |
 | `HOTEL_WEBMASTER_EMAIL` / `HOTEL_WEBMASTER_PASSWORD` | Cuenta del webmaster. Al cambiar la contraseña y volver a desplegar, se actualiza |
 | `HOTEL_URL_PUBLICA` | Opcional: URL pública para Swagger. En Render se toma sola de `RENDER_EXTERNAL_URL` |
@@ -172,7 +176,8 @@ Cada cambio que entra en `develop` se vuelve a desplegar solo.
 ### Limitaciones del plan gratuito
 
 - El servicio **se duerme tras 15 minutos sin peticiones**; la siguiente tarda alrededor de un minuto en responder.
-- La **base de datos gratuita caduca a los 30 días** (Render la borra 14 días después). Para seguir, crear otra desde el panel y volver a aplicar el Blueprint, o usar otro PostgreSQL definiendo `DATABASE_URL`. Al arrancar sobre una BD vacía, Flyway crea el esquema y carga el catálogo.
+- La **base de datos de Neon no caduca**, pero tiene límites: 1 GB de datos y 100 horas de cómputo (CU-hora) al mes. Si se agotan las horas, se para hasta el mes siguiente. Por eso no conviene mantener la API despierta con visitas periódicas.
+- Para usar otra base de datos, cambiar `DB_URL`, `DB_USER` y `DB_PASSWORD` en Render y volver a desplegar. Al arrancar sobre una BD vacía, Flyway crea el esquema y carga el catálogo; los datos anteriores no se copian.
 - Las fotos subidas se guardan en la base de datos, así que no se pierden al dormirse o redesplegar el servicio.
 
 ### Probar la imagen en local

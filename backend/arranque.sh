@@ -1,8 +1,8 @@
 #!/bin/sh
 # Arranque de la API en el contenedor.
-# Render da la base de datos como DATABASE_URL (postgresql://usuario:clave@host:puerto/bd), pero el driver
-# de Java necesita una URL JDBC y el usuario y la clave por separado: se convierte aqui.
-# Si ya se definen DB_URL, DB_USER y DB_PASSWORD (otro hosting), se usan tal cual.
+# En Render se definen DB_URL, DB_USER y DB_PASSWORD (la base de datos esta en Neon) y se usan tal cual.
+# Si solo hay DATABASE_URL (postgresql://usuario:clave@host:puerto/bd), se convierte aqui: el driver
+# de Java necesita una URL JDBC y el usuario y la clave por separado.
 set -e
 
 if [ -n "$DATABASE_URL" ] && [ -z "$DB_URL" ]; then
