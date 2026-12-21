@@ -2277,7 +2277,9 @@ paths:
       description: "Público (CU-02, RF-21, RNF-08). Crea la cuenta en PENDIENTE_ACTIVACION\
         \ y envía al correo un enlace de un solo uso (caduca en 24 h) para elegir\
         \ la contraseña. Si el correo ya existe, la respuesta es la misma para no\
-        \ revelarlo (RNF-07) y, si la cuenta ya está activa, no se crea nada."
+        \ revelarlo (RNF-07) y, si la cuenta ya está activa, no se crea nada. Devuelve\
+        \ siempre un identificador para esperar la activación durante una reserva\
+        \ (RF-42)."
       operationId: registro
       requestBody:
         content:
@@ -2291,7 +2293,7 @@ paths:
           content:
             '*/*':
               schema:
-                $ref: "#/components/schemas/MensajeRespuesta"
+                $ref: "#/components/schemas/RegistroRespuesta"
         "400":
           description: "Falta algún campo obligatorio, un formato no es válido o no\
             \ se aceptó la privacidad"
@@ -2480,6 +2482,46 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/auth/activacion/sesion:
+    post:
+      tags:
+      - Autenticación
+      summary: Iniciar sesión tras activar la cuenta de un registro
+      description: "Público (RF-39). Canjea el identificador del registro por una\
+        \ sesión de la cuenta recién activada, sin volver a pedir la contraseña. Es\
+        \ de un solo uso. La sesión es la normal, sin «Recordarme»."
+      operationId: sesionTrasActivar
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EsperaActivacionPeticion"
+        required: true
+      responses:
+        "200":
+          description: Sesión abierta y token emitido
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/TokenRespuesta"
+        "400":
+          description: Falta el identificador
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: La cuenta todavía no está activada
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "410":
+          description: "El identificador ha caducado, ya se ha canjeado o no existe"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
   /api/v1/auth/activacion/reenviar:
     post:
       tags:
@@ -2504,6 +2546,41 @@ paths:
                 $ref: "#/components/schemas/MensajeRespuesta"
         "400":
           description: El correo falta o no tiene un formato válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/auth/activacion/estado:
+    post:
+      tags:
+      - Autenticación
+      summary: Consultar si se ha activado la cuenta de un registro
+      description: "Público (RF-42). Con el identificador que devolvió el registro,\
+        \ indica si la cuenta ya está activada, aunque el enlace se haya abierto en\
+        \ otro dispositivo. No gasta el identificador. Si el correo ya tenía cuenta,\
+        \ responde siempre que no está activada (RNF-07)."
+      operationId: estadoActivacion
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EsperaActivacionPeticion"
+        required: true
+      responses:
+        "200":
+          description: Estado de la activación
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/EstadoActivacion"
+        "400":
+          description: Falta el identificador
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "410":
+          description: "El identificador ha caducado, ya se ha canjeado o no existe"
           content:
             application/problem+json:
               schema:
@@ -4990,12 +5067,18 @@ components:
       - nombre
       - paisResidencia
       - telefono
-    MensajeRespuesta:
+    RegistroRespuesta:
       type: object
-      description: Respuesta neutra que no revela si un correo tiene cuenta (RNF-07).
+      description: Respuesta del registro. Es igual tanto si el correo ya tenía cuenta
+        como si no (RNF-07).
       properties:
         mensaje:
           type: string
+        identificador:
+          type: string
+          description: "Identificador aleatorio, de un solo uso y válido 24 horas,\
+            \ para saber si la cuenta se ha activado y canjearlo por la sesión (RF-39,\
+            \ RF-42). No debe guardarse fuera del navegador del cliente."
     RecuperarContrasenaPeticion:
       type: object
       description: Correo de la cuenta cuya contraseña se quiere recuperar.
@@ -5008,6 +5091,12 @@ components:
           minLength: 0
       required:
       - email
+    MensajeRespuesta:
+      type: object
+      description: Respuesta neutra que no revela si un correo tiene cuenta (RNF-07).
+      properties:
+        mensaje:
+          type: string
     NuevaContrasenaPeticion:
       type: object
       description: Contraseña elegida desde un enlace de un solo uso.
@@ -5053,6 +5142,16 @@ components:
         caducaEn:
           type: string
           format: date-time
+    EsperaActivacionPeticion:
+      type: object
+      description: Identificador que devolvió el registro.
+      properties:
+        identificador:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - identificador
     ReenvioActivacionPeticion:
       type: object
       description: Correo al que reenviar el enlace de activación de la cuenta.
@@ -5065,6 +5164,14 @@ components:
           minLength: 0
       required:
       - email
+    EstadoActivacion:
+      type: object
+      description: Si la cuenta de un registro ya se ha activado.
+      properties:
+        activada:
+          type: boolean
+          description: "«true» cuando se ha elegido la contraseña desde el enlace\
+            \ del correo. Si el correo ya tenía cuenta, es siempre «false» (RNF-07)."
     ModificacionPeticion:
       type: object
       description: "Nuevas fechas de una reserva (CU-15). Habitación: entrada y salida.\

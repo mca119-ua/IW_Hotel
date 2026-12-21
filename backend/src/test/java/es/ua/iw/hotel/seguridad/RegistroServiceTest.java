@@ -29,7 +29,8 @@ class RegistroServiceTest {
     private final UsuarioRepository usuarios = mock(UsuarioRepository.class);
     private final EnlacesAcceso enlaces = mock(EnlacesAcceso.class);
     private final ServicioCorreo correo = mock(ServicioCorreo.class);
-    private final RegistroService servicio = new RegistroService(usuarios, enlaces, correo);
+    private final EsperaActivacionService esperas = mock(EsperaActivacionService.class);
+    private final RegistroService servicio = new RegistroService(usuarios, enlaces, correo, esperas);
 
     @Test
     void registraClientePendienteYEnviaEnlaceDeActivacion() {
@@ -41,7 +42,9 @@ class RegistroServiceTest {
         });
         when(enlaces.crear(11L, TipoToken.ACTIVACION)).thenReturn("token-activacion");
 
-        servicio.registrar(peticion("  Carlos.Navarro@Example.com  "));
+        when(esperas.crear(11L)).thenReturn("identificador");
+
+        assertThat(servicio.registrar(peticion("  Carlos.Navarro@Example.com  "))).isEqualTo("identificador");
 
         ArgumentCaptor<Usuario> guardado = ArgumentCaptor.forClass(Usuario.class);
         verify(usuarios).save(guardado.capture());
@@ -64,7 +67,10 @@ class RegistroServiceTest {
         Usuario activo = EnlacesAccesoTest.usuario(EstadoUsuario.ACTIVO);
         when(usuarios.findByEmailIgnoreCase("lucia@example.com")).thenReturn(Optional.of(activo));
 
-        servicio.registrar(peticion("lucia@example.com"));
+        when(esperas.crear(null)).thenReturn("identificador");
+
+        // Devuelve un identificador igual que en un registro nuevo (RNF-07)
+        assertThat(servicio.registrar(peticion("lucia@example.com"))).isEqualTo("identificador");
 
         verify(usuarios, never()).save(any());
         verifyNoInteractions(enlaces, correo);
@@ -75,7 +81,10 @@ class RegistroServiceTest {
         Usuario desactivado = EnlacesAccesoTest.usuario(EstadoUsuario.DESACTIVADO);
         when(usuarios.findByEmailIgnoreCase("lucia@example.com")).thenReturn(Optional.of(desactivado));
 
-        servicio.registrar(peticion("lucia@example.com"));
+        when(esperas.crear(null)).thenReturn("identificador");
+
+        // Devuelve un identificador igual que en un registro nuevo (RNF-07)
+        assertThat(servicio.registrar(peticion("lucia@example.com"))).isEqualTo("identificador");
 
         verify(usuarios, never()).save(any());
         verifyNoInteractions(enlaces, correo);
@@ -87,7 +96,9 @@ class RegistroServiceTest {
         when(usuarios.findByEmailIgnoreCase("lucia@example.com")).thenReturn(Optional.of(pendiente));
         when(enlaces.crear(4L, TipoToken.ACTIVACION)).thenReturn("nuevo-token");
 
-        servicio.registrar(peticion("lucia@example.com"));
+        when(esperas.crear(4L)).thenReturn("identificador");
+
+        assertThat(servicio.registrar(peticion("lucia@example.com"))).isEqualTo("identificador");
 
         verify(usuarios, never()).save(any());
         verify(enlaces).crear(4L, TipoToken.ACTIVACION);

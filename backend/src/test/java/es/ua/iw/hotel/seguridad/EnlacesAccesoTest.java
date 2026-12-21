@@ -24,6 +24,7 @@ import es.ua.iw.hotel.modelo.Rol;
 import es.ua.iw.hotel.modelo.TipoToken;
 import es.ua.iw.hotel.modelo.TokenAcceso;
 import es.ua.iw.hotel.modelo.Usuario;
+import es.ua.iw.hotel.repositorio.EsperaActivacionRepository;
 import es.ua.iw.hotel.repositorio.TokenAccesoRepository;
 import es.ua.iw.hotel.repositorio.UsuarioRepository;
 
@@ -34,8 +35,9 @@ class EnlacesAccesoTest {
     private final TokenAccesoRepository tokens = mock(TokenAccesoRepository.class);
     private final UsuarioRepository usuarios = mock(UsuarioRepository.class);
     private final SesionService sesiones = mock(SesionService.class);
+    private final EsperaActivacionRepository esperas = mock(EsperaActivacionRepository.class);
     private final PasswordEncoder encoder = mock(PasswordEncoder.class);
-    private final EnlacesAcceso enlaces = new EnlacesAcceso(tokens, usuarios, sesiones, encoder, reloj);
+    private final EnlacesAcceso enlaces = new EnlacesAcceso(tokens, usuarios, sesiones, esperas, encoder, reloj);
 
     @Test
     void creaUnEnlaceGuardandoSoloSuHashEInvalidaLosAnteriores() {
@@ -62,6 +64,7 @@ class EnlacesAccesoTest {
         assertThat(u.getPasswordHash()).isEqualTo("$2a$hash");
         assertThat(t.isUsado()).isTrue();
         verify(sesiones, never()).cerrarTodas(any());
+        verify(esperas, never()).invalidar(any()); // la web que espera la activacion aun la tiene que canjear
     }
 
     @Test
@@ -72,6 +75,7 @@ class EnlacesAccesoTest {
         enlaces.elegirContrasena("abc", "Imperial2027!");
 
         verify(sesiones).cerrarTodas(4L);
+        verify(esperas).invalidar(4L);
     }
 
     @Test

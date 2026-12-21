@@ -57,7 +57,12 @@ public class TokenService {
         if (u == null || u.getPasswordHash() == null || !coincide || u.getEstado() != EstadoUsuario.ACTIVO) {
             throw new CredencialesInvalidasException();
         }
+        return abrirSesion(u, recordar, userAgent);
+    }
 
+    /** Abre una sesion de un usuario activo ya identificado y emite su token. */
+    @Transactional
+    public TokenRespuesta abrirSesion(Usuario u, boolean recordar, String userAgent) {
         SesionService.SesionAbierta abierta = sesiones.abrir(u.getId(), recordar, userAgent);
         Instant ahora = reloj.instant();
         Instant caduca = abierta.sesion().getCaducaEn();

@@ -48,6 +48,15 @@ describe('IniciarSesion', () => {
 
   afterEach(() => http.verify());
 
+  it('conserva la reserva a medias al pasar al registro, pero no una dirección externa', async () => {
+    const html = await abrir('/iniciar-sesion?volver=%2Freserva%3FsalaId%3D4');
+    const enlace = () => html.querySelector('.registro a')?.getAttribute('href');
+    expect(enlace()).toBe('/registro?volver=%2Freserva%3FsalaId%3D4');
+
+    await harness.navigateByUrl('/iniciar-sesion?volver=%2F%2Fmalo.example');
+    expect(enlace()).toBe('/registro');
+  });
+
   it('no envía el formulario vacío y explica qué falta', async () => {
     const html = await abrir();
     enviar(html);

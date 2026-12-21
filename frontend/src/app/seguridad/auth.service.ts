@@ -5,6 +5,7 @@ import {
   EnlaceInfo,
   MensajeRespuesta,
   RegistroPeticion,
+  RegistroRespuesta,
   Rol,
   SesionGuardada,
   TokenRespuesta,
@@ -18,6 +19,8 @@ export const API_TOKEN = '/api/v1/auth/token';
 export const API_LOGOUT = '/api/v1/auth/logout';
 export const API_REGISTRO = '/api/v1/auth/registro';
 export const API_ACTIVACION_REENVIAR = '/api/v1/auth/activacion/reenviar';
+export const API_ACTIVACION_ESTADO = '/api/v1/auth/activacion/estado';
+export const API_ACTIVACION_SESION = '/api/v1/auth/activacion/sesion';
 export const API_ENLACE = '/api/v1/auth/enlace';
 export const API_ACTIVAR = '/api/v1/auth/activar';
 export const API_RECUPERAR = '/api/v1/auth/recuperar';
@@ -58,14 +61,13 @@ export class AuthService {
   /** Inicia sesión. Si las credenciales no son válidas, el observable falla con el 401 de la API. */
   iniciarSesion(email: string, password: string, recordar: boolean): Observable<UsuarioActual> {
     return this.http.post<TokenRespuesta>(API_TOKEN, { email: email.trim(), password, recordar }).pipe(
-      tap((r) => this.guardar({ token: r.accessToken, usuario: r.usuario, sesion: r.sesion })),
-      map((r) => r.usuario),
+      map((r) => this.abrir(r)),
     );
   }
 
   /** Registra un cliente nuevo y solicita el envío del enlace de activación (CU-02, RF-21). */
-  registrar(datos: RegistroPeticion): Observable<MensajeRespuesta> {
-    return this.http.post<MensajeRespuesta>(API_REGISTRO, {
+  registrar(datos: RegistroPeticion): Observable<RegistroRespuesta> {
+    return this.http.post<RegistroRespuesta>(API_REGISTRO, {
       ...datos,
       nombre: datos.nombre.trim(),
       apellidos: datos.apellidos.trim(),
@@ -81,6 +83,18 @@ export class AuthService {
   /** Solicita el reenvío del enlace de activación para una cuenta pendiente (CU-17). */
   reenviarActivacion(email: string): Observable<MensajeRespuesta> {
     return this.http.post<MensajeRespuesta>(API_ACTIVACION_REENVIAR, { email: email.trim() });
+  }
+
+  /** Si ya se ha activado la cuenta de un registro, aunque sea desde otro dispositivo (RF-42). */
+  cuentaActivada(identificador: string): Observable<boolean> {
+    return this.http
+      .post<{ activada: boolean }>(API_ACTIVACION_ESTADO, { identificador })
+      .pipe(map((r) => r.activada));
+  }
+
+  /** Inicia sesión con la cuenta recién activada sin volver a pedir la contraseña (RF-39). */
+  entrarTrasActivar(identificador: string): Observable<UsuarioActual> {
+    return this.http.post<TokenRespuesta>(API_ACTIVACION_SESION, { identificador }).pipe(map((r) => this.abrir(r)));
   }
 
   /** Comprueba si un enlace de un solo uso sigue vigente antes de pedir la contraseña. */
@@ -133,6 +147,11 @@ export class AuthService {
   /** Panel de inicio del usuario según su rol. */
   panel(usuario: UsuarioActual | null = this.usuario()): string {
     return usuario ? PANEL[usuario.rol] : '/';
+  }
+
+  private abrir(r: TokenRespuesta): UsuarioActual {
+    this.guardar({ token: r.accessToken, usuario: r.usuario, sesion: r.sesion });
+    return r.usuario;
   }
 
   private guardar(sesion: SesionGuardada): void {

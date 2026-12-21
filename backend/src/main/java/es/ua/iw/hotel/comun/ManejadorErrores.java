@@ -24,6 +24,7 @@ import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExcep
 import es.ua.iw.hotel.recepcion.BloqueoConflictoException;
 import es.ua.iw.hotel.seguridad.CredencialesInvalidasException;
 import es.ua.iw.hotel.seguridad.EnlacesAcceso;
+import es.ua.iw.hotel.seguridad.EsperaActivacionService;
 
 /**
  * Convierte las excepciones en respuestas application/problem+json (RFC 9457).
@@ -65,6 +66,11 @@ public class ManejadorErrores extends ResponseEntityExceptionHandler {
     @ExceptionHandler(EnlacesAcceso.EnlaceNoValidoException.class)
     ProblemDetail enlaceNoValido(EnlacesAcceso.EnlaceNoValidoException e) {
         return problema(HttpStatus.GONE, "Enlace no válido", e.getMessage());
+    }
+
+    @ExceptionHandler(EsperaActivacionService.EsperaNoValidaException.class)
+    ProblemDetail esperaNoValida(EsperaActivacionService.EsperaNoValidaException e) {
+        return problema(HttpStatus.GONE, "Registro no válido", e.getMessage());
     }
 
     @ExceptionHandler(ImagenNoValidaException.class)

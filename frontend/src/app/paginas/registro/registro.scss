@@ -34,6 +34,8 @@
 }
 
 .panel {
+  min-width: 0;
+  overflow-wrap: anywhere; // un correo largo no ensancha el panel en el movil
   padding: 2.25rem clamp(1.25rem, 3.5vw, 2.75rem);
   background: var(--color-crema);
 }
@@ -153,6 +155,11 @@ input[type='date'] {
   font-weight: 400;
   cursor: pointer;
 
+  &:has(input:disabled) {
+    color: var(--color-gris);
+    cursor: not-allowed;
+  }
+
   input {
     flex: 0 0 auto;
     width: 1.1rem;
@@ -180,6 +187,22 @@ input[type='date'] {
     opacity: 0.7;
     cursor: progress;
   }
+}
+
+.continuar {
+  margin-top: 1.5rem;
+  padding-top: 1.5rem;
+  border-top: 1px solid var(--color-borde);
+
+  .enviar:disabled {
+    cursor: not-allowed;
+  }
+}
+
+.nota {
+  margin: 0 0 0.9rem;
+  color: var(--color-gris);
+  font-size: 0.95rem;
 }
 
 .secundario {

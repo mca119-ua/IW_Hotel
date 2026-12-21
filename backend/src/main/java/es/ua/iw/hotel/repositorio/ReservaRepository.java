@@ -19,6 +19,8 @@ public interface ReservaRepository extends JpaRepository<Reserva, Long> {
 
     boolean existsByLocalizador(String localizador);
 
+    boolean existsByClienteId(Long clienteId);
+
     List<Reserva> findByClienteIdOrderByInicioDesc(Long clienteId);
 
     /** Reservas no canceladas que aun no han terminado: impiden eliminar la cuenta (RF-34). */

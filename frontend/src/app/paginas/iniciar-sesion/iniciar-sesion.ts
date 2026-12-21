@@ -4,6 +4,7 @@ import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angula
 import { Router, RouterLink } from '@angular/router';
 import { MotivoAcceso } from '../../seguridad/auth.modelos';
 import { AuthService } from '../../seguridad/auth.service';
+import { rutaInterna } from '../../seguridad/ruta-interna';
 
 const MENSAJES: Record<MotivoAcceso, string> = {
   cierre: 'Has cerrado sesión.',
@@ -40,6 +41,8 @@ export class IniciarSesion implements OnInit {
   protected readonly enviado = signal(false);
   protected readonly mostrarPassword = signal(false);
   protected readonly error = signal<string | null>(null);
+  /** Al pasar al registro se conserva la página pedida (p. ej. la reserva a medias). */
+  protected readonly paramsRegistro = computed(() => ({ volver: rutaInterna(this.volver()) }));
   protected readonly aviso = computed(() => MENSAJES[this.motivo() as MotivoAcceso] ?? null);
 
   private readonly cajaError = viewChild<ElementRef<HTMLElement>>('cajaError');
@@ -88,13 +91,6 @@ export class IniciarSesion implements OnInit {
 
   /** La página pedida antes de entrar, si es una ruta interna segura; si no, el panel del usuario. */
   private destino(panel = this.auth.panel()): string {
-    const volver = this.volver();
-    const seguro =
-      !!volver &&
-      volver.startsWith('/') &&
-      !volver.startsWith('//') &&
-      !volver.startsWith('/\\') &&
-      !volver.startsWith('/iniciar-sesion');
-    return seguro ? volver : panel;
+    return rutaInterna(this.volver()) ?? panel;
   }
 }
