@@ -208,6 +208,7 @@ public class RecepcionPanelService {
      */
     public CobroDto registrarCobro(String localizador, CobroPeticion peticion) {
         String loc = localizador == null ? "" : localizador.strip().toUpperCase(Locale.ROOT);
+        reservas.bloquear(loc);
         Reserva reserva = reservas.findByLocalizador(loc)
                 .orElseThrow(() -> new RecursoNoEncontradoException("Reserva", loc));
         if (reserva.getEstado() == EstadoReserva.CANCELADA) {

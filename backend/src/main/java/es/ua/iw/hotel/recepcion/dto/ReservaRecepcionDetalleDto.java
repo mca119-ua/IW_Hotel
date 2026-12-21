@@ -11,6 +11,6 @@ public record ReservaRecepcionDetalleDto(
         ReservaDto reserva,
         ResumenUsuario cliente,
         ResumenUsuario creadaPor,
-        @Schema(description = "Importe ya cobrado en pagos PAGADO", example = "0.00") BigDecimal importePagado,
+        @Schema(description = "Importe ya cobrado, sin lo devuelto", example = "0.00") BigDecimal importePagado,
         @Schema(description = "Importe pendiente de cobro", example = "480.00") BigDecimal importePendiente) {
 }

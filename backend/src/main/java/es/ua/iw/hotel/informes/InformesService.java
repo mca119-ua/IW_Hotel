@@ -48,10 +48,10 @@ public class InformesService {
             + "son las habitaciones activas por cada noche del rango, descontando las bloqueadas. Solo ocupan las "
             + "reservas confirmadas, y la noche del día de salida no cuenta.";
     static final String EXPLICACION_INGRESOS = "Dinero cobrado en su fecha de pago menos las devoluciones en la fecha "
-            + "de cancelación. No cuentan los pagos pendientes, rechazados ni cancelados.";
+            + "de la cancelación o del cambio de fechas. No cuentan los pagos pendientes, rechazados ni cancelados.";
     static final String EXPLICACION_SALAS = "Reservas confirmadas que se usan en el rango. Cada sala ofrece 8 horas al "
             + "día, descontando las bloqueadas; el día completo cuenta como 8 horas y las que pasan de 8 en un día no "
-            + "suben el porcentaje. Los ingresos son lo ya pagado de esas reservas, sea cual sea la fecha de pago.";
+            + "suben el porcentaje. Los ingresos son lo pagado de esas reservas, sin lo devuelto, sea cual sea la fecha de pago.";
 
     private static final String TOTAL = "Total";
 

@@ -4,6 +4,7 @@ import { EstadoCarga } from '../../../catalogo/componentes/estado-carga/estado-c
 import { EstadoError } from '../../../catalogo/componentes/estado-error/estado-error';
 import { euros, fecha as fechaLarga, sumarDias } from '../../../catalogo/formato';
 import {
+  efectoEnPagoTexto,
   estadoReservaTexto,
   fechaDe,
   horaDe,
@@ -65,6 +66,7 @@ export class DetalleReserva {
   protected readonly importe = signal('');
 
   protected readonly euros = euros;
+  protected readonly efectoEnPagoTexto = efectoEnPagoTexto;
   protected readonly nombreCompleto = nombreCompleto;
   protected readonly estadoTexto = estadoReservaTexto;
   protected readonly origenTexto = origenTexto;

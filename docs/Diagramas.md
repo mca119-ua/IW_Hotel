@@ -1,7 +1,7 @@
 # Diagramas — Hotel Imperial (Grupo 4)
 
 Fuentes: [Especificacion.md](Especificacion.md), los mockups 1–5 y las respuestas del profesor.
-Los diagramas están hechos en Mermaid y se muestran como imágenes ([diagramas/](diagramas/)). Debajo de cada una está su código, plegado. Las imágenes están generadas con Mermaid en tema oscuro, salvo la del diagrama de datos, que tiene un diseño propio (ver sección 1). Si se cambia un código, hay que actualizar también su imagen. Los scripts de la BD son las migraciones Flyway de [db/migration](../backend/src/main/resources/db/migration): V1 (esquema inicial), V2 (sesiones y datos de las salas), V3 (fotos subidas), V4 (tarifas por tipo de habitación y temporada, pagos que caducan y sin historial de reservas), V5 (motivo de cancelación) y V6 (espera de activación del registro).
+Los diagramas están hechos en Mermaid y se muestran como imágenes ([diagramas/](diagramas/)). Debajo de cada una está su código, plegado. Las imágenes están generadas con Mermaid en tema oscuro, salvo la del diagrama de datos, que tiene un diseño propio (ver sección 1). Si se cambia un código, hay que actualizar también su imagen. Los scripts de la BD son las migraciones Flyway de [db/migration](../backend/src/main/resources/db/migration): V1 (esquema inicial), V2 (sesiones y datos de las salas), V3 (fotos subidas), V4 (tarifas por tipo de habitación y temporada, pagos que caducan y sin historial de reservas), V5 (motivo de cancelación), V6 (espera de activación del registro) y V7 (devoluciones parciales).
 
 Contenido:
 1. Diagrama de datos (entidad-relación)
@@ -17,7 +17,7 @@ Contenido:
 
 ![Diagrama entidad-relación](diagramas/Diagrama-de-datos.png)
 
-> La imagen (pendiente de añadir `ESPERA_ACTIVACION`, de la migración V6) muestra las mismas tablas, campos y relaciones que el código, con otro diseño, una leyenda, algunos comentarios y los valores de los enumerados en un recuadro aparte. Las notas de cada campo (por ejemplo, «10 min, solo PENDIENTE_PAGO») están en el código.
+> La imagen (pendiente de añadir `ESPERA_ACTIVACION`, de la migración V6, y `DEVOLUCION`, de la V7) muestra las mismas tablas, campos y relaciones que el código, con otro diseño, una leyenda, algunos comentarios y los valores de los enumerados en un recuadro aparte. Las notas de cada campo (por ejemplo, «10 min, solo PENDIENTE_PAGO») están en el código.
 
 <details>
 <summary>Código Mermaid</summary>
@@ -51,6 +51,7 @@ erDiagram
     RESERVA ||--o{ RESERVA_SUPLEMENTO : "incluye"
     SUPLEMENTO ||--o{ RESERVA_SUPLEMENTO : "se aplica en"
     RESERVA ||--o{ PAGO : "tiene"
+    PAGO ||--o{ DEVOLUCION : "se devuelve en parte"
 
     USUARIO {
         bigint id PK
@@ -225,6 +226,12 @@ erDiagram
         timestamp fecha
         timestamp caduca_en "solo tarjeta: fecha + 10 min"
     }
+    DEVOLUCION {
+        bigint id PK
+        bigint pago_id FK
+        decimal importe
+        timestamp fecha
+    }
     MENSAJE_CONTACTO {
         bigint id PK
         string nombre
@@ -263,6 +270,7 @@ El precio depende del **tipo de habitación** (o de la sala) y de la **temporada
 | **Sala por día completo = 8 × tarifa/hora** | Decisión del equipo (RF-17). Se calcula, no se guarda en ninguna columna. |
 | **`SUPLEMENTO` único para régimen y servicios de sala** | Solo alojamiento / desayuno / media pensión / pensión completa (por noche) y solo sala / cátering (por persona) / asistentes (por hora) son el mismo concepto con ámbito distinto. |
 | **`PAGO` separado de `RESERVA`** | Hay reintentos y pagos rechazados, y dos métodos: tarjeta mediante TPVV o pago en el hotel. |
+| **`DEVOLUCION` solo para devoluciones parciales** (V7) | Si al cambiar las fechas baja el precio, se devuelve lo cobrado de más y el pago sigue `PAGADO`; aquí se guarda cuánto y cuándo, para los informes de ingresos. Al cancelar no hace falta: el pago pasa a `REEMBOLSADO` y se devuelve lo que quedaba (RF-25, CU-15). |
 | **Fotos subidas como fichero y guardadas en la BD** (`FOTO_CONTENIDO`, V3) | El webmaster sube las imágenes (JPEG, PNG o WebP, hasta 5 MB) en lugar de indicar una URL. Guardarlas en PostgreSQL evita gestionar carpetas y volúmenes al desplegar, y la copia de la BD las incluye. Los bytes van en una tabla aparte para que los listados de fotos no los carguen. `FOTO` tiene o una `url` (imagen estática, como la provisional de los datos de prueba) o un fichero subido (`tipo_mime`), nunca ambos. |
 | **`INSTALACION` como tabla** | El webmaster mantiene «todas las entidades» y el escaparate muestra zonas con foto, horario y a quién va dirigida (mockup 3). Los textos fijos y los datos de contacto del hotel no se guardan en BD: van en Angular. |
 | **Desactivar en lugar de borrar** | Una habitación o un usuario con reservas no se elimina: se desactiva (mockup 5). |

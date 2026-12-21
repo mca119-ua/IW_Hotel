@@ -25,6 +25,7 @@ import org.springframework.stereotype.Component;
 
 import es.ua.iw.hotel.cliente.dto.PerfilDto;
 import es.ua.iw.hotel.disponibilidad.PeriodoReserva;
+import es.ua.iw.hotel.modelo.EstadoPago;
 import es.ua.iw.hotel.modelo.EstadoReserva;
 import es.ua.iw.hotel.reservas.dto.ReservaDto;
 
@@ -105,7 +106,7 @@ public class DocumentosReserva {
         importe(desglose, "Total", r.total(), true);
         doc.add(desglose);
 
-        Paragraph pago = new Paragraph(textoPago(r), normal);
+        Paragraph pago = new Paragraph(textoPago(r.pago()), normal);
         pago.setSpacingBefore(12);
         doc.add(pago);
         if (r.estado() != EstadoReserva.CANCELADA) {
@@ -161,22 +162,35 @@ public class DocumentosReserva {
         };
     }
 
-    private static String textoPago(ReservaDto r) {
-        if (r.pago() == null) {
+    static String textoPago(ReservaDto.PagoReserva p) {
+        if (p == null) {
             return "";
         }
-        String metodo = switch (r.pago().metodo()) {
+        String metodo = switch (p.metodo()) {
             case EN_HOTEL -> "en el hotel";
             case TARJETA_TPVV -> "con tarjeta";
         };
-        String estado = switch (r.pago().estado()) {
+        String estado = switch (p.estado()) {
             case PENDIENTE -> "pendiente";
             case PAGADO -> "pagado";
             case RECHAZADO -> "rechazado";
             case CANCELADO -> "anulado";
             case REEMBOLSADO -> "reembolsado";
         };
-        return "Pago " + metodo + ": " + estado + " (" + euros(r.pago().importe()) + ").";
+        BigDecimal importe = switch (p.estado()) {
+            case PENDIENTE -> p.pendiente();
+            case PAGADO -> p.pagado();
+            case REEMBOLSADO -> p.devuelto();
+            case RECHAZADO, CANCELADO -> p.importe();
+        };
+        String texto = "Pago " + metodo + ": " + estado + " (" + euros(importe) + ").";
+        if (p.estado() != EstadoPago.PAGADO && p.pagado().signum() > 0) {
+            texto += " Ya pagado: " + euros(p.pagado()) + ".";
+        }
+        if (p.estado() != EstadoPago.REEMBOLSADO && p.devuelto().signum() > 0) {
+            texto += " Devuelto: " + euros(p.devuelto()) + ".";
+        }
+        return texto;
     }
 
     static String euros(BigDecimal valor) {

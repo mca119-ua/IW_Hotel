@@ -4479,7 +4479,8 @@ components:
           example: 96.0
     PagoReserva:
       type: object
-      description: Pago de la reserva.
+      description: "Pago de la reserva: el pendiente si lo hay y, si no, el último;\
+        \ y las sumas de todos sus pagos."
       properties:
         metodo:
           type: string
@@ -4496,7 +4497,21 @@ components:
           - REEMBOLSADO
         importe:
           type: number
+          description: Importe de este pago
           example: 576.0
+        pagado:
+          type: number
+          description: "Cobrado en total, sin lo devuelto"
+          example: 0.0
+        pendiente:
+          type: number
+          description: Lo que falta por cobrar
+          example: 576.0
+        devuelto:
+          type: number
+          description: "Devuelto en total, por cambios de fechas o por la cancelació\
+            n"
+          example: 0.0
     ReservaDto:
       type: object
       description: Reserva con su desglose de precio (IVA incluido) y el plazo para
@@ -5223,8 +5238,17 @@ components:
           example: 412.0
         diferencia:
           type: number
-          description: "Total nuevo menos el anterior: positivo, a pagar de más; negativo,\
-            \ a devolver"
+          description: "Total nuevo menos el anterior: positivo si sube el precio\
+            \ y negativo si baja"
+          example: 25.0
+        aDevolver:
+          type: number
+          description: Lo cobrado que supera el total nuevo y se devuelve por el mismo
+            método de pago; 0 si no se había pagado
+          example: 0.0
+        pendiente:
+          type: number
+          description: Lo que queda por pagar con las fechas nuevas
           example: 25.0
         inicio:
           type: string
@@ -5405,7 +5429,7 @@ components:
           $ref: "#/components/schemas/ResumenUsuario"
         importePagado:
           type: number
-          description: Importe ya cobrado en pagos PAGADO
+          description: "Importe ya cobrado, sin lo devuelto"
           example: 0.0
         importePendiente:
           type: number

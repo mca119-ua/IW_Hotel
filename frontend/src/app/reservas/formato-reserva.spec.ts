@@ -1,6 +1,9 @@
 import { HttpErrorResponse } from '@angular/common/http';
+import { euros } from '../catalogo/formato';
+import { PagoReserva, ResultadoModificacion } from './reservas.modelos';
 import {
   descargar,
+  efectoEnPagoTexto,
   estadoPagoTexto,
   estadoReservaTexto,
   fechaDe,
@@ -8,6 +11,7 @@ import {
   mensajeProblema,
   metodoPagoTexto,
   origenTexto,
+  pagoReservaTexto,
   unidadSuplementoTexto,
 } from './formato-reserva';
 
@@ -25,6 +29,32 @@ describe('Formato de reservas', () => {
     expect(metodoPagoTexto('EN_HOTEL')).toBe('En el hotel');
     expect(origenTexto('WEB')).toBe('Web');
     expect(unidadSuplementoTexto('PERSONA')).toBe('persona');
+  });
+
+  it('resume el pago con lo pagado, lo pendiente y lo devuelto', () => {
+    const pago: PagoReserva = {
+      metodo: 'EN_HOTEL',
+      estado: 'PENDIENTE',
+      importe: 30,
+      pagado: 387,
+      pendiente: 30,
+      devuelto: 0,
+    };
+    expect(pagoReservaTexto(pago)).toBe(
+      `En el hotel · pendiente · pagado ${euros(387)} · por pagar ${euros(30)}`,
+    );
+    expect(
+      pagoReservaTexto({ ...pago, estado: 'REEMBOLSADO', pagado: 0, pendiente: 0, devuelto: 387 }),
+    ).toBe(`En el hotel · reembolsado · devuelto ${euros(387)}`);
+  });
+
+  it('solo habla de devolución si se había pagado de más', () => {
+    const cambio = { diferencia: -129, aDevolver: 0, pendiente: 258 } as ResultadoModificacion;
+    expect(efectoEnPagoTexto(cambio)).toBe(`Quedan por pagar ${euros(258)}.`);
+    expect(efectoEnPagoTexto({ ...cambio, aDevolver: 129, pendiente: 0 })).toBe(
+      `Devolución de ${euros(129)} por el mismo método de pago.`,
+    );
+    expect(efectoEnPagoTexto({ ...cambio, pendiente: 0 })).toBe('');
   });
 
   it('usa el detalle RFC 9457 del error', () => {

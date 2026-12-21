@@ -71,6 +71,8 @@ public class ReservaService {
     /** El cliente puede cancelar por la web hasta 48 h antes de la entrada (CU-15). */
     public static final Duration PLAZO_CANCELACION = Duration.ofHours(48);
 
+    private static final BigDecimal CERO = new BigDecimal("0.00");
+
     private static final String LETRAS_LOCALIZADOR = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"; // sin O/0 ni I/1
     private static final DateTimeFormatter MES_LOCALIZADOR = DateTimeFormatter.ofPattern("yyMM");
     private static final DateTimeFormatter DIA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
@@ -130,7 +132,7 @@ public class ReservaService {
         }
 
         Descripcion d = describir(reserva);
-        avisar(AvisoReserva.Tipo.CONFIRMADA, reserva, d);
+        avisar(AvisoReserva.Tipo.CONFIRMADA, reserva, d, CERO);
         return aDto(reserva, d, false);
     }
 
@@ -156,7 +158,7 @@ public class ReservaService {
 
         Descripcion d = describir(reserva);
         if (enviarCorreoConfirmacion) {
-            avisar(AvisoReserva.Tipo.CONFIRMADA, reserva, d);
+            avisar(AvisoReserva.Tipo.CONFIRMADA, reserva, d, CERO);
         }
         return aDto(reserva, d, true);
     }
@@ -191,17 +193,18 @@ public class ReservaService {
      * el personal, siempre (CU-15). Lo pagado se devuelve y lo pendiente ya no se cobra (RF-25).
      */
     public ReservaDto cancelar(String localizador, Long usuarioId, boolean personal, String motivo) {
-        Reserva reserva = buscar(localizador, usuarioId, personal);
+        Reserva reserva = buscarParaCambiar(localizador, usuarioId, personal);
         if (reserva.getEstado() == EstadoReserva.CANCELADA) {
             throw new ConflictoException("La reserva " + reserva.getLocalizador() + " ya está cancelada.");
         }
         Instant ahora = reloj.instant();
         comprobarPlazo(reserva, personal, ahora);
         reserva.cancelar(ahora, motivo == null || motivo.isBlank() ? null : motivo.strip());
+        BigDecimal devolucion = reserva.importePagado();
         reserva.getPagos().forEach(Pago::anularPorCancelacion);
 
         Descripcion d = describir(reserva);
-        avisar(AvisoReserva.Tipo.CANCELADA, reserva, d);
+        avisar(AvisoReserva.Tipo.CANCELADA, reserva, d, devolucion);
         return aDto(reserva, d, personal);
     }
 
@@ -212,7 +215,7 @@ public class ReservaService {
      */
     public ModificacionReserva modificar(String localizador, Long usuarioId, boolean personal,
             ModificacionPeticion p, boolean simular) {
-        Reserva reserva = buscar(localizador, usuarioId, personal);
+        Reserva reserva = buscarParaCambiar(localizador, usuarioId, personal);
         if (reserva.getEstado() != EstadoReserva.CONFIRMADA) {
             throw new ConflictoException("Solo se pueden cambiar las reservas confirmadas.");
         }
@@ -247,6 +250,8 @@ public class ReservaService {
                     .multiply(BigDecimal.valueOf(cantidad(linea.getSuplemento(), plan.periodo(), reserva.getPersonas()))));
         }
         totalNuevo = totalNuevo.setScale(2, RoundingMode.HALF_UP);
+        BigDecimal falta = totalNuevo.subtract(reserva.importePagado());
+        BigDecimal aDevolver = falta.negate().max(CERO);
 
         if (!simular) {
             reserva.cambiarPeriodo(plan.espacio(), plan.periodo().inicio().toInstant(), plan.periodo().fin().toInstant(),
@@ -259,11 +264,12 @@ public class ReservaService {
         }
         Descripcion d = describir(reserva);
         if (!simular) {
-            avisar(AvisoReserva.Tipo.MODIFICADA, reserva, d);
+            avisar(AvisoReserva.Tipo.MODIFICADA, reserva, d, aDevolver);
         }
         return new ModificacionReserva(simular ? null : aDto(reserva, d, personal), !simular, totalAnterior,
-                totalNuevo, totalNuevo.subtract(totalAnterior), enHotel(plan.periodo().inicio().toInstant()),
-                enHotel(plan.periodo().fin().toInstant()), nombreEspacio(plan.espacio()));
+                totalNuevo, totalNuevo.subtract(totalAnterior), aDevolver, falta.max(CERO),
+                enHotel(plan.periodo().inicio().toInstant()), enHotel(plan.periodo().fin().toInstant()),
+                nombreEspacio(plan.espacio()));
     }
 
     /** El cliente no puede cancelar ni cambiar con menos de 48 h; el personal, si (CU-15). */
@@ -426,8 +432,17 @@ public class ReservaService {
 
     // ───────────── Consulta ─────────────
 
+    private Reserva buscarParaCambiar(String localizador, Long usuarioId, boolean personal) {
+        reservas.bloquear(normalizar(localizador));
+        return buscar(localizador, usuarioId, personal);
+    }
+
+    private static String normalizar(String localizador) {
+        return localizador == null ? "" : localizador.strip().toUpperCase();
+    }
+
     private Reserva buscar(String localizador, Long usuarioId, boolean personal) {
-        String loc = localizador == null ? "" : localizador.strip().toUpperCase();
+        String loc = normalizar(localizador);
         // A un cliente, la reserva de otro se le responde como inexistente: no se revela que existe
         return reservas.findByLocalizador(loc)
                 .filter(r -> personal || r.getCliente().getId().equals(usuarioId))
@@ -480,7 +495,7 @@ public class ReservaService {
         Instant limite = limiteCancelacion(r);
         boolean activa = r.getEstado() != EstadoReserva.CANCELADA;
         boolean sePuedeCancelar = activa && (personal || reloj.instant().isBefore(limite));
-        Pago pago = r.getPagos().isEmpty() ? null : r.getPagos().getLast();
+        Pago pago = r.pagoActual();
         return new ReservaDto(r.getLocalizador(), r.getEstado(), r.getOrigen(), d.espacio(), enHotel(r.getInicio()),
                 enHotel(r.getFin()), d.noches(), d.horas(), d.diaCompleto(), r.getPersonas(), r.getPrecioEspacio(),
                 r.getSuplementos().stream()
@@ -488,12 +503,18 @@ public class ReservaService {
                                 l.getSuplemento().getUnidad(), l.getCantidad(), l.getPrecioUnitario(), l.getImporte()))
                         .toList(),
                 r.getTotal(),
-                pago == null ? null : new ReservaDto.PagoReserva(pago.getMetodo(), pago.getEstado(), pago.getImporte()),
+                pago == null ? null : new ReservaDto.PagoReserva(pago.getMetodo(), pago.getEstado(), pago.getImporte(),
+                        dosDecimales(r.importePagado()), dosDecimales(r.importePendiente()),
+                        dosDecimales(r.importeDevuelto())),
                 enHotel(limite), sePuedeCancelar, enHotel(r.getCreadaEn()), enHotel(r.getModificadaEn()),
                 enHotel(r.getCanceladaEn()), r.getMotivoCancelacion());
     }
 
-    private static DatosReserva datosCorreo(Reserva r, Descripcion d) {
+    private static BigDecimal dosDecimales(BigDecimal importe) {
+        return importe.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private static DatosReserva datosCorreo(Reserva r, Descripcion d, BigDecimal devolucion) {
         ZonedDateTime inicio = r.getInicio().atZone(PeriodoReserva.ZONA_HOTEL);
         ZonedDateTime fin = r.getFin().atZone(PeriodoReserva.ZONA_HOTEL);
         String espacio = d.espacio().tipoHabitacion() == null ? d.espacio().nombre()
@@ -508,14 +529,15 @@ public class ReservaService {
         } else {
             periodo = DIA.format(inicio) + " de " + HORA.format(inicio) + " a " + HORA.format(fin);
         }
-        return new DatosReserva(r.getLocalizador(), espacio, periodo, r.getTotal(),
+        return new DatosReserva(r.getLocalizador(), espacio, periodo, r.getTotal(), devolucion, r.importePendiente(),
                 DIA_Y_HORA.format(limiteCancelacion(r).atZone(PeriodoReserva.ZONA_HOTEL)));
     }
 
     /** Correo al cliente cuando la transaccion se confirme (CorreoReservas). */
-    private void avisar(AvisoReserva.Tipo tipo, Reserva reserva, Descripcion d) {
+    private void avisar(AvisoReserva.Tipo tipo, Reserva reserva, Descripcion d, BigDecimal devolucion) {
         Usuario cliente = reserva.getCliente();
-        eventos.publishEvent(new AvisoReserva(tipo, cliente.getEmail(), cliente.getNombre(), datosCorreo(reserva, d)));
+        eventos.publishEvent(new AvisoReserva(tipo, cliente.getEmail(), cliente.getNombre(),
+                datosCorreo(reserva, d, devolucion)));
     }
 
     private String nombreEspacio(Espacio espacio) {

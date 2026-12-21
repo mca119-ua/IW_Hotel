@@ -103,6 +103,13 @@ class InformesServiceTest {
                     (7, 'EN_HOTEL', 'PAGADO', 240, '2026-11-12 09:00'),
                     (8, 'TARJETA_TPVV', 'PAGADO', 320, '2026-10-10 10:00'),
                     (9, 'TARJETA_TPVV', 'PAGADO', 100, '2025-11-10 10:00');
+                -- por cambios de fechas (#77): 20 de R3 en octubre (al cancelar en noviembre se devuelven los otros
+                -- 130), 40 de la sala R7 en noviembre y 10 de R8, cobrada en octubre
+                INSERT INTO devolucion (pago_id, importe, fecha)
+                    SELECT p.id, d.importe, d.fecha
+                      FROM (VALUES (3, 20, TIMESTAMPTZ '2026-10-25 10:00'), (7, 40, TIMESTAMPTZ '2026-11-13 10:00'),
+                                   (8, 10, TIMESTAMPTZ '2026-11-02 10:00')) d (reserva_id, importe, fecha)
+                      JOIN pago p ON p.reserva_id = d.reserva_id;
 
                 INSERT INTO bloqueo (espacio_id, desde, hasta, motivo, creado_por, liberado_en) VALUES
                     -- pisa las noches del 4 (hasta el 5 a las 12:00), 5 y 6
@@ -154,16 +161,16 @@ class InformesServiceTest {
         InformeIngresos i = informes.ingresos(new RangoFechas(LocalDate.of(2026, 10, 1), LocalDate.of(2026, 11, 30)));
 
         assertThat(i.porMes()).containsExactly(
-                new IngresosMes("2026-10", dec("470.00"), dec("0.00"), dec("470.00"), dec("0.00"), dec("470.00"),
+                new IngresosMes("2026-10", dec("470.00"), dec("20.00"), dec("450.00"), dec("0.00"), dec("450.00"),
                         dec("0.00")),
-                new IngresosMes("2026-11", dec("540.00"), dec("150.00"), dec("390.00"), dec("240.00"), dec("150.00"),
+                new IngresosMes("2026-11", dec("540.00"), dec("180.00"), dec("360.00"), dec("200.00"), dec("160.00"),
                         dec("100.00")));
         assertThat(i.porMetodo()).containsExactlyInAnyOrder(
-                new IngresosMetodo(MetodoPago.EN_HOTEL, dec("240.00"), dec("0.00"), dec("240.00")),
-                new IngresosMetodo(MetodoPago.TARJETA_TPVV, dec("770.00"), dec("150.00"), dec("620.00")));
-        assertThat(i.neto()).isEqualTo(dec("860.00"));
+                new IngresosMetodo(MetodoPago.EN_HOTEL, dec("240.00"), dec("40.00"), dec("200.00")),
+                new IngresosMetodo(MetodoPago.TARJETA_TPVV, dec("770.00"), dec("160.00"), dec("610.00")));
+        assertThat(i.neto()).isEqualTo(dec("810.00"));
         assertThat(i.netoAnioAnterior()).isEqualTo(dec("100.00"));
-        assertThat(i.variacion()).isEqualTo(dec("760.0"));
+        assertThat(i.variacion()).isEqualTo(dec("710.0"));
     }
 
     @Test
@@ -172,17 +179,17 @@ class InformesServiceTest {
 
         // 4 h + dia completo (8 h), sobre 30 x 8 h - 4 h bloqueadas
         assertThat(s.porSala()).containsExactly(
-                new LineaSala("Sala Atlántico", 2, dec("12.0"), dec("236.0"), dec("5.1"), dec("560.00")));
+                new LineaSala("Sala Atlántico", 2, dec("12.0"), dec("236.0"), dec("5.1"), dec("510.00")));
         assertThat(s.porPeriodo()).hasSize(30).contains(
-                new LineaSala("2026-11-12", 1, dec("4.0"), dec("8.0"), dec("50.0"), dec("240.00")),
-                new LineaSala("2026-11-14", 1, dec("8.0"), dec("8.0"), dec("100.0"), dec("320.00")),
+                new LineaSala("2026-11-12", 1, dec("4.0"), dec("8.0"), dec("50.0"), dec("200.00")),
+                new LineaSala("2026-11-14", 1, dec("8.0"), dec("8.0"), dec("100.0"), dec("310.00")),
                 new LineaSala("2026-11-20", 0, dec("0.0"), dec("4.0"), dec("0.0"), dec("0.00")));
     }
 
     @Test
     void elResumenCoincideConLosInformes() {
         assertThat(informes.resumen(NOVIEMBRE)).isEqualTo(new InformeResumen(NOVIEMBRE.desde(), NOVIEMBRE.hasta(),
-                dec("390.00"), dec("8.9"), 5, 56, 4, 1, dec("5.1"), dec("12.0")));
+                dec("360.00"), dec("8.9"), 5, 56, 4, 1, dec("5.1"), dec("12.0")));
     }
 
     @Test
@@ -192,12 +199,12 @@ class InformesServiceTest {
 
         String csv = new String(exportador.csv(doc, NOVIEMBRE), StandardCharsets.UTF_8);
         assertThat(csv).startsWith("\uFEFFHotel Imperial;Informe de uso de salas\r\n")
-                .contains("\r\nSala Atlántico;2;12,0;236,0;5,1;560,00\r\n")
+                .contains("\r\nSala Atlántico;2;12,0;236,0;5,1;510,00\r\n")
                 .doesNotContain("Lucía", "Martínez", "example.com", "R7");
 
         try (PdfReader lector = new PdfReader(exportador.pdf(doc, NOVIEMBRE))) {
             assertThat(new PdfTextExtractor(lector).getTextFromPage(1))
-                    .contains("Del 01/11/2026 al 30/11/2026", "Sala Atlántico", "560,00")
+                    .contains("Del 01/11/2026 al 30/11/2026", "Sala Atlántico", "510,00")
                     .doesNotContain("Lucía", "Martínez", "example.com");
         }
     }

@@ -743,7 +743,7 @@ Respuesta `201 Created`, con la cabecera `Location: /api/v1/reservas/{localizado
     { "id": 2, "nombre": "Alojamiento y desayuno", "unidad": "NOCHE", "cantidad": 3, "precioUnitario": 24.00, "importe": 72.00 }
   ],
   "total": 387.00,
-  "pago": { "metodo": "EN_HOTEL", "estado": "PENDIENTE", "importe": 387.00 },
+  "pago": { "metodo": "EN_HOTEL", "estado": "PENDIENTE", "importe": 387.00, "pagado": 0.00, "pendiente": 387.00, "devuelto": 0.00 },
   "cancelableHasta": "2027-06-27T15:00:00+02:00",
   "sePuedeCancelar": true,
   "creadaEn": "2026-12-08T11:00:00+01:00",
@@ -754,6 +754,7 @@ Respuesta `201 Created`, con la cabecera `Location: /api/v1/reservas/{localizado
 
 - `precioEspacio` es la suma de cada noche a la tarifa de su temporada (RF-16), o las horas de la sala por la tarifa por hora. Coincide con el `precioTotal` de la búsqueda de disponibilidad.
 - Los precios del espacio y de los suplementos quedan **congelados** en la reserva: cambiar después una tarifa no la altera (RF-27).
+- `pago`: `metodo`, `estado` e `importe` son los del pago pendiente si lo hay y, si no, los del último. `pagado` (sin lo devuelto), `pendiente` y `devuelto` suman todos los pagos de la reserva.
 - `cancelableHasta`: 48 horas antes de la entrada. Hasta entonces, el cliente puede cancelar desde la web (RF-22, CU-15).
 - El cliente recibe un **correo de confirmación** con el localizador y el desglose (RF-24). En local se ve en Mailpit (<http://localhost:8025>); en la API publicada no hay servidor de correo y se escribe en el log.
 
@@ -771,7 +772,7 @@ Devuelve la reserva con el mismo formato. El cliente solo ve las suyas: la de ot
 
 ### `POST /api/v1/reservas/{localizador}/cancelar` — cancelar
 
-Sin cuerpo. Pasa la reserva a `CANCELADA`, guarda `canceladaEn` y `modificadaEn` (RF-26) y libera el espacio. El pago pendiente queda `CANCELADO` y el ya cobrado pasa a `REEMBOLSADO` (RF-25). Se envía un correo al cliente.
+Sin cuerpo. Pasa la reserva a `CANCELADA`, guarda `canceladaEn` y `modificadaEn` (RF-26) y libera el espacio. El pago pendiente queda `CANCELADO` y el ya cobrado pasa a `REEMBOLSADO` (RF-25): se devuelve lo que quedaba cobrado, sin contar lo ya devuelto por cambios de fechas. Se envía un correo al cliente.
 
 - El **cliente** puede cancelar hasta 48 h antes de la entrada. Después responde `422` («llama a recepción»).
 - **Recepción y el webmaster** pueden cancelar siempre (CU-15).
@@ -799,9 +800,12 @@ Para el usuario de la sesión (cualquier rol). Todas las rutas requieren token y
 - La API comprueba que el espacio está libre en las fechas nuevas; la propia reserva no cuenta como ocupación.
 - En una habitación se mantiene la misma si está libre; si no, se asigna otra del mismo tipo.
 - El precio del espacio se recalcula con las tarifas vigentes. Los suplementos conservan su precio congelado y solo cambia su cantidad.
-- Si el pago está pendiente, su importe pasa a ser el total nuevo.
-- Con `?simular=true` no se guarda nada: solo se devuelve la diferencia de precio, para enseñarla antes de confirmar.
-- Se envía un correo al cliente.
+- El pago se ajusta al total nuevo (RF-25):
+  - Si lo cobrado no llega, queda pendiente solo lo que falta. Si ya estaba todo pagado, se crea un pago `EN_HOTEL` pendiente por la diferencia.
+  - Si lo cobrado supera el total nuevo, se devuelve lo que sobra por el mismo método, empezando por el cobro más reciente. El pago sigue `PAGADO` y lo devuelto se guarda aparte, con su fecha (tabla `devolucion`). En los pagos con tarjeta, por ahora solo se registra: la orden al TPVV llegará con su integración.
+- `diferencia` es el cambio de precio; `aDevolver`, lo que se devuelve (0 si no se había pagado), y `pendiente`, lo que queda por pagar.
+- Con `?simular=true` no se guarda nada: solo se devuelven los importes, para enseñarlos antes de confirmar.
+- Se envía un correo al cliente, con la devolución o lo pendiente de pago.
 
 ```json
 {
@@ -810,6 +814,8 @@ Para el usuario de la sesión (cualquier rol). Todas las rutas requieren token y
   "totalAnterior": 387.00,
   "totalNuevo": 417.00,
   "diferencia": 30.00,
+  "aDevolver": 0.00,
+  "pendiente": 417.00,
   "inicio": "2027-06-30T15:00:00+02:00",
   "fin": "2027-07-03T12:00:00+02:00",
   "espacio": "Habitación 101"
@@ -929,7 +935,7 @@ Todos los días y meses son los de Europe/Madrid. Cada informe incluye además e
   - Una habitación está bloqueada una noche si un bloqueo pisa cualquier momento entre las 15:00 y las 12:00 del día siguiente, igual que en la disponibilidad. Si se desbloquea antes de tiempo, el bloqueo cuenta solo hasta ese momento.
   - Solo ocupan las reservas `CONFIRMADA`; la noche del día de salida no cuenta.
   - Una habitación desactivada solo cuenta las noches en que estuvo ocupada.
-- **Ingresos**: lo cobrado en su fecha de pago menos lo devuelto en la fecha de cancelación. Un pago `REEMBOLSADO` suma cuando se cobró y resta cuando se devolvió. `PENDIENTE`, `RECHAZADO` y `CANCELADO` no cuentan.
+- **Ingresos**: lo cobrado en su fecha de pago menos lo devuelto en la fecha de la cancelación o del cambio de fechas. Un pago `REEMBOLSADO` suma cuando se cobró y resta cuando se devolvió; las devoluciones parciales restan en su propia fecha y no se cuentan otra vez al cancelar. `PENDIENTE`, `RECHAZADO` y `CANCELADO` no cuentan.
 - **Salas**: reservas `CONFIRMADA` que se usan en el rango.
   - Cada sala ofrece 8 horas al día (las mismas que se cobran por el día completo, RF-17), menos las bloqueadas. Las horas que pasen de 8 en un día no suben el porcentaje.
   - Los `ingresos` son lo ya pagado de esas reservas, sea cual sea la fecha de pago, así que no tienen por qué coincidir con el informe de ingresos.
@@ -984,7 +990,7 @@ Los porcentajes llevan un decimal. Para comparar con el periodo anterior en el p
 | RF-20 | Solo salas con aforo suficiente para los asistentes; reservar por encima del aforo → `422` |
 | RF-22 | La reserva devuelve el desglose (espacio y suplementos, IVA incluido) y `cancelableHasta` |
 | RF-24 | Localizador único (`IMP-AAMM-XXXXXX`) y correo de confirmación |
-| RF-25, CU-15 | Cancelar libera el espacio, anula o reembolsa el pago y avisa por correo; cambiar las fechas recomprueba la disponibilidad y muestra la diferencia de precio. El cliente, solo hasta 48 h antes |
+| RF-25, CU-15 | Cancelar libera el espacio, anula o reembolsa el pago y avisa por correo; cambiar las fechas recomprueba la disponibilidad, muestra la diferencia de precio y devuelve lo cobrado de más o deja pendiente lo que falta. El cliente, solo hasta 48 h antes |
 | RF-05, CU-06 | Recepción busca al cliente por correo/teléfono y reutiliza su cuenta; si es nuevo la crea pendiente y envía enlace |
 | RF-07, CU-09 | Los bloqueos impiden reservar el espacio y se rechazan con `409` (`reservasAfectadas`) si hay reservas activas solapadas |
 | RF-26 | Se guardan el origen (`WEB` o `RECEPCION`), quién la creó y cuándo se creó, modificó o canceló |

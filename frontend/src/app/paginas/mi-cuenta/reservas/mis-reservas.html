@@ -145,8 +145,7 @@
                 <div>
                   <dt>Pago</dt>
                   <dd>
-                    {{ metodoPagoTexto(reserva.pago.metodo) }} ·
-                    {{ estadoPagoTexto(reserva.pago.estado) }}
+                    {{ pagoReservaTexto(reserva.pago) }}
                   </dd>
                 </div>
                 <div>
@@ -271,7 +270,8 @@
                   <p class="resumen-cambio">
                     Precio anterior {{ euros(resultado.totalAnterior) }}, nuevo
                     {{ euros(resultado.totalNuevo) }}.
-                    <strong>{{ diferencia(resultado) }}</strong>
+                    {{ diferencia(resultado) }}
+                    <strong>{{ efectoEnPagoTexto(resultado) }}</strong>
                   </p>
                 }
 

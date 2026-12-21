@@ -35,6 +35,10 @@ export interface PagoReserva {
   metodo: MetodoPago;
   estado: EstadoPago;
   importe: number;
+  /** Sumas de todos los pagos de la reserva. */
+  pagado: number;
+  pendiente: number;
+  devuelto: number;
 }
 
 /** Reserva con su desglose de precio (IVA incluido) y el plazo de cancelación. */
@@ -104,6 +108,10 @@ export interface ResultadoModificacion {
   totalAnterior: number;
   totalNuevo: number;
   diferencia: number;
+  /** Lo cobrado de más que se devuelve; 0 si no se había pagado. */
+  aDevolver: number;
+  /** Lo que queda por pagar con las fechas nuevas. */
+  pendiente: number;
   inicio: string;
   fin: string;
   espacio: string;
