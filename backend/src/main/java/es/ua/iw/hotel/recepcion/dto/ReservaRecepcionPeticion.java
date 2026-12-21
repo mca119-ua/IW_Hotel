@@ -51,7 +51,7 @@ public record ReservaRecepcionPeticion(
     @JsonIgnore
     public ReservaPeticion aReservaPeticion() {
         return new ReservaPeticion(tipoHabitacionId, salaId, entrada, salida, fecha, horaInicio, horaFin, diaCompleto,
-                personas, suplementos);
+                personas, suplementos, null);
     }
 
     @JsonIgnore

@@ -1,7 +1,7 @@
 # Diagramas — Hotel Imperial (Grupo 4)
 
 Fuentes: [Especificacion.md](Especificacion.md), los mockups 1–5 y las respuestas del profesor.
-Los diagramas están hechos en Mermaid y se muestran como imágenes ([diagramas/](diagramas/)). Debajo de cada una está su código, plegado. Las imágenes están generadas con Mermaid en tema oscuro, salvo la del diagrama de datos, que tiene un diseño propio (ver sección 1). Si se cambia un código, hay que actualizar también su imagen. Los scripts de la BD son las migraciones Flyway de [db/migration](../backend/src/main/resources/db/migration): V1 (esquema inicial), V2 (sesiones y datos de las salas), V3 (fotos subidas), V4 (tarifas por tipo de habitación y temporada, pagos que caducan y sin historial de reservas), V5 (motivo de cancelación), V6 (espera de activación del registro) y V7 (devoluciones parciales).
+Los diagramas están hechos en Mermaid y se muestran como imágenes ([diagramas/](diagramas/)). Debajo de cada una está su código, plegado. Las imágenes están generadas con Mermaid en tema oscuro, salvo la del diagrama de datos, que tiene un diseño propio (ver sección 1). Si se cambia un código, hay que actualizar también su imagen. Los scripts de la BD son las migraciones Flyway de [db/migration](../backend/src/main/resources/db/migration): V1 (esquema inicial), V2 (sesiones y datos de las salas), V3 (fotos subidas), V4 (tarifas por tipo de habitación y temporada, pagos que caducan y sin historial de reservas), V5 (motivo de cancelación), V6 (espera de activación del registro), V7 (devoluciones parciales) y V8 (pagos con TPVV).
 
 Contenido:
 1. Diagrama de datos (entidad-relación)
@@ -17,7 +17,7 @@ Contenido:
 
 ![Diagrama entidad-relación](diagramas/Diagrama-de-datos.png)
 
-> La imagen (pendiente de añadir `ESPERA_ACTIVACION`, de la migración V6, y `DEVOLUCION`, de la V7) muestra las mismas tablas, campos y relaciones que el código, con otro diseño, una leyenda, algunos comentarios y los valores de los enumerados en un recuadro aparte. Las notas de cada campo (por ejemplo, «10 min, solo PENDIENTE_PAGO») están en el código.
+> La imagen (pendiente de añadir `ESPERA_ACTIVACION`, de la migración V6, `DEVOLUCION`, de la V7, y los campos de `PAGO` de la V8) muestra las mismas tablas, campos y relaciones que el código, con otro diseño, una leyenda, algunos comentarios y los valores de los enumerados en un recuadro aparte. Las notas de cada campo (por ejemplo, «10 min, solo PENDIENTE_PAGO») están en el código.
 
 <details>
 <summary>Código Mermaid</summary>
@@ -222,7 +222,9 @@ erDiagram
         enum metodo "TARJETA_TPVV, EN_HOTEL"
         enum estado "PENDIENTE, PAGADO, RECHAZADO, CANCELADO, REEMBOLSADO"
         decimal importe
-        string referencia_tpvv
+        string referencia_tpvv "transacción aprobada"
+        string factura_tpvv UK "la del último intento"
+        int intentos_tpvv
         timestamp fecha
         timestamp caduca_en "solo tarjeta: fecha + 10 min"
     }
@@ -231,6 +233,8 @@ erDiagram
         bigint pago_id FK
         decimal importe
         timestamp fecha
+        boolean pendiente "falta que el TPVV la complete"
+        string solicitud_tpvv
     }
     MENSAJE_CONTACTO {
         bigint id PK
@@ -270,7 +274,9 @@ El precio depende del **tipo de habitación** (o de la sala) y de la **temporada
 | **Sala por día completo = 8 × tarifa/hora** | Decisión del equipo (RF-17). Se calcula, no se guarda en ninguna columna. |
 | **`SUPLEMENTO` único para régimen y servicios de sala** | Solo alojamiento / desayuno / media pensión / pensión completa (por noche) y solo sala / cátering (por persona) / asistentes (por hora) son el mismo concepto con ámbito distinto. |
 | **`PAGO` separado de `RESERVA`** | Hay reintentos y pagos rechazados, y dos métodos: tarjeta mediante TPVV o pago en el hotel. |
-| **`DEVOLUCION` solo para devoluciones parciales** (V7) | Si al cambiar las fechas baja el precio, se devuelve lo cobrado de más y el pago sigue `PAGADO`; aquí se guarda cuánto y cuándo, para los informes de ingresos. Al cancelar no hace falta: el pago pasa a `REEMBOLSADO` y se devuelve lo que quedaba (RF-25, CU-15). |
+| **Una factura por intento de cobro** (`PAGO.factura_tpvv`, V8) | El TPVV no deja repetir un número de factura, tampoco si se rechazó. La API lo guarda antes de cobrar: si se pierde la respuesta, pregunta por él y sabe si se cobró, sin cobrar dos veces (RF-15). |
+| **Devoluciones con tarjeta en dos pasos** (`DEVOLUCION.pendiente`, V8) | La devolución se guarda con la cancelación o el cambio de fechas y después se tramita en el TPVV. Hasta que termina, el pago sigue `PAGADO` y no cuenta como devuelto; si el TPVV falla, se reintenta (RF-25). |
+| **`DEVOLUCION` para devoluciones parciales y con tarjeta** (V7) | Si al cambiar las fechas baja el precio, se devuelve lo cobrado de más y el pago sigue `PAGADO`; aquí se guarda cuánto y cuándo, para los informes de ingresos. Al cancelar un pago en el hotel no hace falta: el pago pasa a `REEMBOLSADO` y se devuelve lo que quedaba (RF-25, CU-15). |
 | **Fotos subidas como fichero y guardadas en la BD** (`FOTO_CONTENIDO`, V3) | El webmaster sube las imágenes (JPEG, PNG o WebP, hasta 5 MB) en lugar de indicar una URL. Guardarlas en PostgreSQL evita gestionar carpetas y volúmenes al desplegar, y la copia de la BD las incluye. Los bytes van en una tabla aparte para que los listados de fotos no los carguen. `FOTO` tiene o una `url` (imagen estática, como la provisional de los datos de prueba) o un fichero subido (`tipo_mime`), nunca ambos. |
 | **`INSTALACION` como tabla** | El webmaster mantiene «todas las entidades» y el escaparate muestra zonas con foto, horario y a quién va dirigida (mockup 3). Los textos fijos y los datos de contacto del hotel no se guardan en BD: van en Angular. |
 | **Desactivar en lugar de borrar** | Una habitación o un usuario con reservas no se elimina: se desactiva (mockup 5). |
@@ -351,6 +357,8 @@ stateDiagram-v2
 
 ### 4.1 Reserva web con pago por tarjeta (CU-05)
 
+> El TPVV integrado (PLP, #63) no tiene página de pago ni avisa del resultado. En vez de la redirección que muestra la imagen, Angular pide a la API que cobre (`POST /reservas/{localizador}/pago`) con una tarjeta de prueba y el TPVV responde al momento. El código de abajo ya lo recoge; la imagen está pendiente de actualizar.
+
 ![Diagrama de secuencia de la reserva web](diagramas/Diagrama-secuencia-reserva-web-pago.png)
 
 <details>
@@ -373,19 +381,22 @@ sequenceDiagram
         A-->>C: Vuelve a resultados
     else Disponible
         S->>DB: Asigna habitación · precio según tipo y temporada · reserva PENDIENTE_PAGO (retenida 10 min) + pago PENDIENTE (caduca en 10 min)
-        S-->>A: Datos para redirigir a la pasarela
-        A->>T: Redirección (la tarjeta se escribe solo en el banco)
+        S-->>A: Reserva retenida y hora límite para pagar
+        C->>A: Elige una tarjeta de prueba
+        A->>S: POST /reservas/{localizador}/pago
+        S->>DB: Guarda la factura del intento
+        S->>T: POST /pay (importe y factura, sin datos de tarjeta)
         alt Pago correcto
-            T-->>S: Notificación de pago OK
+            T-->>S: Pago aprobado
             S->>DB: Pago PAGADO · reserva CONFIRMADA
             S->>M: Correo de confirmación
             S-->>A: Reserva confirmada (localizador, habitación)
             A-->>C: Pantalla «Reserva confirmada»
         else Pago rechazado o cancelado
-            T-->>S: Notificación de pago KO
+            T-->>S: Pago rechazado (422)
             S->>DB: Pago RECHAZADO (la reserva sigue retenida)
             S-->>A: Pago fallido
-            A-->>C: «No se ha realizado ningún cargo» · Reintentar / Pagar en el hotel
+            A-->>C: «No se ha realizado ningún cargo» · Reintentar
             opt El cliente abandona o pasan 10 minutos sin pagar
                 Note over S,DB: Tarea programada (cada minuto)
                 S->>DB: Pago CANCELADO · reserva CANCELADA · espacio liberado
@@ -470,7 +481,6 @@ flowchart LR
     REP --> DB
     SRV --> SMTP
     SRV <--> TPVV
-    NG -. "redirección de pago" .-> TPVV
 ```
 
 </details>

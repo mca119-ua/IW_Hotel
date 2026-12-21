@@ -214,6 +214,10 @@ public class RecepcionPanelService {
         if (reserva.getEstado() == EstadoReserva.CANCELADA) {
             throw new ConflictoException("No se puede cobrar una reserva cancelada.");
         }
+        if (reserva.getEstado() == EstadoReserva.PENDIENTE_PAGO) {
+            throw new ConflictoException("El cliente está pagando esta reserva con tarjeta: no se puede cobrar en el "
+                    + "hotel.");
+        }
         BigDecimal pendiente = reserva.importePendiente();
         if (pendiente.signum() <= 0) {
             throw new ConflictoException("La reserva " + reserva.getLocalizador() + " ya está completamente pagada.");

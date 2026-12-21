@@ -210,7 +210,8 @@ class RecepcionServiceTest {
                 OffsetDateTime.parse("2027-06-28T15:00:00+02:00"), OffsetDateTime.parse("2027-07-02T12:00:00+02:00"),
                 4, null, null, 2, new BigDecimal("480.00"), List.of(), new BigDecimal("480.00"),
                 new ReservaDto.PagoReserva(MetodoPago.EN_HOTEL, EstadoPago.PENDIENTE, new BigDecimal("480.00"),
-                        new BigDecimal("0.00"), new BigDecimal("480.00"), new BigDecimal("0.00")),
+                        new BigDecimal("0.00"), new BigDecimal("480.00"), new BigDecimal("0.00"),
+                    new BigDecimal("0.00"), null),
                 OffsetDateTime.parse("2027-06-26T15:00:00+02:00"), true, ahora, null, null, null);
     }
 

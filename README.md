@@ -94,6 +94,20 @@ No hace falta configurar nada: el backend apunta a Mailpit por defecto (`spring.
 
 En la API desplegada (Render, perfil `prod`) no hay servidor SMTP: el correo se escribe en el log del servicio en lugar de enviarse, de forma que el registro y la recuperación siguen funcionando.
 
+## Pago con tarjeta (TPVV)
+
+El pago con tarjeta usa el TPVV virtual de otro grupo, [Pasa la Pasta](https://pasalapasta.spaincentral.cloudapp.azure.com/docs.html). No hay tarjetas ni dinero reales.
+
+- **Sin configurar nada**, en local se usa un TPVV simulado que no sale de la aplicación.
+- **Con el TPVV de verdad**, hay que definir estas variables de entorno antes de arrancar el backend. Las credenciales las tiene el equipo y **no se guardan en el repositorio**.
+
+| Variable | Valor |
+|---|---|
+| `HOTEL_TPVV_USUARIO` / `HOTEL_TPVV_PASSWORD` | Usuario y contraseña del comercio en el TPVV |
+| `HOTEL_TPVV_URL` | Opcional: otra dirección de su API |
+| `HOTEL_TPVV_TIMEOUT` | Opcional: espera máxima, `PT10S` por defecto |
+| `HOTEL_TPVV_SIMULADO` | Opcional, solo en local: `false` para que no se ofrezca el pago con tarjeta si faltan las credenciales |
+
 ## Base de datos y migraciones
 
 El esquema lo crea **Flyway** al arrancar el backend, a partir de los scripts de `backend/src/main/resources/db/migration`.
@@ -158,6 +172,7 @@ La API está **publicada en <https://hotel-imperial-api.onrender.com>** (Swagger
    - `DB_USER` y `DB_PASSWORD`: el usuario y la contraseña de Neon.
    - `HOTEL_WEBMASTER_EMAIL`: correo del webmaster de la API desplegada.
    - `HOTEL_WEBMASTER_PASSWORD`: su contraseña (al menos 12 caracteres). No se publica en ningún sitio.
+   - `HOTEL_TPVV_USUARIO` y `HOTEL_TPVV_PASSWORD`: la cuenta del comercio en el TPVV.
 5. **Apply**. La primera construcción tarda unos minutos. Al terminar, el servicio `hotel-imperial-api` tiene una URL `https://….onrender.com`: la API está en `/api/v1` y Swagger en `/swagger-ui.html`.
 
 Cada cambio que entra en `develop` se vuelve a desplegar solo.
@@ -171,6 +186,7 @@ Cada cambio que entra en `develop` se vuelve a desplegar solo.
 | `DATABASE_URL` | Alternativa a las tres anteriores: `postgresql://usuario:clave@host/bd`. Solo se usa si no está `DB_URL` |
 | `HOTEL_JWT_SECRETO` | Secreto de los tokens; Render lo genera |
 | `HOTEL_WEBMASTER_EMAIL` / `HOTEL_WEBMASTER_PASSWORD` | Cuenta del webmaster. Al cambiar la contraseña y volver a desplegar, se actualiza |
+| `HOTEL_TPVV_USUARIO` / `HOTEL_TPVV_PASSWORD` | Cuenta del comercio en el [TPVV](#pago-con-tarjeta-tpvv). Sin ellas, no se ofrece el pago con tarjeta |
 | `HOTEL_URL_PUBLICA` | Opcional: URL pública para Swagger. En Render se toma sola de `RENDER_EXTERNAL_URL` |
 
 ### Limitaciones del plan gratuito

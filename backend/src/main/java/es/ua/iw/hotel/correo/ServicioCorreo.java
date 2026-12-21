@@ -111,7 +111,8 @@ public class ServicioCorreo {
     public boolean enviarConfirmacionReserva(String destinatario, String nombre, DatosReserva reserva) {
         String enlace = enlaceReserva(reserva.localizador());
         String saludo = saludo(nombre);
-        String aviso = "Pago en el hotel. Puedes cancelarla desde tu cuenta hasta el " + reserva.cancelableHasta()
+        String aviso = (reserva.pendiente().signum() > 0 ? "Pago en el hotel." : "Ya está pagada con tarjeta.")
+                + " Puedes cancelarla desde tu cuenta hasta el " + reserva.cancelableHasta()
                 + "; después, llama a recepción.";
         List<String[]> filas = filas(reserva);
         Correo correo = new Correo(destinatario, "Reserva confirmada " + reserva.localizador() + " · Hotel Imperial",

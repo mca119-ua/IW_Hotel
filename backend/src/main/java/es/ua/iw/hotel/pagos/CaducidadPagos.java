@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
  * Cancela los pagos con tarjeta que no se han completado a tiempo (RF-15). Cada minuto:
  * <ol>
  * <li>los pagos PENDIENTE o RECHAZADO cuyo plazo (caduca_en, 10 min) ha pasado pasan a CANCELADO;</li>
+ * <li>los PENDIENTE que se enviaron al TPVV y no respondio los resuelve PagoTarjetaService;</li>
  * <li>sus reservas PENDIENTE_PAGO (y cualquier otra cuya retencion haya caducado) pasan a CANCELADA,
  * con lo que el espacio queda libre.</li>
  * </ol>
@@ -22,7 +23,8 @@ public class CaducidadPagos {
 
     private static final String SQL_PAGOS = """
             UPDATE pago SET estado = 'CANCELADO'
-             WHERE estado IN ('PENDIENTE', 'RECHAZADO') AND caduca_en < now()
+             WHERE caduca_en < now()
+               AND (estado = 'RECHAZADO' OR (estado = 'PENDIENTE' AND factura_tpvv IS NULL))
             """;
 
     private static final String SQL_RESERVAS = """
