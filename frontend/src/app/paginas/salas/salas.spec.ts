@@ -3,7 +3,6 @@ import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { Sala, Suplemento } from '../../catalogo/catalogo.modelos';
 import { CatalogoService } from '../../catalogo/catalogo.service';
-import { AuthService } from '../../seguridad/auth.service';
 import { Salas } from './salas';
 
 function sala(
@@ -58,14 +57,10 @@ function crearCatalogo(extra: Record<string, unknown> = {}) {
 }
 
 describe('Salas', () => {
-  async function crear(catalogo = crearCatalogo(), usuario: unknown = null) {
+  async function crear(catalogo = crearCatalogo()) {
     TestBed.configureTestingModule({
       imports: [Salas],
-      providers: [
-        provideRouter([{ path: 'iniciar-sesion', children: [] }]),
-        { provide: CatalogoService, useValue: catalogo },
-        { provide: AuthService, useValue: { usuario: () => usuario } },
-      ],
+      providers: [provideRouter([]), { provide: CatalogoService, useValue: catalogo }],
     });
     const fixture = TestBed.createComponent(Salas);
     fixture.detectChanges();
@@ -151,20 +146,32 @@ describe('Salas', () => {
     expect(catalogo.salas).toHaveBeenCalledTimes(2);
   });
 
-  it('lleva al login cuando no hay sesión', async () => {
-    const { html } = await crear();
+  it('«Reservar sala» lleva al buscador con la sala y los filtros ya puestos', async () => {
+    const { fixture, html } = await crear();
+    const enlaces = () =>
+      [...html.querySelectorAll<HTMLAnchorElement>('a.reservar')].map((a) =>
+        a.getAttribute('href'),
+      );
 
-    const reservar = html.querySelector<HTMLAnchorElement>('a.reservar')!;
-    expect(reservar.textContent).toContain('Reservar sala');
-    expect(reservar.getAttribute('href')).toBe('/iniciar-sesion');
+    expect(html.textContent).not.toContain('Próximamente');
+    expect(enlaces()).toEqual([
+      '/disponibilidad?tipo=sala&salaId=1&asistentes=20',
+      '/disponibilidad?tipo=sala&salaId=2&asistentes=20',
+      '/disponibilidad?tipo=sala&salaId=3&asistentes=20',
+    ]);
+
+    cambiar(html, '#aforo', '50');
+    cambiar(html, '#equipo', 'Pizarra');
+    fixture.detectChanges();
+    expect(enlaces()).toEqual([
+      '/disponibilidad?tipo=sala&salaId=2&asistentes=50&equipamiento=Pizarra',
+    ]);
   });
 
-  it('muestra «Próximamente» cuando ya hay sesión', async () => {
-    const { html } = await crear(crearCatalogo(), { nombre: 'Marcos', rol: 'CLIENTE' });
+  it('no propone más asistentes de los que caben en la sala', async () => {
+    const pequena = sala(4, 'Sala Pequeña', 8, 15, 10, []);
+    const { html } = await crear(crearCatalogo({ salas: vi.fn(() => of([pequena])) }));
 
-    expect(html.querySelector('a.reservar')).toBeNull();
-    const boton = html.querySelector<HTMLButtonElement>('button.reservar')!;
-    expect(boton.textContent).toContain('Próximamente');
-    expect(boton.disabled).toBe(true);
+    expect(html.querySelector('a.reservar')?.getAttribute('href')).toContain('asistentes=8');
   });
 });

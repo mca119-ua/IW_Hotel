@@ -9,11 +9,13 @@ import {
   OpcionHabitacion,
   OpcionSala,
   ProblemaApi,
+  Sala,
 } from '../../catalogo/catalogo.modelos';
 import { CatalogoService } from '../../catalogo/catalogo.service';
 import { BuscadorDisponibilidad } from '../../catalogo/componentes/buscador-disponibilidad/buscador-disponibilidad';
 import {
   BusquedaDisponibilidad,
+  BusquedaSala,
   parametrosDeBusqueda,
 } from '../../catalogo/componentes/buscador-disponibilidad/buscador-disponibilidad.modelos';
 import { EstadoCarga } from '../../catalogo/componentes/estado-carga/estado-carga';
@@ -28,7 +30,7 @@ import {
   rangoFechas,
   urlFoto,
 } from '../../catalogo/formato';
-import { leerBusqueda } from './disponibilidad.modelos';
+import { leerBusqueda, leerSalaElegida, leerSalaSinFecha } from './disponibilidad.modelos';
 
 type OrdenPrecio = 'asc' | 'desc';
 
@@ -69,6 +71,15 @@ export class Disponibilidad {
   protected readonly plantas = signal<number[]>([]);
   protected readonly equipos = signal<string[]>([]);
 
+  /** Búsqueda de salas a falta de la fecha, para abrir el buscador ya relleno. */
+  protected readonly sinFecha = signal<BusquedaSala | null>(null);
+  /** Sala que el cliente eligió en la página de salas: sale la primera en los resultados. */
+  private readonly salaElegidaId = signal<number | null>(null);
+  private readonly salas = signal<Sala[]>([]);
+  protected readonly salaElegida = computed(
+    () => this.salas().find((sala) => sala.id === this.salaElegidaId()) ?? null,
+  );
+
   protected readonly euros = euros;
   protected readonly fecha = fecha;
   protected readonly fechaCorta = fechaCorta;
@@ -99,9 +110,25 @@ export class Disponibilidad {
     this.ordenar(this.datosHabitaciones()?.resultados ?? [], (opcion) => opcion.precioTotal),
   );
 
-  protected readonly salasOrdenadas = computed(() =>
-    this.ordenar(this.datosSalas()?.resultados ?? [], (opcion) => opcion.precioTotal),
-  );
+  protected readonly salasOrdenadas = computed(() => {
+    const opciones = this.ordenar(
+      this.datosSalas()?.resultados ?? [],
+      (opcion) => opcion.precioTotal,
+    );
+    return [
+      ...opciones.filter((opcion) => this.esElegida(opcion)),
+      ...opciones.filter((opcion) => !this.esElegida(opcion)),
+    ];
+  });
+
+  /** La sala elegida no está entre las libres con esta búsqueda: se avisa y se ofrecen las demás. */
+  protected readonly elegidaNoLibre = computed(() => {
+    const datos = this.datosSalas();
+    const sala = this.salaElegida();
+    return datos && sala && !datos.resultados.some((opcion) => this.esElegida(opcion))
+      ? sala
+      : null;
+  });
 
   protected readonly hayFiltros = computed(() => {
     const filtros = this.filtros();
@@ -120,7 +147,9 @@ export class Disponibilidad {
       const busqueda = leerBusqueda(params);
       this.busqueda.set(busqueda);
       this.filtros.set({ vistas: '', planta: '', precioMax: '' });
-      this.equipamiento.set([]);
+      this.equipamiento.set(params.get('tipo') === 'sala' ? params.getAll('equipamiento') : []);
+      this.salaElegidaId.set(leerSalaElegida(params));
+      this.sinFecha.set(leerSalaSinFecha(params));
       this.editando.set(false);
 
       if (!busqueda) {
@@ -128,6 +157,9 @@ export class Disponibilidad {
         this.datosSalas.set(null);
         this.error.set(null);
         this.cargando.set(false);
+        if (this.salaElegidaId()) {
+          this.cargarOpcionesSalas(); // para mostrar el nombre de la sala
+        }
         return;
       }
       this.cargar();
@@ -141,8 +173,18 @@ export class Disponibilidad {
   protected buscar(busqueda: BusquedaDisponibilidad): void {
     this.editando.set(false);
     void this.router.navigate(['/disponibilidad'], {
-      queryParams: parametrosDeBusqueda(busqueda),
+      queryParams: {
+        ...parametrosDeBusqueda(busqueda),
+        // Se conservan la sala elegida y el equipamiento exigido al poner o cambiar la fecha
+        ...(busqueda.modo === 'sala'
+          ? { salaId: this.salaElegidaId(), equipamiento: this.equipamiento() }
+          : {}),
+      },
     });
+  }
+
+  protected esElegida(opcion: OpcionSala): boolean {
+    return opcion.sala.id === this.salaElegidaId();
   }
 
   /** Parámetros del botón «Reservar» de un tipo de habitación. */
@@ -323,6 +365,7 @@ export class Disponibilidad {
     this.opcionesSalasCargadas = true;
     this.catalogo.salas().subscribe({
       next: (salas) => {
+        this.salas.set(salas);
         this.equipos.set([...new Set(salas.flatMap((sala) => sala.equipamiento))].sort());
       },
       error: () => {

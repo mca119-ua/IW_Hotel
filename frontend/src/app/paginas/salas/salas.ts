@@ -7,7 +7,9 @@ import { EstadoCarga } from '../../catalogo/componentes/estado-carga/estado-carg
 import { EstadoError } from '../../catalogo/componentes/estado-error/estado-error';
 import { TarjetaEspacio } from '../../catalogo/componentes/tarjeta-espacio/tarjeta-espacio';
 import { euros, precioDesde, unidadTexto } from '../../catalogo/formato';
-import { AuthService } from '../../seguridad/auth.service';
+
+/** Los mismos con los que se abre el buscador, si la sala tiene ese aforo. */
+const ASISTENTES_POR_DEFECTO = 20;
 
 /**
  * Página de salas de conferencias (CU-01; RF-04, RF-17, RF-41): tarjetas con
@@ -22,7 +24,6 @@ import { AuthService } from '../../seguridad/auth.service';
 })
 export class Salas implements OnInit {
   private readonly catalogo = inject(CatalogoService);
-  protected readonly auth = inject(AuthService);
 
   protected readonly salas = signal<Sala[]>([]);
   protected readonly servicios = signal<Suplemento[]>([]);
@@ -85,6 +86,16 @@ export class Salas implements OnInit {
 
   protected hayFiltros(): boolean {
     return this.aforoMin() > 0 || this.equipo() !== '';
+  }
+
+  /** Aquí no se elige fecha: el buscador se abre con esta sala y los filtros ya puestos (CU-04, CU-05). */
+  protected busquedaDe(sala: Sala): Record<string, string | null> {
+    return {
+      tipo: 'sala',
+      salaId: String(sala.id),
+      asistentes: String(this.aforoMin() || Math.min(ASISTENTES_POR_DEFECTO, sala.aforo)),
+      equipamiento: this.equipo() || null,
+    };
   }
 
   protected foto(sala: Sala): string | null {

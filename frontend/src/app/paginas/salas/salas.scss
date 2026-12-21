@@ -106,11 +106,6 @@
   margin-top: auto;
   border: 0;
   text-align: center;
-
-  &:disabled {
-    opacity: 0.65;
-    cursor: not-allowed;
-  }
 }
 
 .vacio {
