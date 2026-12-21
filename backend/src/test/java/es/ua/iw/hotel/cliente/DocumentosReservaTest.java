@@ -33,7 +33,8 @@ class DocumentosReservaTest {
                     new BigDecimal("24.00"), new BigDecimal("72.00"))),
             new BigDecimal("387.00"),
             new ReservaDto.PagoReserva(MetodoPago.EN_HOTEL, EstadoPago.PENDIENTE, new BigDecimal("387.00"),
-                    new BigDecimal("0.00"), new BigDecimal("387.00"), new BigDecimal("0.00")),
+                    new BigDecimal("0.00"), new BigDecimal("387.00"), new BigDecimal("0.00"),
+                    new BigDecimal("0.00"), null),
             OffsetDateTime.parse("2027-06-27T15:00:00+02:00"), true, OffsetDateTime.parse("2026-12-08T11:00:00+01:00"),
             null, null, null);
 
@@ -64,7 +65,7 @@ class DocumentosReservaTest {
     private static ReservaDto.PagoReserva pago(EstadoPago estado, String importe, String pagado, String pendiente,
             String devuelto) {
         return new ReservaDto.PagoReserva(MetodoPago.EN_HOTEL, estado, new BigDecimal(importe), new BigDecimal(pagado),
-                new BigDecimal(pendiente), new BigDecimal(devuelto));
+                new BigDecimal(pendiente), new BigDecimal(devuelto), new BigDecimal("0.00"), null);
     }
 
     @Test

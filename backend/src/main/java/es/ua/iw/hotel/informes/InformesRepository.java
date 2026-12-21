@@ -76,7 +76,7 @@ public class InformesRepository {
     /**
      * Dinero cobrado y devuelto cada mes. Un pago REEMBOLSADO se cobro en su fecha y se devolvio al cancelar la
      * reserva, asi que suma en un mes y resta en el otro. Lo devuelto antes por cambiar las fechas (devolucion)
-     * resta en su propia fecha y no se cuenta otra vez al cancelar. Los demas estados no son ingresos.
+     * resta en su propia fecha y no se cuenta otra vez al cancelar. Lo que el TPVV aun no ha devuelto no resta. Los demas estados no son ingresos.
      */
     private static final String SQL_INGRESOS = """
             SELECT to_char(m.fecha AT TIME ZONE 'Europe/Madrid', 'YYYY-MM') AS mes, m.metodo,
@@ -93,7 +93,8 @@ public class InformesRepository {
                     UNION ALL
                     SELECT d.fecha, p.metodo, 0, d.importe
                       FROM devolucion d
-                      JOIN pago p ON p.id = d.pago_id) m
+                      JOIN pago p ON p.id = d.pago_id
+                     WHERE NOT d.pendiente) m
              WHERE m.fecha >= :inicio AND m.fecha < :fin
              GROUP BY 1, 2
              ORDER BY 1, 2

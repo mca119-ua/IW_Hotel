@@ -47,6 +47,8 @@ import es.ua.iw.hotel.modelo.Suplemento;
 import es.ua.iw.hotel.modelo.TipoEspacio;
 import es.ua.iw.hotel.modelo.TipoHabitacion;
 import es.ua.iw.hotel.modelo.Usuario;
+import es.ua.iw.hotel.pagos.Tpvv;
+import es.ua.iw.hotel.pagos.TpvvException;
 import es.ua.iw.hotel.reservas.dto.ModificacionPeticion;
 import es.ua.iw.hotel.reservas.dto.ModificacionReserva;
 import es.ua.iw.hotel.reservas.dto.ReservaDto;
@@ -60,7 +62,7 @@ import es.ua.iw.hotel.repositorio.TipoHabitacionRepository;
 import es.ua.iw.hotel.repositorio.UsuarioRepository;
 
 /**
- * Reservas web con pago en el hotel (CU-05). Al crear una reserva se vuelve a comprobar, dentro de la
+ * Reservas web con pago en el hotel o con tarjeta (CU-05). Al crear una reserva se vuelve a comprobar, dentro de la
  * misma transaccion y con el espacio bloqueado, que esta libre (RF-01, RF-02, RF-15); el precio se
  * calcula con las tarifas vigentes y queda congelado en la reserva (RF-16, RF-17, RF-27).
  */
@@ -70,6 +72,9 @@ public class ReservaService {
 
     /** El cliente puede cancelar por la web hasta 48 h antes de la entrada (CU-15). */
     public static final Duration PLAZO_CANCELACION = Duration.ofHours(48);
+
+    /** Tiempo que se retiene el espacio para pagar con tarjeta (RF-15). */
+    public static final Duration PLAZO_PAGO = Duration.ofMinutes(10);
 
     private static final BigDecimal CERO = new BigDecimal("0.00");
 
@@ -89,13 +94,14 @@ public class ReservaService {
     private final DatosEspacios datos;
     private final OcupacionEspacios ocupacion;
     private final ApplicationEventPublisher eventos;
+    private final Tpvv tpvv;
     private final Clock reloj;
     private final SecureRandom aleatorio = new SecureRandom();
 
     public ReservaService(ReservaRepository reservas, UsuarioRepository usuarios, TipoHabitacionRepository tipos,
             HabitacionRepository habitaciones, SalaRepository salas, SuplementoRepository suplementos,
             TemporadaPeriodoRepository periodos, DatosEspacios datos, OcupacionEspacios ocupacion,
-            ApplicationEventPublisher eventos, Clock reloj) {
+            ApplicationEventPublisher eventos, Tpvv tpvv, Clock reloj) {
         this.reservas = reservas;
         this.usuarios = usuarios;
         this.tipos = tipos;
@@ -106,6 +112,7 @@ public class ReservaService {
         this.datos = datos;
         this.ocupacion = ocupacion;
         this.eventos = eventos;
+        this.tpvv = tpvv;
         this.reloj = reloj;
     }
 
@@ -117,13 +124,20 @@ public class ReservaService {
             throw new ReglaNegocioException("Tu cuenta aún no está activada: abre el enlace que te enviamos por "
                     + "correo y elige tu contraseña para poder reservar.");
         }
+        if (p.esConTarjeta() && !tpvv.disponible()) {
+            throw new TpvvException("El pago con tarjeta no está disponible ahora. Puedes elegir el pago en el hotel.");
+        }
         Instant ahora = reloj.instant();
         List<Suplemento> elegidos = cargarSuplementos(p.suplementosElegidos());
 
         Reserva reserva = p.esHabitacion()
                 ? reservarHabitacion(p, cliente, cliente, OrigenReserva.WEB, null, elegidos, ahora)
                 : reservarSala(p, cliente, cliente, OrigenReserva.WEB, elegidos, ahora);
-        reserva.anadirPago(MetodoPago.EN_HOTEL, ahora);
+        if (p.esConTarjeta()) {
+            reserva.retenerParaPago(ahora, ahora.plus(PLAZO_PAGO));
+        } else {
+            reserva.anadirPago(MetodoPago.EN_HOTEL, ahora);
+        }
         try {
             reservas.saveAndFlush(reserva);
         } catch (DataIntegrityViolationException e) {
@@ -132,8 +146,16 @@ public class ReservaService {
         }
 
         Descripcion d = describir(reserva);
-        avisar(AvisoReserva.Tipo.CONFIRMADA, reserva, d, CERO);
+        if (!p.esConTarjeta()) { // con tarjeta, el correo sale al aprobarse el pago
+            avisar(AvisoReserva.Tipo.CONFIRMADA, reserva, d, CERO);
+        }
         return aDto(reserva, d, false);
+    }
+
+    /** Pago con tarjeta aprobado: la reserva queda en firme y se avisa al cliente (RF-24). */
+    public void confirmarPagada(Reserva reserva) {
+        reserva.confirmar();
+        avisar(AvisoReserva.Tipo.CONFIRMADA, reserva, describir(reserva), CERO);
     }
 
     /**
@@ -198,13 +220,18 @@ public class ReservaService {
             throw new ConflictoException("La reserva " + reserva.getLocalizador() + " ya está cancelada.");
         }
         Instant ahora = reloj.instant();
-        comprobarPlazo(reserva, personal, ahora);
+        boolean sinPagar = reserva.getEstado() == EstadoReserva.PENDIENTE_PAGO;
+        if (!sinPagar) { // abandonar el pago se puede siempre
+            comprobarPlazo(reserva, personal, ahora);
+        }
         reserva.cancelar(ahora, motivo == null || motivo.isBlank() ? null : motivo.strip());
         BigDecimal devolucion = reserva.importePagado();
-        reserva.getPagos().forEach(Pago::anularPorCancelacion);
+        reserva.getPagos().forEach(pago -> pago.anularPorCancelacion(ahora));
 
         Descripcion d = describir(reserva);
-        avisar(AvisoReserva.Tipo.CANCELADA, reserva, d, devolucion);
+        if (!sinPagar) { // no llego a estar confirmada ni a comunicarse
+            avisar(AvisoReserva.Tipo.CANCELADA, reserva, d, devolucion);
+        }
         return aDto(reserva, d, personal);
     }
 
@@ -432,7 +459,8 @@ public class ReservaService {
 
     // ───────────── Consulta ─────────────
 
-    private Reserva buscarParaCambiar(String localizador, Long usuarioId, boolean personal) {
+    /** La reserva, bloqueada hasta el final de la transaccion en curso. */
+    public Reserva buscarParaCambiar(String localizador, Long usuarioId, boolean personal) {
         reservas.bloquear(normalizar(localizador));
         return buscar(localizador, usuarioId, personal);
     }
@@ -494,7 +522,8 @@ public class ReservaService {
     private ReservaDto aDto(Reserva r, Descripcion d, boolean personal) {
         Instant limite = limiteCancelacion(r);
         boolean activa = r.getEstado() != EstadoReserva.CANCELADA;
-        boolean sePuedeCancelar = activa && (personal || reloj.instant().isBefore(limite));
+        boolean sePuedeCancelar = activa && (personal || r.getEstado() == EstadoReserva.PENDIENTE_PAGO
+                || reloj.instant().isBefore(limite));
         Pago pago = r.pagoActual();
         return new ReservaDto(r.getLocalizador(), r.getEstado(), r.getOrigen(), d.espacio(), enHotel(r.getInicio()),
                 enHotel(r.getFin()), d.noches(), d.horas(), d.diaCompleto(), r.getPersonas(), r.getPrecioEspacio(),
@@ -505,7 +534,8 @@ public class ReservaService {
                 r.getTotal(),
                 pago == null ? null : new ReservaDto.PagoReserva(pago.getMetodo(), pago.getEstado(), pago.getImporte(),
                         dosDecimales(r.importePagado()), dosDecimales(r.importePendiente()),
-                        dosDecimales(r.importeDevuelto())),
+                        dosDecimales(r.importeDevuelto().subtract(r.importeEnDevolucion())),
+                        dosDecimales(r.importeEnDevolucion()), enHotel(r.getRetenidaHasta())),
                 enHotel(limite), sePuedeCancelar, enHotel(r.getCreadaEn()), enHotel(r.getModificadaEn()),
                 enHotel(r.getCanceladaEn()), r.getMotivoCancelacion());
     }

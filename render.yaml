@@ -31,4 +31,8 @@ services:
         sync: false
       - key: HOTEL_WEBMASTER_PASSWORD
         sync: false
+      - key: HOTEL_TPVV_USUARIO   # comercio en el TPVV; sin credenciales no se ofrece el pago con tarjeta
+        sync: false
+      - key: HOTEL_TPVV_PASSWORD
+        sync: false
       # La URL publica (para Swagger) la da Render en RENDER_EXTERNAL_URL: no hace falta definirla

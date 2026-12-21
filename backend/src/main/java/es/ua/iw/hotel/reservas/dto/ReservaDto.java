@@ -65,6 +65,10 @@ public record ReservaDto(
             @Schema(description = "Cobrado en total, sin lo devuelto", example = "0.00") BigDecimal pagado,
             @Schema(description = "Lo que falta por cobrar", example = "576.00") BigDecimal pendiente,
             @Schema(description = "Devuelto en total, por cambios de fechas o por la cancelación", example = "0.00")
-            BigDecimal devuelto) {
+            BigDecimal devuelto,
+            @Schema(description = "Lo que se está devolviendo a la tarjeta y aún no ha completado el TPVV", example = "0.00")
+            BigDecimal enDevolucion,
+            @Schema(description = "Hasta cuándo se puede pagar con tarjeta; solo en reservas PENDIENTE_PAGO")
+            OffsetDateTime caducaEn) {
     }
 }

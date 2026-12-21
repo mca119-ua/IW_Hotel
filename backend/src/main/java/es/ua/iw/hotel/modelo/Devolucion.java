@@ -35,13 +35,31 @@ public class Devolucion {
     @Column(nullable = false)
     private Instant fecha;
 
+    /** Falta que el TPVV la complete (solo pagos cobrados con el). */
+    @Column(nullable = false)
+    private boolean pendiente;
+
+    /** Identificador de la solicitud en el TPVV, una vez pedida. */
+    @Column(name = "solicitud_tpvv", length = 60)
+    private String solicitudTpvv;
+
     protected Devolucion() {
     }
 
-    Devolucion(Pago pago, BigDecimal importe, Instant fecha) {
+    Devolucion(Pago pago, BigDecimal importe, Instant fecha, boolean pendiente) {
         this.pago = pago;
         this.importe = importe;
         this.fecha = fecha;
+        this.pendiente = pendiente;
+    }
+
+    /** El TPVV ha devuelto el dinero en ese momento. */
+    public void completar(Instant ahora) {
+        if (pendiente) {
+            pendiente = false;
+            fecha = ahora;
+            pago.alCompletarDevolucion();
+        }
     }
 
     public Long getId() {
@@ -58,5 +76,17 @@ public class Devolucion {
 
     public Instant getFecha() {
         return fecha;
+    }
+
+    public boolean isPendiente() {
+        return pendiente;
+    }
+
+    public String getSolicitudTpvv() {
+        return solicitudTpvv;
+    }
+
+    public void setSolicitudTpvv(String solicitudTpvv) {
+        this.solicitudTpvv = solicitudTpvv;
     }
 }

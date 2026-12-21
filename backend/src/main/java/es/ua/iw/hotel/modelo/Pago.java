@@ -60,6 +60,13 @@ public class Pago {
     @Column(name = "caduca_en")
     private Instant caducaEn;
 
+    /** Numero de factura del ultimo intento de cobro en el TPVV; nulo si el cobro no pasa por el. */
+    @Column(name = "factura_tpvv", length = 30)
+    private String facturaTpvv;
+
+    @Column(name = "intentos_tpvv", nullable = false)
+    private int intentosTpvv;
+
     /** Partes devueltas al cambiar las fechas; se cargan por lotes en los listados. */
     @OneToMany(mappedBy = "pago", cascade = CascadeType.ALL)
     @OrderBy("id")
@@ -83,6 +90,39 @@ public class Pago {
         return p;
     }
 
+    /** Pago con tarjeta que hay que completar antes de {@code caducaEn} (RF-15). */
+    static Pago conTarjeta(Reserva reserva, BigDecimal importe, Instant fecha, Instant caducaEn) {
+        Pago p = new Pago(reserva, MetodoPago.TARJETA_TPVV, importe, fecha);
+        p.caducaEn = caducaEn;
+        return p;
+    }
+
+    /**
+     * Factura con la que hay que cobrar. Si el intento anterior quedo sin respuesta se repite la suya, para no
+     * cobrar dos veces; si se rechazo, se usa una nueva.
+     */
+    public String iniciarIntento() {
+        if (!cobroSinRespuesta()) {
+            intentosTpvv++;
+            facturaTpvv = reserva.getLocalizador() + "-" + intentosTpvv;
+            estado = EstadoPago.PENDIENTE;
+        }
+        return facturaTpvv;
+    }
+
+    public void aprobar(String transaccion, Instant ahora) {
+        referenciaTpvv = transaccion;
+        marcarPagado(ahora);
+    }
+
+    public void rechazar() {
+        estado = EstadoPago.RECHAZADO;
+    }
+
+    private boolean cobroSinRespuesta() {
+        return estado == EstadoPago.PENDIENTE && facturaTpvv != null;
+    }
+
     /** Marca este pago pendiente como cobrado en la fecha indicada (CU-22, RF-37). */
     public void marcarPagado(Instant fechaCobro) {
         this.estado = EstadoPago.PAGADO;
@@ -91,13 +131,25 @@ public class Pago {
 
     /**
      * Al cancelar la reserva: lo que queda cobrado se devuelve por el mismo metodo (RF-25) y lo
-     * pendiente ya no se cobrara.
+     * pendiente ya no se cobrara. Un pago cobrado por el TPVV sigue PAGADO hasta que este lo devuelve, y un
+     * cobro sin respuesta sigue PENDIENTE hasta saber si se hizo.
      */
-    public void anularPorCancelacion() {
-        if (estado == EstadoPago.PAGADO) {
+    public void anularPorCancelacion(Instant ahora) {
+        if (estado == EstadoPago.PAGADO && facturaTpvv != null) {
+            devolverHasta(importeCobrado(), ahora);
+            alCompletarDevolucion();
+        } else if (estado == EstadoPago.PAGADO) {
             estado = EstadoPago.REEMBOLSADO;
-        } else if (estado == EstadoPago.PENDIENTE || estado == EstadoPago.RECHAZADO) {
+        } else if (estado == EstadoPago.RECHAZADO || (estado == EstadoPago.PENDIENTE && !cobroSinRespuesta())) {
             estado = EstadoPago.CANCELADO;
+        }
+    }
+
+    /** Pasa a REEMBOLSADO cuando la reserva esta cancelada y no queda nada por devolver. */
+    void alCompletarDevolucion() {
+        if (estado == EstadoPago.PAGADO && reserva.getEstado() == EstadoReserva.CANCELADA
+                && importeCobrado().signum() == 0 && importeEnDevolucion().signum() == 0) {
+            estado = EstadoPago.REEMBOLSADO;
         }
     }
 
@@ -114,7 +166,7 @@ public class Pago {
         if (parte.signum() <= 0) {
             return BigDecimal.ZERO;
         }
-        devoluciones.add(new Devolucion(this, parte, ahora));
+        devoluciones.add(new Devolucion(this, parte, ahora, facturaTpvv != null));
         return parte;
     }
 
@@ -123,7 +175,13 @@ public class Pago {
         return estado == EstadoPago.PAGADO ? importe.subtract(sumaDevoluciones()) : BigDecimal.ZERO;
     }
 
-    /** Lo devuelto de este pago: entero si se cancelo la reserva o solo las partes por cambios de fechas. */
+    /** De lo devuelto, lo que el TPVV aun no ha completado. */
+    public BigDecimal importeEnDevolucion() {
+        return devoluciones.stream().filter(Devolucion::isPendiente).map(Devolucion::getImporte)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** Lo devuelto de este pago (tambien lo que se esta tramitando): entero al cancelar o solo una parte. */
     public BigDecimal importeDevuelto() {
         return estado == EstadoPago.REEMBOLSADO ? importe : sumaDevoluciones();
     }
@@ -146,6 +204,14 @@ public class Pago {
 
     public BigDecimal getImporte() {
         return importe;
+    }
+
+    public Reserva getReserva() {
+        return reserva;
+    }
+
+    public String getFacturaTpvv() {
+        return facturaTpvv;
     }
 
     public String getReferenciaTpvv() {

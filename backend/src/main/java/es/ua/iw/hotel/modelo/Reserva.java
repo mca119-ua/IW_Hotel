@@ -135,6 +135,26 @@ public class Reserva {
         return pago;
     }
 
+    /** Retiene el espacio mientras el cliente paga con tarjeta (RF-15). */
+    public Pago retenerParaPago(Instant ahora, Instant hasta) {
+        estado = EstadoReserva.PENDIENTE_PAGO;
+        retenidaHasta = hasta;
+        Pago pago = Pago.conTarjeta(this, total, ahora, hasta);
+        pagos.add(pago);
+        return pago;
+    }
+
+    /** El pago con tarjeta se ha aprobado: la reserva deja de estar retenida y queda en firme. */
+    public void confirmar() {
+        estado = EstadoReserva.CONFIRMADA;
+        retenidaHasta = null;
+    }
+
+    /** Lo que el TPVV esta devolviendo todavia. */
+    public BigDecimal importeEnDevolucion() {
+        return pagos.stream().map(Pago::importeEnDevolucion).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
     /** Total cobrado en pagos con estado PAGADO, sin lo que ya se ha devuelto. */
     public BigDecimal importePagado() {
         return pagos.stream().map(Pago::importeCobrado).reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -241,7 +261,7 @@ public class Reserva {
             }
             return;
         }
-        pendientes.forEach(Pago::anularPorCancelacion);
+        pendientes.forEach(p -> p.anularPorCancelacion(ahora));
         BigDecimal sobra = falta.negate();
         for (Pago p : pagos.reversed().stream().sorted(Comparator.comparing(Pago::getFecha).reversed()).toList()) {
             sobra = sobra.subtract(p.devolverHasta(sobra, ahora));

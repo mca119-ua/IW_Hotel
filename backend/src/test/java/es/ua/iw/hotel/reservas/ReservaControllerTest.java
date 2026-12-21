@@ -55,7 +55,8 @@ class ReservaControllerTest {
             OffsetDateTime.parse("2027-06-29T15:00:00+02:00"), OffsetDateTime.parse("2027-07-02T12:00:00+02:00"), 3,
             null, null, 2, new BigDecimal("315.00"), List.of(), new BigDecimal("387.00"),
             new ReservaDto.PagoReserva(MetodoPago.EN_HOTEL, EstadoPago.PENDIENTE, new BigDecimal("387.00"),
-                    new BigDecimal("0.00"), new BigDecimal("387.00"), new BigDecimal("0.00")),
+                    new BigDecimal("0.00"), new BigDecimal("387.00"), new BigDecimal("0.00"),
+                    new BigDecimal("0.00"), null),
             OffsetDateTime.parse("2027-06-27T15:00:00+02:00"), true, OffsetDateTime.parse("2026-12-08T11:00:00+01:00"),
             null, null, null);
 

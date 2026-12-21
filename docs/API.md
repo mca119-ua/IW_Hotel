@@ -1,6 +1,6 @@
 # API REST del Hotel Imperial — Grupo 4
 
-API del sitio web del Hotel Imperial (Ingeniería Web). Expone el catálogo del hotel (habitaciones, salas, tarifas, temporadas, suplementos, instalaciones y fotos), la búsqueda de disponibilidad con precio, la reserva web con pago en el hotel, el área de cliente (sus reservas y su perfil) y el mantenimiento del catálogo por el webmaster.
+API del sitio web del Hotel Imperial (Ingeniería Web). Expone el catálogo del hotel (habitaciones, salas, tarifas, temporadas, suplementos, instalaciones y fotos), la búsqueda de disponibilidad con precio, la reserva web con pago en el hotel o con tarjeta, el área de cliente (sus reservas y su perfil) y el mantenimiento del catálogo por el webmaster.
 
 > Esta es la referencia **completa**, para el equipo. Para otros grupos que quieran usar la API está la [guía de interoperación](API-interoperacion.md), con solo las consultas públicas.
 
@@ -318,7 +318,9 @@ Los errores de validación (`400`) añaden `errores`, con el campo y el motivo d
 | `PUT` · `DELETE` | `/fotos/{id}` | 🔒 | Cambiar orden o principal / borrar una foto |
 | `POST` | `/contacto` | 🔓 | Enviar un mensaje del formulario de contacto |
 | `GET` | `/contacto` | 🔒 | Listar los mensajes recibidos (solo WEBMASTER) |
-| `POST` | `/reservas` | token | Reservar una habitación o una sala (pago en el hotel) |
+| `POST` | `/reservas` | token | Reservar una habitación o una sala (pago en el hotel o con tarjeta) |
+| `POST` | `/reservas/{localizador}/pago` | token | Pagar con tarjeta una reserva retenida |
+| `GET` | `/pagos/tarjeta` | 🔓 | Si se puede pagar con tarjeta |
 | `GET` | `/reservas/{localizador}` | token | Consultar una reserva propia (el personal, cualquiera) |
 | `POST` | `/reservas/{localizador}/cancelar` | token | Cancelar una reserva |
 | `GET` | `/mis-reservas` · `/mis-reservas/{localizador}` | token | Mis reservas por estado / una de ellas |
@@ -682,7 +684,7 @@ Solo token de **WEBMASTER** (🔒). Devuelve los mensajes del más reciente al m
 
 ## 9. Reservas
 
-Reserva web de **un único espacio** (RF-14), una habitación o una sala, con **pago en el hotel** (CU-05). Hace falta una sesión (token de cualquier rol: recepción y el webmaster también pueden reservar, RNF-02) con la **cuenta activada** (RF-03, RF-40). Todos los precios llevan el IVA incluido.
+Reserva web de **un único espacio** (RF-14), una habitación o una sala, con **pago en el hotel o con tarjeta** (CU-05). Hace falta una sesión (token de cualquier rol: recepción y el webmaster también pueden reservar, RNF-02) con la **cuenta activada** (RF-03, RF-40). Todos los precios llevan el IVA incluido.
 
 Al reservar, la API vuelve a comprobar en la misma transacción que el espacio está libre, sin bloqueos ni reservas que se solapen (RF-01, RF-02, RF-15). Mientras comprueba, bloquea las filas de esos espacios, así que dos peticiones simultáneas no pueden quedarse el mismo espacio. Además, la base de datos impide los solapes con una restricción.
 
@@ -721,6 +723,7 @@ Al reservar, la API vuelve a comprobar en la misma transacción que el espacio e
 | `horaInicio`, `horaFin` / `diaCompleto` | sala | Franja de horas en punto o el día completo |
 | `personas` | ✔ | Huéspedes o asistentes (1–500) |
 | `suplementos` | — | Ids de los suplementos. En una habitación, como mucho un régimen; en una sala, solo los servicios que ofrece (RF-41) |
+| `metodoPago` | — | `EN_HOTEL` (por defecto) o `TARJETA_TPVV`: ver [Pago con tarjeta](#pago-con-tarjeta-tpvv) |
 
 La cantidad de cada suplemento la calcula la API según su unidad: `NOCHE` → noches de la estancia, `PERSONA` → personas, `HORA` → horas de la sala.
 
@@ -743,7 +746,7 @@ Respuesta `201 Created`, con la cabecera `Location: /api/v1/reservas/{localizado
     { "id": 2, "nombre": "Alojamiento y desayuno", "unidad": "NOCHE", "cantidad": 3, "precioUnitario": 24.00, "importe": 72.00 }
   ],
   "total": 387.00,
-  "pago": { "metodo": "EN_HOTEL", "estado": "PENDIENTE", "importe": 387.00, "pagado": 0.00, "pendiente": 387.00, "devuelto": 0.00 },
+  "pago": { "metodo": "EN_HOTEL", "estado": "PENDIENTE", "importe": 387.00, "pagado": 0.00, "pendiente": 387.00, "devuelto": 0.00, "enDevolucion": 0.00, "caducaEn": null },
   "cancelableHasta": "2027-06-27T15:00:00+02:00",
   "sePuedeCancelar": true,
   "creadaEn": "2026-12-08T11:00:00+01:00",
@@ -754,7 +757,7 @@ Respuesta `201 Created`, con la cabecera `Location: /api/v1/reservas/{localizado
 
 - `precioEspacio` es la suma de cada noche a la tarifa de su temporada (RF-16), o las horas de la sala por la tarifa por hora. Coincide con el `precioTotal` de la búsqueda de disponibilidad.
 - Los precios del espacio y de los suplementos quedan **congelados** en la reserva: cambiar después una tarifa no la altera (RF-27).
-- `pago`: `metodo`, `estado` e `importe` son los del pago pendiente si lo hay y, si no, los del último. `pagado` (sin lo devuelto), `pendiente` y `devuelto` suman todos los pagos de la reserva.
+- `pago`: `metodo`, `estado` e `importe` son los del pago pendiente si lo hay y, si no, los del último. `pagado` (sin lo devuelto), `pendiente` y `devuelto` suman todos los pagos de la reserva. `enDevolucion` es lo que se está devolviendo a la tarjeta y el TPVV aún no ha completado. `caducaEn` es el límite para pagar con tarjeta, solo en las reservas `PENDIENTE_PAGO`.
 - `cancelableHasta`: 48 horas antes de la entrada. Hasta entonces, el cliente puede cancelar desde la web (RF-22, CU-15).
 - El cliente recibe un **correo de confirmación** con el localizador y el desglose (RF-24). En local se ve en Mailpit (<http://localhost:8025>); en la API publicada no hay servidor de correo y se escribe en el log.
 
@@ -765,6 +768,30 @@ Respuesta `201 Created`, con la cabecera `Location: /api/v1/reservas/{localizado
 | `404` | No existe el tipo de habitación, la sala (o está desactivada) o algún suplemento |
 | `409` | El espacio ya no está libre: está reservado o bloqueado en esas fechas u horas |
 | `422` | Cuenta sin activar, fechas pasadas o salida no posterior a la entrada, más de 60 noches, franja no válida, más huéspedes que plazas o más asistentes que aforo (RF-20), suplemento no permitido o fechas sin temporada/tarifa |
+| `503` | Se pide `TARJETA_TPVV` y el pago con tarjeta no está disponible |
+
+### Pago con tarjeta (TPVV)
+
+El cobro lo hace el TPVV virtual de otro grupo de la asignatura, **Pasa la Pasta** (PLP, grupo G05; [su documentación](https://pasalapasta.spaincentral.cloudapp.azure.com/docs.html)). La API y la web **nunca piden ni guardan datos de tarjeta** (RF-23). Ese TPVV no tiene página de pago ni forma de obtener el identificador de una tarjeta real, así que se elige una tarjeta de prueba y la API genera el identificador.
+
+1. `GET /api/v1/pagos/tarjeta` (público) dice si se puede ofrecer: `{ "disponible": true, "simulado": false, "minutosParaPagar": 10 }`.
+2. `POST /api/v1/reservas` con `"metodoPago": "TARJETA_TPVV"` deja la reserva en `PENDIENTE_PAGO` y retiene el espacio **10 minutos**, hasta `pago.caducaEn` (RF-15). Todavía no se envía ningún correo.
+3. `POST /api/v1/reservas/{localizador}/pago` con `{ "tarjeta": "ACEPTADA" }` o `{ "tarjeta": "RECHAZADA" }` la cobra. Responde `200` con la reserva:
+   - **Aceptada**: reserva `CONFIRMADA`, pago `PAGADO` y correo de confirmación (RF-24).
+   - **Rechazada**: reserva todavía `PENDIENTE_PAGO` y pago `RECHAZADO`. Se puede repetir hasta que termine el plazo.
+
+| Código | Cuándo |
+|---|---|
+| `400` | Falta `tarjeta` o no es uno de los dos valores |
+| `404` | La reserva no existe o es de otro cliente |
+| `409` | Ha terminado el plazo o la reserva no está pendiente de un pago con tarjeta |
+| `503` | El TPVV no responde. Repetir la petición es seguro: **no se cobra dos veces** |
+
+- **Sin pagar a tiempo**: una tarea revisa cada minuto los plazos, cancela el pago y la reserva y libera el espacio. Con `POST …/cancelar` se puede abandonar antes, sin límite de 48 horas.
+- **Respuesta perdida**: cada intento lleva un número de factura propio (`IMP-2612-7KQ4ZP-1`, `-2`…), que el TPVV no deja repetir. Si se corta la conexión, la API pregunta por esa factura para saber si se cobró. Si el cobro llegó cuando la reserva ya estaba cancelada, se devuelve.
+- **Devoluciones** (RF-25): al cancelar o abaratar una reserva pagada con tarjeta, la API pide la devolución al TPVV y la acepta como comercio. Mientras no termina, el importe está en `enDevolucion` y no en `devuelto`, y el pago sigue `PAGADO`. Si el TPVV falla, se reintenta cada minuto.
+- **Recepción** no puede cobrar en el hotel una reserva `PENDIENTE_PAGO` (`409`).
+- **Configuración**: `HOTEL_TPVV_USUARIO` y `HOTEL_TPVV_PASSWORD` (ver el [README](../README.md#pago-con-tarjeta-tpvv)). Sin ellas, en local se usa un TPVV simulado y en la API publicada no se ofrece el pago con tarjeta.
 
 ### `GET /api/v1/reservas/{localizador}` — consultar una reserva
 
@@ -772,7 +799,7 @@ Devuelve la reserva con el mismo formato. El cliente solo ve las suyas: la de ot
 
 ### `POST /api/v1/reservas/{localizador}/cancelar` — cancelar
 
-Sin cuerpo. Pasa la reserva a `CANCELADA`, guarda `canceladaEn` y `modificadaEn` (RF-26) y libera el espacio. El pago pendiente queda `CANCELADO` y el ya cobrado pasa a `REEMBOLSADO` (RF-25): se devuelve lo que quedaba cobrado, sin contar lo ya devuelto por cambios de fechas. Se envía un correo al cliente.
+Sin cuerpo. Pasa la reserva a `CANCELADA`, guarda `canceladaEn` y `modificadaEn` (RF-26) y libera el espacio. El pago pendiente queda `CANCELADO` y el ya cobrado pasa a `REEMBOLSADO` (RF-25): se devuelve lo que quedaba cobrado, sin contar lo ya devuelto por cambios de fechas. Si se pagó con tarjeta, el pago pasa a `REEMBOLSADO` cuando el TPVV completa la devolución. Se envía un correo al cliente.
 
 - El **cliente** puede cancelar hasta 48 h antes de la entrada. Después responde `422` («llama a recepción»).
 - **Recepción y el webmaster** pueden cancelar siempre (CU-15).
@@ -802,7 +829,7 @@ Para el usuario de la sesión (cualquier rol). Todas las rutas requieren token y
 - El precio del espacio se recalcula con las tarifas vigentes. Los suplementos conservan su precio congelado y solo cambia su cantidad.
 - El pago se ajusta al total nuevo (RF-25):
   - Si lo cobrado no llega, queda pendiente solo lo que falta. Si ya estaba todo pagado, se crea un pago `EN_HOTEL` pendiente por la diferencia.
-  - Si lo cobrado supera el total nuevo, se devuelve lo que sobra por el mismo método, empezando por el cobro más reciente. El pago sigue `PAGADO` y lo devuelto se guarda aparte, con su fecha (tabla `devolucion`). En los pagos con tarjeta, por ahora solo se registra: la orden al TPVV llegará con su integración.
+  - Si lo cobrado supera el total nuevo, se devuelve lo que sobra por el mismo método, empezando por el cobro más reciente. El pago sigue `PAGADO` y lo devuelto se guarda aparte, con su fecha (tabla `devolucion`). En los pagos con tarjeta, la devolución se tramita en el TPVV ([Pago con tarjeta](#pago-con-tarjeta-tpvv)).
 - `diferencia` es el cambio de precio; `aDevolver`, lo que se devuelve (0 si no se había pagado), y `pendiente`, lo que queda por pagar.
 - Con `?simular=true` no se guarda nada: solo se devuelven los importes, para enseñarlos antes de confirmar.
 - Se envía un correo al cliente, con la devolución o lo pendiente de pago.
@@ -935,7 +962,7 @@ Todos los días y meses son los de Europe/Madrid. Cada informe incluye además e
   - Una habitación está bloqueada una noche si un bloqueo pisa cualquier momento entre las 15:00 y las 12:00 del día siguiente, igual que en la disponibilidad. Si se desbloquea antes de tiempo, el bloqueo cuenta solo hasta ese momento.
   - Solo ocupan las reservas `CONFIRMADA`; la noche del día de salida no cuenta.
   - Una habitación desactivada solo cuenta las noches en que estuvo ocupada.
-- **Ingresos**: lo cobrado en su fecha de pago menos lo devuelto en la fecha de la cancelación o del cambio de fechas. Un pago `REEMBOLSADO` suma cuando se cobró y resta cuando se devolvió; las devoluciones parciales restan en su propia fecha y no se cuentan otra vez al cancelar. `PENDIENTE`, `RECHAZADO` y `CANCELADO` no cuentan.
+- **Ingresos**: lo cobrado en su fecha de pago menos lo devuelto en la fecha de la cancelación o del cambio de fechas. Un pago `REEMBOLSADO` suma cuando se cobró y resta cuando se devolvió; las devoluciones parciales restan en su propia fecha y no se cuentan otra vez al cancelar. Lo que el TPVV aún no ha devuelto no resta. `PENDIENTE`, `RECHAZADO` y `CANCELADO` no cuentan.
 - **Salas**: reservas `CONFIRMADA` que se usan en el rango.
   - Cada sala ofrece 8 horas al día (las mismas que se cobran por el día completo, RF-17), menos las bloqueadas. Las horas que pasen de 8 en un día no suben el porcentaje.
   - Los `ingresos` son lo ya pagado de esas reservas, sea cual sea la fecha de pago, así que no tienen por qué coincidir con el informe de ingresos.
@@ -989,6 +1016,7 @@ Los porcentajes llevan un decimal. Para comparar con el periodo anterior en el p
 | RF-19 | No se admiten fechas pasadas ni una salida anterior o igual a la entrada |
 | RF-20 | Solo salas con aforo suficiente para los asistentes; reservar por encima del aforo → `422` |
 | RF-22 | La reserva devuelve el desglose (espacio y suplementos, IVA incluido) y `cancelableHasta` |
+| RF-15, RF-23 | Con tarjeta, el espacio se retiene 10 minutos; el cobro lo hace el TPVV y la API nunca recibe datos de tarjeta |
 | RF-24 | Localizador único (`IMP-AAMM-XXXXXX`) y correo de confirmación |
 | RF-25, CU-15 | Cancelar libera el espacio, anula o reembolsa el pago y avisa por correo; cambiar las fechas recomprueba la disponibilidad, muestra la diferencia de precio y devuelve lo cobrado de más o deja pendiente lo que falta. El cliente, solo hasta 48 h antes |
 | RF-05, CU-06 | Recepción busca al cliente por correo/teléfono y reutiliza su cuenta; si es nuevo la crea pendiente y envía enlace |
@@ -1011,7 +1039,7 @@ Los porcentajes llevan un decimal. Para comparar con el periodo anterior en el p
 | RNF-07 | Error de acceso genérico y respuestas neutras en registro, reenvío y recuperación, exista o no el correo |
 | RNF-09 | Errores con el campo y el motivo, en formato RFC 9457 |
 
-Quedan fuera de esta versión, en los siguientes bloques de la [planificación](Planificacion.md): pago con tarjeta (TPVV) y usuarios.
+Quedan fuera de esta versión, en los siguientes bloques de la [planificación](Planificacion.md): el mantenimiento de usuarios.
 
 ---
 

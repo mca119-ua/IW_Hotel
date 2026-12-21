@@ -59,6 +59,8 @@ import es.ua.iw.hotel.repositorio.SuplementoRepository;
 import es.ua.iw.hotel.repositorio.TemporadaPeriodoRepository;
 import es.ua.iw.hotel.repositorio.TipoHabitacionRepository;
 import es.ua.iw.hotel.repositorio.UsuarioRepository;
+import es.ua.iw.hotel.pagos.Tpvv;
+import es.ua.iw.hotel.pagos.TpvvException;
 import es.ua.iw.hotel.reservas.dto.ModificacionPeticion;
 import es.ua.iw.hotel.reservas.dto.ModificacionReserva;
 import es.ua.iw.hotel.reservas.dto.ReservaDto;
@@ -85,8 +87,10 @@ class ReservaServiceTest {
     private final OcupacionEspacios ocupacion = mock(OcupacionEspacios.class);
     private final ApplicationEventPublisher eventos = mock(ApplicationEventPublisher.class);
 
+    private final Tpvv tpvv = mock(Tpvv.class);
+
     private final ReservaService servicio = new ReservaService(reservas, usuarios, tipos, habitaciones, salas,
-            suplementos, periodos, datos, ocupacion, eventos, RELOJ);
+            suplementos, periodos, datos, ocupacion, eventos, tpvv, RELOJ);
 
     private final Usuario lucia = usuario(7L, EstadoUsuario.ACTIVO);
     private final TipoHabitacion doble = conId(new TipoHabitacion("Doble superior", "Con vistas"), 2L);
@@ -196,7 +200,7 @@ class ReservaServiceTest {
     @Test
     void elTipoDeHabitacionOElSuplementoInexistentesDevuelven404() {
         ReservaPeticion tipoInexistente = new ReservaPeticion(99L, null, LocalDate.of(2027, 6, 29),
-                LocalDate.of(2027, 7, 2), null, null, null, null, 2, null);
+                LocalDate.of(2027, 7, 2), null, null, null, null, 2, null, null);
         assertThatThrownBy(() -> servicio.crear(tipoInexistente, 7L)).isInstanceOf(RecursoNoEncontradoException.class);
 
         assertThatThrownBy(() -> servicio.crear(habitacion(LocalDate.of(2027, 6, 29), LocalDate.of(2027, 7, 2), 2, 99L), 7L))
@@ -540,13 +544,13 @@ class ReservaServiceTest {
     // ───────────── Datos de prueba ─────────────
 
     private static ReservaPeticion habitacion(LocalDate entrada, LocalDate salida, int personas, Long... suplementos) {
-        return new ReservaPeticion(2L, null, entrada, salida, null, null, null, null, personas, List.of(suplementos));
+        return new ReservaPeticion(2L, null, entrada, salida, null, null, null, null, personas, List.of(suplementos), null);
     }
 
     private static ReservaPeticion sala(LocalDate fecha, String inicio, String fin, boolean diaCompleto, int personas,
             Long... suplementos) {
         return new ReservaPeticion(null, 30L, null, null, fecha, inicio == null ? null : LocalTime.parse(inicio),
-                fin == null ? null : LocalTime.parse(fin), diaCompleto, personas, List.of(suplementos));
+                fin == null ? null : LocalTime.parse(fin), diaCompleto, personas, List.of(suplementos), null);
     }
 
     private Reserva reserva(Usuario cliente, Instant inicio) {

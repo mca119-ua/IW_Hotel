@@ -21,7 +21,7 @@ import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/v1/reservas")
-@Tag(name = "Reservas", description = "Reserva web de una habitación o una sala con pago en el hotel (CU-05). "
+@Tag(name = "Reservas", description = "Reserva web de una habitación o una sala, con pago en el hotel o con tarjeta (CU-05). "
         + "Requiere sesión con la cuenta activada (RF-03, RF-40). Precios con IVA incluido.")
 public class ReservaController {
 
@@ -35,15 +35,17 @@ public class ReservaController {
     @Operation(summary = "Reservar una habitación o una sala",
             description = "Vuelve a comprobar que el espacio está libre (sin bloqueos ni reservas que se solapen), "
                     + "calcula el precio con la tarifa de cada noche u hora y los suplementos, y deja la reserva "
-                    + "CONFIRMADA con el pago EN_HOTEL pendiente. En una habitación, la API asigna la habitación "
+                    + "CONFIRMADA con el pago EN_HOTEL pendiente. Con metodoPago TARJETA_TPVV queda PENDIENTE_PAGO y el "
+                    + "espacio se retiene 10 minutos para pagarla con POST /reservas/{localizador}/pago. En una habitación, la API asigna la habitación "
                     + "libre del tipo pedido. Envía al cliente un correo con el localizador (RF-24).")
-    @ApiResponse(responseCode = "201", description = "Reserva confirmada; la cabecera Location apunta a ella")
+    @ApiResponse(responseCode = "201", description = "Reserva confirmada o retenida para pagar; la cabecera Location apunta a ella")
     @ApiResponse(responseCode = "400", description = "Faltan datos o tienen un formato incorrecto")
     @ApiResponse(responseCode = "401", description = "Sin sesión")
     @ApiResponse(responseCode = "404", description = "No existe el tipo de habitación, la sala o algún suplemento")
     @ApiResponse(responseCode = "409", description = "El espacio ya no está libre en esas fechas u horas")
     @ApiResponse(responseCode = "422", description = "Incumple una regla: cuenta sin activar, fechas pasadas o no "
             + "válidas, más huéspedes que plazas o más asistentes que aforo, suplemento no permitido o sin tarifa")
+    @ApiResponse(responseCode = "503", description = "El pago con tarjeta no está disponible")
     public ResponseEntity<ReservaDto> crear(@Valid @RequestBody ReservaPeticion peticion,
             @Parameter(hidden = true) Authentication auth) {
         ReservaDto reserva = servicio.crear(peticion, usuario(auth));

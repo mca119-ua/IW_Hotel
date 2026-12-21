@@ -6,6 +6,7 @@ import java.util.List;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 
+import es.ua.iw.hotel.modelo.MetodoPago;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
@@ -16,7 +17,7 @@ import jakarta.validation.constraints.Size;
 @Schema(description = """
         Reserva de un único espacio (RF-14): un tipo de habitación (la habitación concreta se asigna al reservar) \
         o una sala. Para una habitación se indican entrada y salida; para una sala, la fecha y la franja de horas \
-        completas o el día completo. El pago es en el hotel.""")
+        completas o el día completo. Se paga en el hotel (por defecto) o con tarjeta.""")
 public record ReservaPeticion(
         @Schema(description = "Tipo de habitación que se reserva. Indica este o salaId, no los dos.", example = "2")
         Long tipoHabitacionId,
@@ -39,7 +40,15 @@ public record ReservaPeticion(
         @Schema(description = "Ids de los suplementos elegidos: como mucho un régimen en una habitación; en una sala, "
                 + "solo los servicios que ofrece (RF-41). La cantidad (noches, personas u horas) la calcula la API.",
                 example = "[2]")
-        @Size(max = 10) List<@NotNull Long> suplementos) {
+        @Size(max = 10) List<@NotNull Long> suplementos,
+        @Schema(description = "Forma de pago. Con TARJETA_TPVV el espacio queda retenido 10 minutos para pagar",
+                defaultValue = "EN_HOTEL")
+        MetodoPago metodoPago) {
+
+    @JsonIgnore
+    public boolean esConTarjeta() {
+        return metodoPago == MetodoPago.TARJETA_TPVV;
+    }
 
     @JsonIgnore
     public boolean esHabitacion() {

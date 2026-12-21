@@ -21,6 +21,7 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import es.ua.iw.hotel.pagos.TpvvException;
 import es.ua.iw.hotel.recepcion.BloqueoConflictoException;
 import es.ua.iw.hotel.seguridad.CredencialesInvalidasException;
 import es.ua.iw.hotel.seguridad.EnlacesAcceso;
@@ -71,6 +72,11 @@ public class ManejadorErrores extends ResponseEntityExceptionHandler {
     @ExceptionHandler(EsperaActivacionService.EsperaNoValidaException.class)
     ProblemDetail esperaNoValida(EsperaActivacionService.EsperaNoValidaException e) {
         return problema(HttpStatus.GONE, "Registro no válido", e.getMessage());
+    }
+
+    @ExceptionHandler(TpvvException.class)
+    ProblemDetail tpvv(TpvvException e) {
+        return problema(HttpStatus.SERVICE_UNAVAILABLE, "Pago con tarjeta no disponible", e.getMessage());
     }
 
     @ExceptionHandler(ImagenNoValidaException.class)
