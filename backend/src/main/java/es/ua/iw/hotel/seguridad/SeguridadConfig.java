@@ -42,6 +42,7 @@ import jakarta.servlet.http.HttpServletResponse;
  * <ul>
  * <li>Lectura del catalogo, disponibilidad y documentacion: publicas (RF-12).</li>
  * <li>Altas, cambios y bajas del catalogo: solo WEBMASTER (RF-08).</li>
+ * <li>Informes: solo WEBMASTER (RF-09).</li>
  * </ul>
  */
 @Configuration
@@ -67,6 +68,8 @@ public class SeguridadConfig {
                         // El formulario de contacto es publico; leer los mensajes, solo el webmaster (RF-30).
                         .requestMatchers(HttpMethod.POST, "/api/v1/contacto").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/contacto").hasRole(Roles.WEBMASTER)
+                        // Informes: solo el webmaster. Antes de la regla que deja publicos los GET (RF-09)
+                        .requestMatchers("/api/v1/informes", "/api/v1/informes/**").hasRole(Roles.WEBMASTER)
                         // Recepcion: reservas presenciales, bloqueos, panel del dia, clientes y cobros (RNF-02)
                         .requestMatchers("/api/v1/recepcion", "/api/v1/recepcion/**").hasRole(Roles.RECEPCION)
                         // Reservas: cualquier usuario con sesion (el webmaster y recepcion tambien son clientes, RNF-02)
@@ -154,7 +157,7 @@ public class SeguridadConfig {
         cors.setAllowedOriginPatterns(List.of("*"));
         cors.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
         cors.setAllowedHeaders(List.of("Authorization", "Content-Type"));
-        cors.setExposedHeaders(List.of("Location"));
+        cors.setExposedHeaders(List.of("Location", "Content-Disposition"));
         cors.setAllowCredentials(false);
         cors.setMaxAge(3600L);
         UrlBasedCorsConfigurationSource fuente = new UrlBasedCorsConfigurationSource();

@@ -15,6 +15,8 @@ info:
     email: mca119@alu.ua.es
   version: v1
 servers:
+- url: https://hotel-imperial-api.onrender.com
+  description: API publicada
 - url: http://localhost:8080
   description: Desarrollo local
 tags:
@@ -46,6 +48,10 @@ tags:
 - name: Fotos
   description: "Fotos de habitaciones, salas e instalaciones (O-1). Se suben como\
     \ fichero (JPEG, PNG o WebP, máximo 5 MB) y se sirven en /api/v1/fotos/{id}/imagen."
+- name: Informes
+  description: "Informes agregados del webmaster: reservas, ocupación, ingresos y\
+    \ uso de salas, por rango de fechas y sin datos personales (CU-12 a CU-14, RF-09,\
+    \ RF-38)."
 - name: Reservas
   description: "Reserva web de una habitación o una sala con pago en el hotel (CU-05).\
     \ Requiere sesión con la cuenta activada (RF-03, RF-40). Precios con IVA incluido."
@@ -3093,6 +3099,440 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
       security:
       - bearer: []
+  /api/v1/informes/{tipo}/export:
+    get:
+      tags:
+      - Informes
+      summary: Exportar un informe (CSV o PDF)
+      description: "Descarga el informe con los mismos filtros que su consulta (HU-25).\
+        \ El CSV va en UTF-8, separado por punto y coma y con coma decimal."
+      operationId: exportarInforme
+      parameters:
+      - name: tipo
+        in: path
+        description: Informe
+        required: true
+        schema:
+          type: string
+          enum:
+          - resumen
+          - reservas
+          - ocupacion
+          - ingresos
+          - salas
+      - name: formato
+        in: query
+        description: Formato del fichero
+        required: true
+        schema:
+          type: string
+          enum:
+          - csv
+          - pdf
+          pattern: (?i)csv|pdf
+      - name: desde
+        in: query
+        description: "Primer día del rango. Por defecto, el primero del mes de «hasta»\
+          \ o del mes en curso"
+        required: false
+        schema:
+          type: string
+          format: date
+        example: 2026-11-01
+      - name: hasta
+        in: query
+        description: "Último día del rango, incluido. Por defecto, el último del mes\
+          \ de «desde» o del mes en curso"
+        required: false
+        schema:
+          type: string
+          format: date
+        example: 2026-11-30
+      - name: agrupacion
+        in: query
+        description: "Detalle de la evolución (porPeriodo): por día o por mes. Sin\
+          \ efecto en resumen e ingresos"
+        required: false
+        schema:
+          type: string
+          default: DIA
+          enum:
+          - DIA
+          - MES
+      responses:
+        "200":
+          description: Fichero con el informe
+          content:
+            text/csv:
+              schema:
+                type: string
+            application/pdf:
+              schema:
+                type: string
+                format: binary
+        "404":
+          description: No existe ese informe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Algún parámetro no tiene el formato correcto
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: «desde» es posterior a «hasta» o el rango supera 366 días
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/informes/salas:
+    get:
+      tags:
+      - Informes
+      summary: Informe de uso de salas
+      description: "Horas reservadas, ocupación e ingresos por sala y por día o mes\
+        \ (CU-14)."
+      operationId: informeSalas
+      parameters:
+      - name: desde
+        in: query
+        description: "Primer día del rango. Por defecto, el primero del mes de «hasta»\
+          \ o del mes en curso"
+        required: false
+        schema:
+          type: string
+          format: date
+        example: 2026-11-01
+      - name: hasta
+        in: query
+        description: "Último día del rango, incluido. Por defecto, el último del mes\
+          \ de «desde» o del mes en curso"
+        required: false
+        schema:
+          type: string
+          format: date
+        example: 2026-11-30
+      - name: agrupacion
+        in: query
+        description: "Detalle de la evolución (porPeriodo): por día o por mes"
+        required: false
+        schema:
+          type: string
+          default: DIA
+          enum:
+          - DIA
+          - MES
+      responses:
+        "400":
+          description: Algún parámetro no tiene el formato correcto
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: «desde» es posterior a «hasta» o el rango supera 366 días
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: Uso de las salas
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/InformeSalas"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/informes/resumen:
+    get:
+      tags:
+      - Informes
+      summary: Resumen del panel del webmaster
+      description: "Ingresos, ocupación, número de reservas y uso de salas del rango\
+        \ (RF-13)."
+      operationId: informeResumen
+      parameters:
+      - name: desde
+        in: query
+        description: "Primer día del rango. Por defecto, el primero del mes de «hasta»\
+          \ o del mes en curso"
+        required: false
+        schema:
+          type: string
+          format: date
+        example: 2026-11-01
+      - name: hasta
+        in: query
+        description: "Último día del rango, incluido. Por defecto, el último del mes\
+          \ de «desde» o del mes en curso"
+        required: false
+        schema:
+          type: string
+          format: date
+        example: 2026-11-30
+      responses:
+        "400":
+          description: Algún parámetro no tiene el formato correcto
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: «desde» es posterior a «hasta» o el rango supera 366 días
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: Indicadores del rango
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/InformeResumen"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/informes/reservas:
+    get:
+      tags:
+      - Informes
+      summary: Informe de reservas
+      description: "Reservas hechas en el rango por estado, origen, tipo de espacio\
+        \ y día o mes (CU-12)."
+      operationId: informeReservas
+      parameters:
+      - name: desde
+        in: query
+        description: "Primer día del rango. Por defecto, el primero del mes de «hasta»\
+          \ o del mes en curso"
+        required: false
+        schema:
+          type: string
+          format: date
+        example: 2026-11-01
+      - name: hasta
+        in: query
+        description: "Último día del rango, incluido. Por defecto, el último del mes\
+          \ de «desde» o del mes en curso"
+        required: false
+        schema:
+          type: string
+          format: date
+        example: 2026-11-30
+      - name: agrupacion
+        in: query
+        description: "Detalle de la evolución (porPeriodo): por día o por mes"
+        required: false
+        schema:
+          type: string
+          default: DIA
+          enum:
+          - DIA
+          - MES
+      responses:
+        "400":
+          description: Algún parámetro no tiene el formato correcto
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: «desde» es posterior a «hasta» o el rango supera 366 días
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: Reservas agregadas
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/InformeReservas"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/informes/ocupacion:
+    get:
+      tags:
+      - Informes
+      summary: Informe de ocupación
+      description: "Noches ocupadas sobre disponibles, por día o mes, tipo de habitació\
+        n y planta. Las habitaciones bloqueadas se descuentan del total (CU-13, RF-38)."
+      operationId: informeOcupacion
+      parameters:
+      - name: desde
+        in: query
+        description: "Primer día del rango. Por defecto, el primero del mes de «hasta»\
+          \ o del mes en curso"
+        required: false
+        schema:
+          type: string
+          format: date
+        example: 2026-11-01
+      - name: hasta
+        in: query
+        description: "Último día del rango, incluido. Por defecto, el último del mes\
+          \ de «desde» o del mes en curso"
+        required: false
+        schema:
+          type: string
+          format: date
+        example: 2026-11-30
+      - name: agrupacion
+        in: query
+        description: "Detalle de la evolución (porPeriodo): por día o por mes"
+        required: false
+        schema:
+          type: string
+          default: DIA
+          enum:
+          - DIA
+          - MES
+      responses:
+        "400":
+          description: Algún parámetro no tiene el formato correcto
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: «desde» es posterior a «hasta» o el rango supera 366 días
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: Ocupación de las habitaciones
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/InformeOcupacion"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/informes/ingresos:
+    get:
+      tags:
+      - Informes
+      summary: Informe de ingresos
+      description: "Cobrado, devuelto y neto por mes y por método de pago, comparado\
+        \ con las mismas fechas del año anterior (CU-14). No cuenta los pagos pendientes,\
+        \ rechazados ni cancelados."
+      operationId: informeIngresos
+      parameters:
+      - name: desde
+        in: query
+        description: "Primer día del rango. Por defecto, el primero del mes de «hasta»\
+          \ o del mes en curso"
+        required: false
+        schema:
+          type: string
+          format: date
+        example: 2026-01-01
+      - name: hasta
+        in: query
+        description: "Último día del rango, incluido. Por defecto, el último del mes\
+          \ de «desde» o del mes en curso"
+        required: false
+        schema:
+          type: string
+          format: date
+        example: 2026-12-31
+      responses:
+        "400":
+          description: Algún parámetro no tiene el formato correcto
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: «desde» es posterior a «hasta» o el rango supera 366 días
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "200":
+          description: Ingresos por mes y método
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/InformeIngresos"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
   /api/v1/fotos/{id}/imagen:
     get:
       tags:
@@ -5017,6 +5457,331 @@ components:
           description: "Canceladas, de la entrada más reciente a la más antigua"
           items:
             $ref: "#/components/schemas/ReservaDto"
+    InformeSalas:
+      type: object
+      description: "Uso de las salas de conferencias: horas, ocupación e ingresos\
+        \ (CU-14)."
+      properties:
+        desde:
+          type: string
+          format: date
+        hasta:
+          type: string
+          format: date
+        explicacion:
+          type: string
+          description: Qué se cuenta y cómo
+        total:
+          $ref: "#/components/schemas/LineaSala"
+        porSala:
+          type: array
+          items:
+            $ref: "#/components/schemas/LineaSala"
+        porPeriodo:
+          type: array
+          items:
+            $ref: "#/components/schemas/LineaSala"
+    LineaSala:
+      type: object
+      description: "Uso de una sala, o de todas en un día, un mes o el rango completo"
+      properties:
+        nombre:
+          type: string
+          example: Sala Poniente
+        reservas:
+          type: integer
+          format: int64
+          example: 18
+        horasReservadas:
+          type: number
+          example: 96.0
+        horasDisponibles:
+          type: number
+          description: "Jornada de 8 horas por sala y día, menos las horas bloqueadas"
+          example: 240.0
+        ocupacion:
+          type: number
+          description: "Uso de la jornada disponible, en %"
+          example: 40.0
+        ingresos:
+          type: number
+          description: Lo ya pagado de esas reservas
+          example: 5760.0
+    InformeResumen:
+      type: object
+      description: Indicadores del panel del webmaster (RF-13). Coinciden con los
+        totales de los otros informes.
+      properties:
+        desde:
+          type: string
+          format: date
+        hasta:
+          type: string
+          format: date
+        ingresos:
+          type: number
+          description: "Ingresos netos: cobrado menos devuelto"
+          example: 48250.0
+        ocupacion:
+          type: number
+          description: "Ocupación media de las habitaciones, en %"
+          example: 74.0
+        nochesOcupadas:
+          type: integer
+          format: int64
+          example: 888
+        nochesDisponibles:
+          type: integer
+          format: int64
+          description: Sin contar las bloqueadas
+          example: 1200
+        reservas:
+          type: integer
+          format: int64
+          description: "Reservas hechas en el rango, incluidas las canceladas"
+          example: 312
+        reservasCanceladas:
+          type: integer
+          format: int64
+          example: 28
+        usoSalas:
+          type: number
+          description: "Uso de las salas, en %"
+          example: 29.0
+        horasSalas:
+          type: number
+          description: Horas de sala reservadas
+          example: 209.0
+    DesgloseReservas:
+      type: object
+      properties:
+        nombre:
+          type: string
+          description: "Estado, origen o tipo de espacio"
+          example: WEB
+        total:
+          type: integer
+          format: int64
+          example: 218
+        porcentaje:
+          type: number
+          description: "Sobre el total de reservas, en %"
+          example: 69.9
+    InformeReservas:
+      type: object
+      description: "Reservas hechas en el rango, agregadas (CU-12). Sin datos personales."
+      properties:
+        desde:
+          type: string
+          format: date
+        hasta:
+          type: string
+          format: date
+        explicacion:
+          type: string
+          description: Qué se cuenta y cómo
+        total:
+          type: integer
+          format: int64
+          description: "Reservas hechas, incluidas las canceladas"
+          example: 312
+        porEstado:
+          type: array
+          items:
+            $ref: "#/components/schemas/DesgloseReservas"
+        porOrigen:
+          type: array
+          items:
+            $ref: "#/components/schemas/DesgloseReservas"
+        porTipoEspacio:
+          type: array
+          items:
+            $ref: "#/components/schemas/DesgloseReservas"
+        porPeriodo:
+          type: array
+          description: "Un elemento por cada día o mes del rango, aunque no tenga\
+            \ reservas"
+          items:
+            $ref: "#/components/schemas/ReservasPeriodo"
+    ReservasPeriodo:
+      type: object
+      properties:
+        periodo:
+          type: string
+          description: Día (AAAA-MM-DD) o mes (AAAA-MM)
+          example: 2026-11-14
+        total:
+          type: integer
+          format: int64
+          example: 12
+        web:
+          type: integer
+          format: int64
+          example: 8
+        recepcion:
+          type: integer
+          format: int64
+          example: 4
+        habitaciones:
+          type: integer
+          format: int64
+          example: 11
+        salas:
+          type: integer
+          format: int64
+          example: 1
+        canceladas:
+          type: integer
+          format: int64
+          example: 1
+    InformeOcupacion:
+      type: object
+      description: "Ocupación de las habitaciones por noches, sin contar las bloqueadas\
+        \ (CU-13, RF-38)."
+      properties:
+        desde:
+          type: string
+          format: date
+        hasta:
+          type: string
+          format: date
+        explicacion:
+          type: string
+          description: Qué se cuenta y cómo se descuentan las habitaciones bloqueadas
+        total:
+          $ref: "#/components/schemas/LineaOcupacion"
+        diaMaximo:
+          $ref: "#/components/schemas/LineaOcupacion"
+          description: Noche con más ocupación del rango; null si no hubo ninguna
+            habitación ocupada
+        porPeriodo:
+          type: array
+          items:
+            $ref: "#/components/schemas/LineaOcupacion"
+        porTipo:
+          type: array
+          items:
+            $ref: "#/components/schemas/LineaOcupacion"
+        porPlanta:
+          type: array
+          items:
+            $ref: "#/components/schemas/LineaOcupacion"
+    LineaOcupacion:
+      type: object
+      description: "Ocupación de un día, un mes, un tipo de habitación, una planta\
+        \ o el total"
+      properties:
+        nombre:
+          type: string
+          example: 2026-11-14
+        nochesTotales:
+          type: integer
+          format: int64
+          description: Habitaciones × noches
+          example: 40
+        nochesBloqueadas:
+          type: integer
+          format: int64
+          example: 2
+        nochesDisponibles:
+          type: integer
+          format: int64
+          description: Totales menos bloqueadas
+          example: 38
+        nochesOcupadas:
+          type: integer
+          format: int64
+          example: 29
+        ocupacion:
+          type: number
+          description: "Ocupadas / disponibles, en %"
+          example: 76.3
+    InformeIngresos:
+      type: object
+      description: "Ingresos por mes y por método de pago, comparados con el año anterior\
+        \ (CU-14)."
+      properties:
+        desde:
+          type: string
+          format: date
+        hasta:
+          type: string
+          format: date
+        explicacion:
+          type: string
+          description: Qué se cuenta y cómo
+        cobrado:
+          type: number
+          example: 49000.0
+        devuelto:
+          type: number
+          example: 750.0
+        neto:
+          type: number
+          description: Cobrado menos devuelto
+          example: 48250.0
+        netoAnioAnterior:
+          type: number
+          description: Neto en las mismas fechas del año anterior
+          example: 44250.0
+        variacion:
+          type: number
+          description: "Variación del neto respecto al año anterior, en %; null si\
+            \ aquel no fue positivo"
+          example: 9.0
+        porMes:
+          type: array
+          description: "Un elemento por cada mes del rango, aunque no tenga ingresos"
+          items:
+            $ref: "#/components/schemas/IngresosMes"
+        porMetodo:
+          type: array
+          items:
+            $ref: "#/components/schemas/IngresosMetodo"
+    IngresosMes:
+      type: object
+      properties:
+        mes:
+          type: string
+          example: 2026-11
+        cobrado:
+          type: number
+          example: 49000.0
+        devuelto:
+          type: number
+          example: 750.0
+        neto:
+          type: number
+          example: 48250.0
+        netoEnHotel:
+          type: number
+          description: Parte del neto pagada en el hotel
+          example: 12250.0
+        netoTarjeta:
+          type: number
+          description: Parte del neto pagada con tarjeta
+          example: 36000.0
+        netoAnioAnterior:
+          type: number
+          description: Neto del mismo mes del año anterior
+          example: 44250.0
+    IngresosMetodo:
+      type: object
+      properties:
+        metodo:
+          type: string
+          enum:
+          - TARJETA_TPVV
+          - EN_HOTEL
+        cobrado:
+          type: number
+          example: 36750.0
+        devuelto:
+          type: number
+          example: 750.0
+        neto:
+          type: number
+          example: 36000.0
     DisponibilidadSalas:
       type: object
       description: "Resultado de la búsqueda de salas libres, ordenado por precio."
