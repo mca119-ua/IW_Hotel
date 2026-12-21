@@ -312,6 +312,56 @@ describe('Disponibilidad', () => {
     expect(url).toContain('horaInicio=09:00');
   });
 
+  it('desde la página de salas: pide la fecha y conserva la sala, los asistentes y el equipamiento', async () => {
+    const OTRA: Sala = { ...SALA, id: 44, nombre: 'Sala Mirador' };
+    const catalogo = crearCatalogo({
+      salas: vi.fn(() => of([SALA, OTRA])),
+      // La otra es más barata: aun así, la elegida va la primera
+      disponibilidadSalas: vi.fn((busqueda: BusquedaSalas) =>
+        of({
+          ...datosSalas(busqueda),
+          resultados: [{ ...OPCION_SALA, sala: OTRA, precioTotal: 80 }, OPCION_SALA],
+        }),
+      ),
+    });
+    const { harness, html } = await abrir(
+      '/disponibilidad?tipo=sala&salaId=43&asistentes=50&equipamiento=Pizarra',
+      catalogo,
+    );
+    expect(catalogo.disponibilidadSalas).not.toHaveBeenCalled();
+    expect(html.querySelector('h1')?.textContent).toContain('Reservar Sala Poniente');
+    expect(html.textContent).toContain('Equipamiento exigido: Pizarra');
+    expect(html.querySelector<HTMLInputElement>('#asistentes')!.value).toBe('50');
+
+    const fecha = html.querySelector<HTMLInputElement>('#fecha')!;
+    fecha.value = FECHA_SALA;
+    fecha.dispatchEvent(new Event('input'));
+    html.querySelector('form')!.dispatchEvent(new Event('submit'));
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    expect(catalogo.disponibilidadSalas).toHaveBeenLastCalledWith(
+      expect.objectContaining({ fecha: FECHA_SALA, asistentes: 50, equipamiento: ['Pizarra'] }),
+    );
+    const primera = html.querySelector('.resultado')!;
+    expect(primera.textContent).toContain('Sala Poniente');
+    expect(primera.textContent).toContain('La sala que has elegido');
+    expect(primera.querySelector('a.boton')?.getAttribute('href')).toContain('salaId=43');
+  });
+
+  it('avisa si la sala elegida no está libre y ofrece las demás', async () => {
+    const catalogo = crearCatalogo({
+      salas: vi.fn(() => of([SALA, { ...SALA, id: 44, nombre: 'Sala Mirador' }])),
+    });
+    const { html } = await abrir(
+      `/disponibilidad?tipo=sala&salaId=44&fecha=${FECHA_SALA}&diaCompleto=true&asistentes=30`,
+      catalogo,
+    );
+
+    expect(html.querySelector('.aviso-sala')?.textContent).toContain('Sala Mirador');
+    expect(html.querySelector('.resultado')?.textContent).toContain('Sala Poniente');
+  });
+
   it('abre el buscador con la búsqueda actual al editar', async () => {
     const { harness, html } = await abrir(
       `/disponibilidad?tipo=habitacion&entrada=${ENTRADA}&salida=${SALIDA}&huespedes=2`,

@@ -98,6 +98,15 @@
   color: #7a1c16;
 }
 
+.aviso-sala {
+  margin: 0 0 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid #9bb4d3;
+  border-radius: 8px;
+  background: #e8eff8;
+  color: #1f3a5f;
+}
+
 .actualizando {
   margin: 0 0 0.75rem;
   color: var(--color-gris);
@@ -264,6 +273,10 @@
 
   & + & {
     margin-top: 1rem;
+  }
+
+  &.elegida {
+    border: 2px solid var(--color-dorado);
   }
 
   img {

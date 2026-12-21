@@ -7,6 +7,9 @@ import { routes } from './app.routes';
 
 describe('App', () => {
   beforeEach(async () => {
+    // Otros ficheros de prueba comparten el almacenamiento y pueden dejar una sesión iniciada
+    localStorage.clear();
+    sessionStorage.clear();
     await TestBed.configureTestingModule({
       imports: [App],
       providers: [provideRouter(routes, withComponentInputBinding()), provideHttpClient()],

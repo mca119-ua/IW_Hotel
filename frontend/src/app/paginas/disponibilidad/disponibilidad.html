@@ -206,8 +206,20 @@
             <p class="actualizando" role="status">Actualizando resultados…</p>
           }
 
+          @if (elegidaNoLibre(); as sala) {
+            <p class="aviso-sala" role="status">
+              <strong>{{ sala.nombre }}</strong> no está disponible con esta búsqueda (fecha,
+              horario, asistentes y equipamiento). Prueba otra franja con «Editar búsqueda»
+              {{
+                salasOrdenadas().length > 0
+                  ? 'o elige una de estas salas.'
+                  : 'o cambia los filtros.'
+              }}
+            </p>
+          }
+
           @for (opcion of salasOrdenadas(); track opcion.sala.id) {
-            <article class="resultado">
+            <article class="resultado" [class.elegida]="esElegida(opcion)">
               <img
                 [src]="urlFoto(opcion.sala.fotos[0]?.url)"
                 [alt]="opcion.sala.nombre"
@@ -215,6 +227,9 @@
               />
 
               <div class="resultado-cuerpo">
+                @if (esElegida(opcion)) {
+                  <p class="etiqueta">La sala que has elegido</p>
+                }
                 <h2>{{ opcion.sala.nombre }}</h2>
                 <p class="caracteristicas">
                   {{ opcion.sala.aforo }} personas · {{ opcion.sala.superficieM2 }} m² ·
@@ -261,12 +276,24 @@
   } @else {
     <header class="intro">
       <p class="etiqueta">Reserva</p>
-      <h1>Buscar disponibilidad</h1>
-      <p>
-        Elige las fechas de tu estancia o la franja de tu reunión y te mostramos lo que está libre.
-      </p>
+      @if (salaElegida(); as sala) {
+        <h1>Reservar {{ sala.nombre }}</h1>
+        <p>
+          Elige la fecha, el horario y los asistentes para comprobar si está libre (aforo hasta
+          {{ sala.aforo }} personas).
+        </p>
+      } @else {
+        <h1>Buscar disponibilidad</h1>
+        <p>
+          Elige las fechas de tu estancia o la franja de tu reunión y te mostramos lo que está
+          libre.
+        </p>
+      }
+      @if (equipamiento().length > 0) {
+        <p>Equipamiento exigido: {{ equipamiento().join(', ') }}.</p>
+      }
     </header>
 
-    <app-buscador-disponibilidad (buscar)="buscar($event)" />
+    <app-buscador-disponibilidad [inicial]="sinFecha()" (buscar)="buscar($event)" />
   }
 </div>

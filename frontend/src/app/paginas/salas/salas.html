@@ -65,18 +65,14 @@
               Día completo (8 h): <strong>{{ euros(precioDiaCompleto(sala)) }}</strong>
             </p>
 
-            @if (auth.usuario()) {
-              <button
-                type="button"
-                class="boton reservar"
-                disabled
-                title="La reserva de salas llegará próximamente"
-              >
-                Próximamente
-              </button>
-            } @else {
-              <a class="boton reservar" routerLink="/iniciar-sesion">Reservar sala</a>
-            }
+            <a
+              class="boton reservar"
+              routerLink="/disponibilidad"
+              [queryParams]="busquedaDe(sala)"
+              [attr.aria-label]="'Reservar sala: ' + sala.nombre"
+            >
+              Reservar sala
+            </a>
           </app-tarjeta-espacio>
         }
       </div>
