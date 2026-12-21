@@ -28,6 +28,8 @@ public interface ReservaRepository extends JpaRepository<Reserva, Long> {
 
     boolean existsByClienteId(Long clienteId);
 
+    boolean existsByCreadaPorId(Long usuarioId);
+
     List<Reserva> findByClienteIdOrderByInicioDesc(Long clienteId);
 
     /** Reservas no canceladas que aun no han terminado: impiden eliminar la cuenta (RF-34). */

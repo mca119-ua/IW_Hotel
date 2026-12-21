@@ -1,6 +1,6 @@
 # API REST del Hotel Imperial — Grupo 4
 
-API del sitio web del Hotel Imperial (Ingeniería Web). Expone el catálogo del hotel (habitaciones, salas, tarifas, temporadas, suplementos, instalaciones y fotos), la búsqueda de disponibilidad con precio, la reserva web con pago en el hotel o con tarjeta, el área de cliente (sus reservas y su perfil) y el mantenimiento del catálogo por el webmaster.
+API del sitio web del Hotel Imperial (Ingeniería Web). Expone el catálogo del hotel (habitaciones, salas, tarifas, temporadas, suplementos, instalaciones y fotos), la búsqueda de disponibilidad con precio, la reserva web con pago en el hotel o con tarjeta, el área de cliente (sus reservas y su perfil) y el mantenimiento del catálogo y de los usuarios por el webmaster.
 
 > Esta es la referencia **completa**, para el equipo. Para otros grupos que quieran usar la API está la [guía de interoperación](API-interoperacion.md), con solo las consultas públicas.
 
@@ -28,6 +28,7 @@ API del sitio web del Hotel Imperial (Ingeniería Web). Expone el catálogo del 
 9. [Reservas](#9-reservas)
 10. [Área de cliente](#10-área-de-cliente)
     - [10c. Informes del webmaster](#10c-informes-del-webmaster)
+    - [10d. Usuarios](#10d-usuarios)
 11. [Reglas de negocio que aplica la API](#11-reglas-de-negocio-que-aplica-la-api)
 12. [Mantener esta documentación](#12-mantener-esta-documentación)
 
@@ -233,6 +234,7 @@ Cada rol incluye los permisos de los anteriores (RNF-02): `CLIENTE` < `RECEPCION
 | Ver habitaciones/salas desactivadas e instalaciones ocultas | — | — | ✔ | ✔ |
 | Crear, modificar y borrar | — | — | — | ✔ |
 | Ver y exportar los informes | — | — | — | ✔ |
+| Mantener las cuentas de usuario | — | — | — | ✔ |
 
 Sin token, una petición protegida devuelve `401`; con un token de un rol insuficiente, `403`. Si se envía un token caducado o manipulado, la API responde `401` aunque el endpoint sea público.
 
@@ -343,6 +345,10 @@ Los errores de validación (`400`) añaden `errores`, con el campo y el motivo d
 | `DELETE` | `/recepcion/bloqueos/{id}` | RECEPCION | Desbloquear un espacio |
 | `GET` | `/informes/resumen` · `/reservas` · `/ocupacion` · `/ingresos` · `/salas` | 🔒 | Informes agregados por rango de fechas |
 | `GET` | `/informes/{tipo}/export` | 🔒 | Exportar un informe en CSV o PDF |
+| `GET` | `/usuarios` · `/usuarios/{id}` | 🔒 | Listar (con filtros) / obtener usuarios |
+| `POST` · `PUT` · `DELETE` | `/usuarios` · `/usuarios/{id}` | 🔒 | Crear / modificar / borrar (solo sin reservas ni bloqueos) |
+| `PATCH` | `/usuarios/{id}/estado` | 🔒 | Activar o desactivar una cuenta |
+| `POST` | `/usuarios/{id}/enlace` | 🔒 | Enviar el enlace de activación o de cambio de contraseña |
 
 Todas las rutas cuelgan de `/api/v1`. El detalle de cada campo y respuesta está en la [especificación OpenAPI](api/openapi.yaml).
 
@@ -1000,6 +1006,67 @@ Los porcentajes llevan un decimal. Para comparar con el periodo anterior en el p
 
 ---
 
+## 10d. Usuarios
+
+Mantenimiento de las cuentas (CU-11, RF-08, RF-28). Solo con token de **`WEBMASTER`**: sin token → `401`; con otro rol → `403`. Ninguna respuesta incluye contraseñas, sus hashes ni los enlaces enviados.
+
+| Método | Ruta | Qué hace | Respuesta |
+|---|---|---|---|
+| `GET` | `/usuarios` | Lista por apellidos y nombre | `200` |
+| `GET` | `/usuarios/{id}` | Un usuario | `200` · `404` |
+| `POST` | `/usuarios` | Da de alta personal o clientes y envía el enlace de activación (24 h) | `201` con `Location` · `409` si el correo ya existe |
+| `PUT` | `/usuarios/{id}` | Cambia los datos y el rol | `200` · `404` · `409` · `422` |
+| `PATCH` | `/usuarios/{id}/estado` | Activa o desactiva | `200` · `404` · `409` · `422` |
+| `POST` | `/usuarios/{id}/enlace` | Envía un enlace nuevo; el anterior deja de valer | `202` · `404` · `422` |
+| `DELETE` | `/usuarios/{id}` | Borra la cuenta, si nunca ha tenido reservas ni bloqueos | `204` · `404` · `409` |
+
+**Filtros** del listado, opcionales y combinables: `rol` (`CLIENTE`, `RECEPCION`, `WEBMASTER`), `estado` (`ACTIVO`, `PENDIENTE_ACTIVACION`, `DESACTIVADO`) y `buscar` (palabras del nombre, los apellidos o el correo, sin distinguir mayúsculas ni tildes). Un rol o estado que no existe → `400`.
+
+### Crear y modificar
+
+```http
+POST /api/v1/usuarios
+Authorization: Bearer eyJhbGciOiJIUzI1NiJ9...
+Content-Type: application/json
+
+{ "nombre": "Nuria", "apellidos": "Campos Vera", "email": "nuria.campos@hotelimperial.example",
+  "telefono": "+34 612 345 678", "rol": "RECEPCION" }
+```
+
+```json
+{
+  "id": 12, "nombre": "Nuria", "apellidos": "Campos Vera",
+  "email": "nuria.campos@hotelimperial.example", "telefono": "+34 612 345 678",
+  "fechaNacimiento": null, "nacionalidad": null, "paisResidencia": null, "codigoPostal": null, "ciudad": null,
+  "rol": "RECEPCION", "estado": "PENDIENTE_ACTIVACION", "emailConfirmado": false, "eliminado": false,
+  "creadoEn": "2026-12-21T21:30:00Z"
+}
+```
+
+- `nombre`, `apellidos`, `email` y `rol` son obligatorios. `telefono`, `fechaNacimiento`, `nacionalidad`, `paisResidencia`, `codigoPostal` y `ciudad` son opcionales: en el `PUT`, si se omiten **no cambian**, y un texto vacío (`""`) borra el dato.
+- **Cambiar el rol** cierra las sesiones del usuario: el rol va en el token, así que tiene que volver a entrar.
+- **Cambiar el correo** lo deja sin confirmar y anula los enlaces enviados al anterior. Si la cuenta estaba pendiente de activar, se envía el enlace al correo nuevo.
+
+### Activar y desactivar
+
+El cuerpo es `{"estado": "DESACTIVADO"}` o `{"estado": "ACTIVO"}`; otro valor → `400` o `422`.
+
+- **Desactivar** cierra sus sesiones, anula sus enlaces e impide iniciar sesión. Sus datos y reservas se conservan.
+- **Activar** una cuenta desactivada le devuelve el acceso con su contraseña. Si nunca llegó a elegirla, queda en `PENDIENTE_ACTIVACION` y hay que enviarle el enlace.
+- Una cuenta `PENDIENTE_ACTIVACION` no se activa a mano (`422`): se activa al elegir la contraseña con el enlace.
+
+### Enlace
+
+Según el estado, `POST /usuarios/{id}/enlace` envía el de activación (24 h) o el de cambio de contraseña (15 min). A una cuenta desactivada no se le envía (`422`).
+
+### Límites
+
+- Un webmaster no puede desactivarse, borrarse ni quitarse el rol a sí mismo (`409`), y siempre tiene que quedar otro webmaster activo (`409`).
+- Las cuentas que eliminó su propio titular (RF-34) aparecen con `eliminado: true`: ya no tienen datos personales y no se pueden modificar ni activar (`422`).
+- En la API publicada, la cuenta configurada en `HOTEL_WEBMASTER_EMAIL` vuelve a quedar activa y con rol de webmaster cada vez que arranca.
+
+---
+
 ## 11. Reglas de negocio que aplica la API
 
 | Requisito | Cómo lo aplica la API |
@@ -1026,7 +1093,7 @@ Los porcentajes llevan un decimal. Para comparar con el periodo anterior en el p
 | RF-21, RNF-08 | El registro exige todos los datos personales y aceptar la política de privacidad; crea la cuenta en `PENDIENTE_ACTIVACION` |
 | RF-39, RF-42 | Tras registrarse durante una reserva, la web detecta la activación e inicia la sesión con el identificador del registro |
 | RF-27 | Cambiar tarifas o suplementos no altera las reservas hechas: sus precios quedan congelados |
-| RF-28 | Una habitación o sala con reservas o bloqueos se desactiva en vez de borrarse |
+| RF-28 | Una habitación o sala con reservas o bloqueos se desactiva en vez de borrarse; un usuario con ellos no se borra (`409`) y hay que desactivarlo |
 | RF-31, RF-32 | El cliente edita su perfil y las ofertas, cambia la contraseña por enlace y cierra sus sesiones |
 | RF-33, RF-34 | Descarga de sus datos en JSON; eliminar la cuenta solo sin reservas pendientes, conservando las pasadas sin nombre |
 | RF-35, CU-16 | Mis reservas por estado, búsqueda por localizador, justificante PDF y evento `.ics` |
@@ -1038,8 +1105,6 @@ Los porcentajes llevan un decimal. Para comparar con el periodo anterior en el p
 | RNF-02 | WEBMASTER > RECEPCION > CLIENTE: cada rol tiene los permisos de los inferiores |
 | RNF-07 | Error de acceso genérico y respuestas neutras en registro, reenvío y recuperación, exista o no el correo |
 | RNF-09 | Errores con el campo y el motivo, en formato RFC 9457 |
-
-Quedan fuera de esta versión, en los siguientes bloques de la [planificación](Planificacion.md): el mantenimiento de usuarios.
 
 ---
 
