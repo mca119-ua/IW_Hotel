@@ -1,10 +1,13 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ProblemaApi } from '../catalogo/catalogo.modelos';
+import { euros } from '../catalogo/formato';
 import {
   EstadoPago,
   EstadoReserva,
   MetodoPago,
   OrigenReserva,
+  PagoReserva,
+  ResultadoModificacion,
   UnidadSuplemento,
 } from './reservas.modelos';
 
@@ -58,6 +61,29 @@ export function estadoPagoTexto(estado: EstadoPago): string {
 
 export function metodoPagoTexto(metodo: MetodoPago): string {
   return METODOS[metodo];
+}
+
+/** Forma de pago, estado y lo ya pagado, pendiente o devuelto, si lo hay. */
+export function pagoReservaTexto(pago: PagoReserva): string {
+  const partes = [metodoPagoTexto(pago.metodo), estadoPagoTexto(pago.estado)];
+  if (pago.pagado > 0) {
+    partes.push(`pagado ${euros(pago.pagado)}`);
+  }
+  if (pago.pendiente > 0) {
+    partes.push(`por pagar ${euros(pago.pendiente)}`);
+  }
+  if (pago.devuelto > 0) {
+    partes.push(`devuelto ${euros(pago.devuelto)}`);
+  }
+  return partes.join(' · ');
+}
+
+/** Qué pasa con el dinero al cambiar las fechas; vacío si no hay nada que devolver ni que pagar. */
+export function efectoEnPagoTexto(resultado: ResultadoModificacion): string {
+  if (resultado.aDevolver > 0) {
+    return `Devolución de ${euros(resultado.aDevolver)} por el mismo método de pago.`;
+  }
+  return resultado.pendiente > 0 ? `Quedan por pagar ${euros(resultado.pendiente)}.` : '';
 }
 
 export function origenTexto(origen: OrigenReserva): string {

@@ -15,6 +15,8 @@ function servicioDePrueba(datos = misReservasDePrueba()) {
         totalAnterior: 480,
         totalNuevo: 510,
         diferencia: 30,
+        aDevolver: 0,
+        pendiente: 510,
         inicio: '2027-06-30T15:00:00+02:00',
         fin: '2027-07-03T12:00:00+02:00',
         espacio: 'Habitación 101',
@@ -122,6 +124,7 @@ describe('MisReservas', () => {
       true,
     );
     expect(html.textContent).toContain('Coste adicional');
+    expect(html.textContent).toContain('Quedan por pagar 510,00');
 
     boton(html, 'Confirmar cambio').click();
     fixture.detectChanges();

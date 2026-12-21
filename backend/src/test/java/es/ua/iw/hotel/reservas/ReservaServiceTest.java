@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -31,6 +32,7 @@ import es.ua.iw.hotel.comun.ConflictoException;
 import es.ua.iw.hotel.comun.OcupacionEspacios;
 import es.ua.iw.hotel.comun.RecursoNoEncontradoException;
 import es.ua.iw.hotel.comun.ReglaNegocioException;
+import es.ua.iw.hotel.correo.ServicioCorreo.DatosReserva;
 import es.ua.iw.hotel.disponibilidad.PeriodoReserva;
 import es.ua.iw.hotel.modelo.Espacio;
 import es.ua.iw.hotel.modelo.EstadoPago;
@@ -40,6 +42,7 @@ import es.ua.iw.hotel.modelo.Habitacion;
 import es.ua.iw.hotel.modelo.MetodoPago;
 import es.ua.iw.hotel.modelo.NivelTemporada;
 import es.ua.iw.hotel.modelo.OrigenReserva;
+import es.ua.iw.hotel.modelo.Pago;
 import es.ua.iw.hotel.modelo.Reserva;
 import es.ua.iw.hotel.modelo.Sala;
 import es.ua.iw.hotel.modelo.Suplemento;
@@ -364,6 +367,151 @@ class ReservaServiceTest {
         assertThat(propia.getModificadaEn()).isNull();
         verify(reservas, never()).saveAndFlush(any());
         verify(eventos, never()).publishEvent(any());
+    }
+
+    // ───────────── Pago al cambiar las fechas (#77) ─────────────
+
+    @Test
+    void siSubeElPrecioDeUnaReservaPagadaQuedaPendienteSoloLaDiferencia() {
+        Reserva propia = reservaConDesayuno();
+        cobrar(propia, "387.00");
+
+        ModificacionReserva m = alza(false);
+
+        assertThat(m.aDevolver()).isEqualByComparingTo("0");
+        assertThat(m.pendiente()).isEqualByComparingTo("30.00");
+        comprobarPago(m.reserva(), EstadoPago.PENDIENTE, "30.00", "387.00", "30.00", "0");
+        assertThat(m.reserva().pago().metodo()).isEqualTo(MetodoPago.EN_HOTEL);
+        assertThat(datosDelAviso().pendiente()).isEqualByComparingTo("30.00");
+    }
+
+    @Test
+    void conUnPagoParcialElPendienteEsLoQueFaltaDelTotalNuevo() {
+        Reserva propia = reservaConDesayuno();
+        cobrar(propia, "100.00");
+
+        comprobarPago(alza(false).reserva(), EstadoPago.PENDIENTE, "317.00", "100.00", "317.00", "0");
+        assertThat(propia.getPagos()).hasSize(2);
+    }
+
+    @Test
+    void siBajaElPrecioDeUnaReservaPagadaSeDevuelveLaDiferenciaYAlCancelarElResto() {
+        Reserva propia = reservaConDesayuno();
+        cobrar(propia, "387.00");
+
+        ModificacionReserva m = baja(false);
+        BigDecimal devuelto = new BigDecimal("387.00").subtract(m.totalNuevo());
+
+        assertThat(devuelto).isPositive();
+        assertThat(m.aDevolver()).isEqualByComparingTo(devuelto);
+        assertThat(m.pendiente()).isEqualByComparingTo("0");
+        assertThat(m.reserva().pago().estado()).isEqualTo(EstadoPago.PAGADO);
+        assertThat(m.reserva().pago().pagado()).isEqualByComparingTo(m.totalNuevo());
+        assertThat(m.reserva().pago().devuelto()).isEqualByComparingTo(devuelto);
+        assertThat(propia.getPagos().getFirst().getDevoluciones()).singleElement()
+                .satisfies(d -> assertThat(d.getFecha()).isEqualTo(RELOJ.instant()));
+        assertThat(datosDelAviso().devolucion()).isEqualByComparingTo(devuelto);
+
+        clearInvocations(eventos);
+        ReservaDto cancelada = servicio.cancelar("IMP-2612-AAAAAA", 7L, false);
+
+        assertThat(datosDelAviso().devolucion()).isEqualByComparingTo(m.totalNuevo());
+        comprobarPago(cancelada, EstadoPago.REEMBOLSADO, "387.00", "0", "0", "387.00");
+    }
+
+    @Test
+    void siLoCobradoPasaDelTotalNuevoSeAnulaElPendienteYSeDevuelveDesdeElUltimoCobro() {
+        Reserva propia = reservaConDesayuno();
+        cobrar(propia, "100.00");
+        cobrar(propia, "20.00");
+        cobrar(propia, "200.00"); // cobrados 320, pendientes 67
+
+        ModificacionReserva m = baja(false);
+
+        BigDecimal sobra = new BigDecimal("320.00").subtract(m.totalNuevo());
+        assertThat(m.aDevolver()).isEqualByComparingTo(sobra);
+        assertThat(propia.getPagos()).extracting(Pago::getEstado).containsExactly(EstadoPago.CANCELADO,
+                EstadoPago.PAGADO, EstadoPago.PAGADO, EstadoPago.PAGADO);
+        assertThat(propia.getPagos().get(3).importeDevuelto()).isEqualByComparingTo(sobra);
+        assertThat(m.reserva().pago().estado()).isEqualTo(EstadoPago.PAGADO);
+        assertThat(m.reserva().pago().pagado()).isEqualByComparingTo(m.totalNuevo());
+    }
+
+    @Test
+    void unaDevolucionMayorQueElUltimoCobroSeReparteEntreVarios() {
+        Reserva r = reservaConDesayuno();
+        r.registrarCobroEnHotel(new BigDecimal("300.00"), RELOJ.instant());
+        r.registrarCobroEnHotel(new BigDecimal("87.00"), RELOJ.instant().plusSeconds(60));
+
+        r.cambiarPeriodo(h101.getEspacio(), r.getInicio(), r.getFin(), new BigDecimal("200.00"), s -> 0, RELOJ.instant());
+
+        assertThat(r.getPagos()).extracting(p -> p.importeDevuelto().intValue()).containsExactly(87, 100);
+        assertThat(r.importePagado()).isEqualByComparingTo("200.00");
+        assertThat(r.importePendiente()).isEqualByComparingTo("0");
+    }
+
+    @Test
+    void trasDevolverSiElPrecioVuelveASubirSeCuentaSoloLoQueQuedaCobrado() {
+        Reserva propia = reservaConDesayuno();
+        cobrar(propia, "387.00");
+        BigDecimal cobrado = baja(false).totalNuevo();
+
+        ModificacionReserva m = alza(false);
+
+        assertThat(m.pendiente()).isEqualByComparingTo(new BigDecimal("417.00").subtract(cobrado));
+        assertThat(m.reserva().pago().importe()).isEqualByComparingTo(m.pendiente());
+    }
+
+    @Test
+    void sinPagarNoHayDevolucionYAlSimularNoSeTocanLosPagos() {
+        Reserva propia = reservaConDesayuno();
+        when(reservas.findByLocalizador("IMP-2612-AAAAAA")).thenReturn(Optional.of(propia));
+
+        ModificacionReserva sinPagar = baja(true);
+        assertThat(sinPagar.diferencia()).isNegative();
+        assertThat(sinPagar.aDevolver()).isEqualByComparingTo("0");
+        assertThat(sinPagar.pendiente()).isEqualByComparingTo(sinPagar.totalNuevo());
+
+        cobrar(propia, "387.00");
+        ModificacionReserva pagada = baja(true);
+        assertThat(pagada.aDevolver()).isEqualByComparingTo(pagada.diferencia().negate());
+        assertThat(propia.importeDevuelto()).isEqualByComparingTo("0");
+        assertThat(propia.importePagado()).isEqualByComparingTo("387.00");
+    }
+
+    private void cobrar(Reserva r, String importe) {
+        r.registrarCobroEnHotel(new BigDecimal(importe), RELOJ.instant());
+        when(reservas.findByLocalizador("IMP-2612-AAAAAA")).thenReturn(Optional.of(r));
+    }
+
+    /** Del 30/06 al 3/07: 417 EUR en vez de 387. */
+    private ModificacionReserva alza(boolean simular) {
+        return cambiar(LocalDate.of(2027, 6, 30), LocalDate.of(2027, 7, 3), simular);
+    }
+
+    /** Dos noches en vez de tres. */
+    private ModificacionReserva baja(boolean simular) {
+        return cambiar(LocalDate.of(2027, 6, 29), LocalDate.of(2027, 7, 1), simular);
+    }
+
+    private ModificacionReserva cambiar(LocalDate entrada, LocalDate salida, boolean simular) {
+        return servicio.modificar("IMP-2612-AAAAAA", 7L, false,
+                new ModificacionPeticion(entrada, salida, null, null, null, null), simular);
+    }
+
+    private DatosReserva datosDelAviso() {
+        ArgumentCaptor<AvisoReserva> aviso = ArgumentCaptor.forClass(AvisoReserva.class);
+        verify(eventos).publishEvent(aviso.capture());
+        return aviso.getValue().datos();
+    }
+
+    private static void comprobarPago(ReservaDto r, EstadoPago estado, String importe, String pagado, String pendiente,
+            String devuelto) {
+        assertThat(r.pago().estado()).isEqualTo(estado);
+        assertThat(r.pago().importe()).isEqualByComparingTo(importe);
+        assertThat(r.pago().pagado()).isEqualByComparingTo(pagado);
+        assertThat(r.pago().pendiente()).isEqualByComparingTo(pendiente);
+        assertThat(r.pago().devuelto()).isEqualByComparingTo(devuelto);
     }
 
     @Test

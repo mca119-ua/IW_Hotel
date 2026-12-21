@@ -190,7 +190,7 @@ Relaciones: CU-05 incluye CU-03; CU-05 y CU-06 incluyen la comprobación de disp
 - Actores: Cliente (web) y Recepcionista. Precondición: sesión iniciada y reserva confirmada.
 - Flujo principal: 1) se elige la reserva; 2) se elige modificar fechas o cancelar; 3) si modifica, el sistema comprueba disponibilidad y muestra la diferencia de precio; 4) se confirma (al cancelar, el cliente puede indicar un motivo); 5) el sistema actualiza o cancela la reserva, libera el espacio si se cancela y envía un correo.
 - Alternativos: 1a) el cliente, con menos de 48 h para la entrada, no puede cancelar ni modificar por la web: se le indica que llame a recepción. 3a) las nuevas fechas no están libres → se informa sin perder lo escrito.
-- Postcondición: la reserva queda modificada o `CANCELADA` y el espacio queda libre en las fechas liberadas; si estaba pagada y se cancela, se devuelve el importe (RF-25). Recepción no tiene límite de tiempo.
+- Postcondición: la reserva queda modificada o `CANCELADA` y el espacio queda libre en las fechas liberadas; si estaba pagada y se cancela, se devuelve el importe; si cambian las fechas, se devuelve lo cobrado de más o queda pendiente solo la diferencia (RF-25). Recepción no tiene límite de tiempo.
 
 **CU-17 Activar la cuenta o recuperar la contraseña**
 - Actor: Visitante o cliente pendiente de activación (cuenta nueva o contraseña olvidada).

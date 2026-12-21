@@ -3,6 +3,7 @@ package es.ua.iw.hotel.modelo;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.function.ToIntFunction;
 
@@ -134,12 +135,28 @@ public class Reserva {
         return pago;
     }
 
-    /** Total ya cobrado en pagos con estado PAGADO. */
+    /** Total cobrado en pagos con estado PAGADO, sin lo que ya se ha devuelto. */
     public BigDecimal importePagado() {
-        return pagos.stream()
-                .filter(p -> p.getEstado() == EstadoPago.PAGADO)
-                .map(Pago::getImporte)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        return pagos.stream().map(Pago::importeCobrado).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** Total devuelto, por cambios de fechas o por la cancelacion. */
+    public BigDecimal importeDevuelto() {
+        return pagos.stream().map(Pago::importeDevuelto).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    /** El pago que resume como esta la reserva: el pendiente si lo hay y, si no, el ultimo que siga en pie. */
+    public Pago pagoActual() {
+        Pago actual = null;
+        for (Pago p : pagos) {
+            if (p.getEstado() == EstadoPago.PENDIENTE) {
+                return p;
+            }
+            if (actual == null || p.getEstado() != EstadoPago.CANCELADO) {
+                actual = p;
+            }
+        }
+        return actual;
     }
 
     /** Importe pendiente de cobro (0 si la reserva esta cancelada o ya pagada). */
@@ -206,8 +223,28 @@ public class Reserva {
         }
         this.total = nuevoTotal;
         this.modificadaEn = ahora;
-        for (Pago p : pagos) {
-            p.ajustarImportePendiente(nuevoTotal);
+        ajustarPagos(ahora);
+    }
+
+    /**
+     * Cuadra los pagos con el total nuevo (CU-15, RF-25). Si falta dinero, queda pendiente solo la diferencia;
+     * si sobra, se devuelve por el mismo metodo empezando por el cobro mas reciente.
+     */
+    private void ajustarPagos(Instant ahora) {
+        BigDecimal falta = total.subtract(importePagado());
+        List<Pago> pendientes = pagos.stream().filter(p -> p.getEstado() == EstadoPago.PENDIENTE).toList();
+        if (falta.signum() > 0) {
+            if (pendientes.isEmpty()) {
+                pagos.add(new Pago(this, MetodoPago.EN_HOTEL, falta, ahora));
+            } else {
+                pendientes.getFirst().ajustarImportePendiente(falta);
+            }
+            return;
+        }
+        pendientes.forEach(Pago::anularPorCancelacion);
+        BigDecimal sobra = falta.negate();
+        for (Pago p : pagos.reversed().stream().sorted(Comparator.comparing(Pago::getFecha).reversed()).toList()) {
+            sobra = sobra.subtract(p.devolverHasta(sobra, ahora));
         }
     }
 

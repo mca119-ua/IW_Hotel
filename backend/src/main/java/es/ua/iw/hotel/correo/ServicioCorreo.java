@@ -2,6 +2,7 @@ package es.ua.iw.hotel.correo;
 
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
@@ -38,7 +39,7 @@ public class ServicioCorreo {
 
     /** Datos de una reserva que se muestran en sus correos, ya con formato. */
     public record DatosReserva(String localizador, String espacio, String periodo, BigDecimal total,
-            String cancelableHasta) {
+            BigDecimal devolucion, BigDecimal pendiente, String cancelableHasta) {
     }
 
     private final ObjectProvider<JavaMailSender> remitentes;
@@ -128,7 +129,7 @@ public class ServicioCorreo {
         String saludo = saludo(nombre);
         String aviso = "Puedes cancelarla o volver a cambiarla desde tu cuenta hasta el " + reserva.cancelableHasta()
                 + "; después, llama a recepción.";
-        List<String[]> filas = filas(reserva);
+        List<String[]> filas = filasConPago(reserva);
         Correo correo = new Correo(destinatario, "Reserva modificada " + reserva.localizador() + " · Hotel Imperial",
                 texto(saludo, "Hemos cambiado las fechas de tu reserva en el Hotel Imperial.\n\n" + textoFilas(filas)
                         + "\nPuedes consultarla en:", enlace, aviso),
@@ -143,9 +144,8 @@ public class ServicioCorreo {
     public boolean enviarCancelacionReserva(String destinatario, String nombre, DatosReserva reserva) {
         String enlace = enlaceReserva(reserva.localizador());
         String saludo = saludo(nombre);
-        String aviso = "Si habías pagado, el importe se devolverá por el mismo método de pago. "
-                + "Si no has pedido esta cancelación, ponte en contacto con recepción.";
-        List<String[]> filas = filas(reserva);
+        String aviso = "Si no has pedido esta cancelación, ponte en contacto con recepción.";
+        List<String[]> filas = filasConPago(reserva);
         Correo correo = new Correo(destinatario, "Reserva cancelada " + reserva.localizador() + " · Hotel Imperial",
                 texto(saludo, "Tu reserva en el Hotel Imperial se ha cancelado.\n\n" + textoFilas(filas)
                         + "\nPuedes consultarla en:", enlace, aviso),
@@ -158,7 +158,23 @@ public class ServicioCorreo {
     private static List<String[]> filas(DatosReserva r) {
         return List.of(new String[] { "Localizador", r.localizador() }, new String[] { "Espacio", r.espacio() },
                 new String[] { "Fechas", r.periodo() },
-                new String[] { "Total (IVA incluido)", String.format(ES, "%,.2f €", r.total()) });
+                new String[] { "Total (IVA incluido)", euros(r.total()) });
+    }
+
+    /** Las filas de la reserva y lo que se devuelve o queda por pagar tras cambiarla o cancelarla (RF-25). */
+    private static List<String[]> filasConPago(DatosReserva r) {
+        List<String[]> filas = new ArrayList<>(filas(r));
+        if (r.devolucion().signum() > 0) {
+            filas.add(new String[] { "Devolución", euros(r.devolucion()) + ", por el mismo método de pago" });
+        }
+        if (r.pendiente().signum() > 0) {
+            filas.add(new String[] { "Pendiente de pago", euros(r.pendiente()) });
+        }
+        return filas;
+    }
+
+    private static String euros(BigDecimal importe) {
+        return String.format(ES, "%,.2f €", importe);
     }
 
     private static String textoFilas(List<String[]> filas) {

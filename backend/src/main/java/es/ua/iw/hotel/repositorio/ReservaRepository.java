@@ -17,6 +17,13 @@ public interface ReservaRepository extends JpaRepository<Reserva, Long> {
     @EntityGraph(attributePaths = { "cliente" })
     Optional<Reserva> findByLocalizador(String localizador);
 
+    /**
+     * Bloquea la reserva hasta el final de la transaccion. Se llama antes de leerla cuando se va a cambiar,
+     * cancelar o cobrar, para que dos peticiones a la vez no devuelvan ni cobren dos veces lo mismo.
+     */
+    @Query(value = "select id from reserva where localizador = :localizador for update", nativeQuery = true)
+    Optional<Long> bloquear(String localizador);
+
     boolean existsByLocalizador(String localizador);
 
     boolean existsByClienteId(Long clienteId);

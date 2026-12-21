@@ -75,7 +75,8 @@ public class InformesRepository {
 
     /**
      * Dinero cobrado y devuelto cada mes. Un pago REEMBOLSADO se cobro en su fecha y se devolvio al cancelar la
-     * reserva, asi que suma en un mes y resta en el otro. Los demas estados no son ingresos.
+     * reserva, asi que suma en un mes y resta en el otro. Lo devuelto antes por cambiar las fechas (devolucion)
+     * resta en su propia fecha y no se cuenta otra vez al cancelar. Los demas estados no son ingresos.
      */
     private static final String SQL_INGRESOS = """
             SELECT to_char(m.fecha AT TIME ZONE 'Europe/Madrid', 'YYYY-MM') AS mes, m.metodo,
@@ -84,10 +85,15 @@ public class InformesRepository {
                       FROM pago p
                      WHERE p.estado IN ('PAGADO', 'REEMBOLSADO')
                     UNION ALL
-                    SELECT COALESCE(r.cancelada_en, p.fecha), p.metodo, 0, p.importe
+                    SELECT COALESCE(r.cancelada_en, p.fecha), p.metodo, 0,
+                           p.importe - (SELECT COALESCE(sum(d.importe), 0) FROM devolucion d WHERE d.pago_id = p.id)
                       FROM pago p
                       JOIN reserva r ON r.id = p.reserva_id
-                     WHERE p.estado = 'REEMBOLSADO') m
+                     WHERE p.estado = 'REEMBOLSADO'
+                    UNION ALL
+                    SELECT d.fecha, p.metodo, 0, d.importe
+                      FROM devolucion d
+                      JOIN pago p ON p.id = d.pago_id) m
              WHERE m.fecha >= :inicio AND m.fecha < :fin
              GROUP BY 1, 2
              ORDER BY 1, 2
@@ -111,7 +117,9 @@ public class InformesRepository {
                   FROM (SELECT r.espacio_id,
                                r.inicio AT TIME ZONE 'Europe/Madrid' AS ini,
                                r.fin    AT TIME ZONE 'Europe/Madrid' AS fin,
-                               (SELECT COALESCE(sum(p.importe), 0) FROM pago p
+                               (SELECT COALESCE(sum(p.importe - (SELECT COALESCE(sum(d.importe), 0)
+                                                                   FROM devolucion d WHERE d.pago_id = p.id)), 0)
+                                  FROM pago p
                                  WHERE p.reserva_id = r.id AND p.estado = 'PAGADO') AS pagado
                           FROM reserva r
                           JOIN sala s ON s.espacio_id = r.espacio_id

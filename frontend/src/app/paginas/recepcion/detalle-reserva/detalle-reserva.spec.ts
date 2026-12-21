@@ -20,6 +20,8 @@ function crearRecepcion(datos: ReservaRecepcion | null = reservaRecepcion()) {
         totalAnterior: 576,
         totalNuevo: 696,
         diferencia: 120,
+        aDevolver: 0,
+        pendiente: 120,
         inicio: '',
         fin: '',
         espacio: 'Habitación 101',
@@ -120,6 +122,7 @@ describe('DetalleReserva', () => {
       true,
     );
     expect(texto(html)).toContain(`pasa de ${euros(576)} a ${euros(696)}`);
+    expect(texto(html)).toContain(`Quedan por pagar ${euros(120)}.`);
 
     pulsar('Confirmar cambio');
     expect(recepcion.modificarReserva).toHaveBeenLastCalledWith(
@@ -129,6 +132,21 @@ describe('DetalleReserva', () => {
     );
     expect(html.querySelector('.exito')?.textContent).toContain('Fechas modificadas');
     expect(recepcion.reserva).toHaveBeenCalledTimes(2);
+  });
+
+  it('muestra lo pagado, lo pendiente y lo devuelto', () => {
+    const pago = reservaRecepcion().reserva.pago;
+    const { html } = crear(
+      crearRecepcion(
+        reservaRecepcion(
+          { pago: { ...pago, importe: 76, pagado: 500, pendiente: 76, devuelto: 90 } },
+          { importePagado: 500, importePendiente: 76 },
+        ),
+      ),
+    );
+    expect(texto(html)).toMatch(/Pagado\s*500,00/);
+    expect(texto(html)).toMatch(/Pendiente\s*76,00/);
+    expect(texto(html)).toMatch(/Devuelto\s*90,00/);
   });
 
   it('cambia la franja de una sala o la pasa a día completo', () => {

@@ -2,10 +2,14 @@ package es.ua.iw.hotel.modelo;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
 
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import jakarta.persistence.CascadeType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -16,6 +20,8 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 
 /** Pago de una reserva, con tarjeta (TPVV) o en el hotel (RF-23). */
@@ -54,6 +60,12 @@ public class Pago {
     @Column(name = "caduca_en")
     private Instant caducaEn;
 
+    /** Partes devueltas al cambiar las fechas; se cargan por lotes en los listados. */
+    @OneToMany(mappedBy = "pago", cascade = CascadeType.ALL)
+    @OrderBy("id")
+    @BatchSize(size = 50)
+    private List<Devolucion> devoluciones = new ArrayList<>();
+
     protected Pago() {
     }
 
@@ -78,8 +90,8 @@ public class Pago {
     }
 
     /**
-     * Al cancelar la reserva: lo cobrado se devuelve por el mismo metodo (RF-25) y lo pendiente
-     * ya no se cobrara.
+     * Al cancelar la reserva: lo que queda cobrado se devuelve por el mismo metodo (RF-25) y lo
+     * pendiente ya no se cobrara.
      */
     public void anularPorCancelacion() {
         if (estado == EstadoPago.PAGADO) {
@@ -89,11 +101,35 @@ public class Pago {
         }
     }
 
-    /** Si aun no se ha cobrado, el importe pasa a ser el total nuevo de la reserva modificada. */
-    void ajustarImportePendiente(BigDecimal total) {
+    /** Si aun no se ha cobrado, el importe pasa a ser lo que falta por cobrar. */
+    void ajustarImportePendiente(BigDecimal falta) {
         if (estado == EstadoPago.PENDIENTE) {
-            importe = total;
+            importe = falta;
         }
+    }
+
+    /** Devuelve como mucho el importe indicado, sin pasar de lo que queda cobrado. Dice cuanto ha devuelto. */
+    BigDecimal devolverHasta(BigDecimal maximo, Instant ahora) {
+        BigDecimal parte = maximo.min(importeCobrado());
+        if (parte.signum() <= 0) {
+            return BigDecimal.ZERO;
+        }
+        devoluciones.add(new Devolucion(this, parte, ahora));
+        return parte;
+    }
+
+    /** Lo que el hotel conserva de este pago: lo cobrado menos lo devuelto. */
+    public BigDecimal importeCobrado() {
+        return estado == EstadoPago.PAGADO ? importe.subtract(sumaDevoluciones()) : BigDecimal.ZERO;
+    }
+
+    /** Lo devuelto de este pago: entero si se cancelo la reserva o solo las partes por cambios de fechas. */
+    public BigDecimal importeDevuelto() {
+        return estado == EstadoPago.REEMBOLSADO ? importe : sumaDevoluciones();
+    }
+
+    private BigDecimal sumaDevoluciones() {
+        return devoluciones.stream().map(Devolucion::getImporte).reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     public Long getId() {
@@ -122,5 +158,9 @@ public class Pago {
 
     public Instant getCaducaEn() {
         return caducaEn;
+    }
+
+    public List<Devolucion> getDevoluciones() {
+        return devoluciones;
     }
 }

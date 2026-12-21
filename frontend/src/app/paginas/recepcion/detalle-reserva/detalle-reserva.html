@@ -128,6 +128,7 @@
               {{ s.espacio }}: el total pasa de <strong>{{ euros(s.totalAnterior) }}</strong> a
               <strong>{{ euros(s.totalNuevo) }}</strong>
               ({{ s.diferencia >= 0 ? '+' : '' }}{{ euros(s.diferencia) }}).
+              {{ efectoEnPagoTexto(s) }}
             </p>
           }
           @if (errorAccion(); as texto) {
@@ -278,6 +279,18 @@
             <span>Pagado</span>
             <span>{{ euros(d.importePagado) }}</span>
           </li>
+          @if (d.importePendiente > 0) {
+            <li>
+              <span>Pendiente</span>
+              <span>{{ euros(d.importePendiente) }}</span>
+            </li>
+          }
+          @if (d.reserva.pago.devuelto > 0) {
+            <li>
+              <span>Devuelto</span>
+              <span>{{ euros(d.reserva.pago.devuelto) }}</span>
+            </li>
+          }
         </ul>
       </section>
 

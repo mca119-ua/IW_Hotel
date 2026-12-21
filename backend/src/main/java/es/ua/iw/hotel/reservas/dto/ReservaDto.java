@@ -59,8 +59,12 @@ public record ReservaDto(
             @Schema(example = "96.00") BigDecimal importe) {
     }
 
-    @Schema(description = "Pago de la reserva.")
+    @Schema(description = "Pago de la reserva: el pendiente si lo hay y, si no, el último; y las sumas de todos sus pagos.")
     public record PagoReserva(MetodoPago metodo, EstadoPago estado,
-            @Schema(example = "576.00") BigDecimal importe) {
+            @Schema(description = "Importe de este pago", example = "576.00") BigDecimal importe,
+            @Schema(description = "Cobrado en total, sin lo devuelto", example = "0.00") BigDecimal pagado,
+            @Schema(description = "Lo que falta por cobrar", example = "576.00") BigDecimal pendiente,
+            @Schema(description = "Devuelto en total, por cambios de fechas o por la cancelación", example = "0.00")
+            BigDecimal devuelto) {
     }
 }

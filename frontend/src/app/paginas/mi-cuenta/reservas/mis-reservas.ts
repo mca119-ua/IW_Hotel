@@ -12,12 +12,12 @@ import {
 import { ReservasService } from '../../../reservas/reservas.service';
 import {
   descargar,
-  estadoPagoTexto,
+  efectoEnPagoTexto,
   estadoReservaTexto,
   fechaDe,
   horaDe,
   mensajeProblema,
-  metodoPagoTexto,
+  pagoReservaTexto,
   origenTexto,
   unidadSuplementoTexto,
 } from '../../../reservas/formato-reserva';
@@ -69,8 +69,8 @@ export class MisReservas implements OnInit {
   protected readonly euros = euros;
   protected readonly fecha = fecha;
   protected readonly estadoReservaTexto = estadoReservaTexto;
-  protected readonly estadoPagoTexto = estadoPagoTexto;
-  protected readonly metodoPagoTexto = metodoPagoTexto;
+  protected readonly pagoReservaTexto = pagoReservaTexto;
+  protected readonly efectoEnPagoTexto = efectoEnPagoTexto;
   protected readonly origenTexto = origenTexto;
   protected readonly unidadSuplementoTexto = unidadSuplementoTexto;
 
@@ -281,7 +281,7 @@ export class MisReservas implements OnInit {
     }
     return resultado.diferencia > 0
       ? `Coste adicional: ${euros(resultado.diferencia)}.`
-      : `Devolución: ${euros(Math.abs(resultado.diferencia))}.`;
+      : `Cuesta ${euros(Math.abs(resultado.diferencia))} menos.`;
   }
 
   private fechasDe(reserva: Reserva): {

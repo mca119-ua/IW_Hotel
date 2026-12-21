@@ -1,11 +1,13 @@
 package es.ua.iw.hotel.reservas;
 
+import static org.hamcrest.Matchers.containsString;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -52,7 +54,8 @@ class ReservaControllerTest {
                     "Doble superior"),
             OffsetDateTime.parse("2027-06-29T15:00:00+02:00"), OffsetDateTime.parse("2027-07-02T12:00:00+02:00"), 3,
             null, null, 2, new BigDecimal("315.00"), List.of(), new BigDecimal("387.00"),
-            new ReservaDto.PagoReserva(MetodoPago.EN_HOTEL, EstadoPago.PENDIENTE, new BigDecimal("387.00")),
+            new ReservaDto.PagoReserva(MetodoPago.EN_HOTEL, EstadoPago.PENDIENTE, new BigDecimal("387.00"),
+                    new BigDecimal("0.00"), new BigDecimal("387.00"), new BigDecimal("0.00")),
             OffsetDateTime.parse("2027-06-27T15:00:00+02:00"), true, OffsetDateTime.parse("2026-12-08T11:00:00+01:00"),
             null, null, null);
 
@@ -75,6 +78,15 @@ class ReservaControllerTest {
         mvc.perform(post("/api/v1/reservas").contentType(MediaType.APPLICATION_JSON).content(HABITACION))
                 .andExpect(status().isUnauthorized());
         mvc.perform(get("/api/v1/reservas/IMP-2612-7KQ4ZP")).andExpect(status().isUnauthorized());
+    }
+
+    /** Desde el navegador, cambiar las fechas es un PATCH con origen: CORS tiene que admitirlo (#77). */
+    @Test
+    void otrasWebsPuedenUsarPatch() throws Exception {
+        mvc.perform(options("/api/v1/mis-reservas/IMP-2612-7KQ4ZP").header("Origin", "https://web.example")
+                .header("Access-Control-Request-Method", "PATCH"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Access-Control-Allow-Methods", containsString("PATCH")));
     }
 
     @Test

@@ -32,7 +32,8 @@ class DocumentosReservaTest {
             List.of(new ReservaDto.LineaSuplemento(2L, "Alojamiento y desayuno", UnidadSuplemento.NOCHE, 3,
                     new BigDecimal("24.00"), new BigDecimal("72.00"))),
             new BigDecimal("387.00"),
-            new ReservaDto.PagoReserva(MetodoPago.EN_HOTEL, EstadoPago.PENDIENTE, new BigDecimal("387.00")),
+            new ReservaDto.PagoReserva(MetodoPago.EN_HOTEL, EstadoPago.PENDIENTE, new BigDecimal("387.00"),
+                    new BigDecimal("0.00"), new BigDecimal("387.00"), new BigDecimal("0.00")),
             OffsetDateTime.parse("2027-06-27T15:00:00+02:00"), true, OffsetDateTime.parse("2026-12-08T11:00:00+01:00"),
             null, null, null);
 
@@ -48,6 +49,22 @@ class DocumentosReservaTest {
 
         assertThat(new String(pdf, 0, 5, StandardCharsets.US_ASCII)).isEqualTo("%PDF-");
         assertThat(pdf.length).isGreaterThan(1000);
+    }
+
+    @Test
+    void elJustificanteDiceLoPagadoLoPendienteYLoDevuelto() {
+        assertThat(DocumentosReserva.textoPago(pago(EstadoPago.PENDIENTE, "30.00", "387.00", "30.00", "0.00")))
+                .isEqualTo("Pago en el hotel: pendiente (30,00 €). Ya pagado: 387,00 €.");
+        assertThat(DocumentosReserva.textoPago(pago(EstadoPago.PAGADO, "387.00", "258.00", "0.00", "129.00")))
+                .isEqualTo("Pago en el hotel: pagado (258,00 €). Devuelto: 129,00 €.");
+        assertThat(DocumentosReserva.textoPago(pago(EstadoPago.REEMBOLSADO, "387.00", "0.00", "0.00", "387.00")))
+                .isEqualTo("Pago en el hotel: reembolsado (387,00 €).");
+    }
+
+    private static ReservaDto.PagoReserva pago(EstadoPago estado, String importe, String pagado, String pendiente,
+            String devuelto) {
+        return new ReservaDto.PagoReserva(MetodoPago.EN_HOTEL, estado, new BigDecimal(importe), new BigDecimal(pagado),
+                new BigDecimal(pendiente), new BigDecimal(devuelto));
     }
 
     @Test
