@@ -39,6 +39,8 @@ export function reservaDePrueba(parcial: Partial<Reserva> = {}): Reserva {
       pagado: 0,
       pendiente: 576,
       devuelto: 0,
+      enDevolucion: 0,
+      caducaEn: null,
     },
     cancelableHasta: '2027-06-26T15:00:00+02:00',
     sePuedeCancelar: true,
@@ -48,6 +50,12 @@ export function reservaDePrueba(parcial: Partial<Reserva> = {}): Reserva {
     motivoCancelacion: null,
     ...parcial,
   };
+}
+
+/** Reserva retenida para pagar con tarjeta hasta `caducaEn`. */
+export function reservaPorPagar(caducaEn: string, parcial: Partial<Reserva> = {}): Reserva {
+  const reserva = reservaDePrueba({ estado: 'PENDIENTE_PAGO', ...parcial });
+  return { ...reserva, pago: { ...reserva.pago, metodo: 'TARJETA_TPVV', caducaEn } };
 }
 
 export function misReservasDePrueba(parcial: Partial<MisReservas> = {}): MisReservas {

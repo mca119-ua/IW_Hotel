@@ -20,8 +20,10 @@ import {
 import { EstadoCarga } from '../../catalogo/componentes/estado-carga/estado-carga';
 import { EstadoError } from '../../catalogo/componentes/estado-error/estado-error';
 import { euros, fecha, nochesEntre, rangoFechas, unidadTexto } from '../../catalogo/formato';
-import { fechaDe, horaDe, mensajeProblema } from '../../reservas/formato-reserva';
-import { PeticionReserva, Reserva } from '../../reservas/reservas.modelos';
+import { mensajeProblema } from '../../reservas/formato-reserva';
+import { PasosReserva } from '../../reservas/componentes/pasos-reserva/pasos-reserva';
+import { ReservaConfirmada } from '../../reservas/componentes/reserva-confirmada/reserva-confirmada';
+import { MetodoPago, PeticionReserva, Reserva } from '../../reservas/reservas.modelos';
 import { ReservasService } from '../../reservas/reservas.service';
 import {
   SeleccionReserva,
@@ -49,13 +51,21 @@ function aQuery(parametros: Record<string, string | boolean>): string {
 }
 
 /**
- * Flujo de reserva web con pago en el hotel (CU-05; RF-03, RF-14, RF-15,
+ * Flujo de reserva web con pago en el hotel o con tarjeta (CU-05; RF-03, RF-14, RF-15,
  * RF-22, RF-23, RF-24, RF-39 a RF-42). La selección viaja en la URL para no
  * perderla al identificarse, y el precio se vuelve a comprobar al confirmar.
+ * Con tarjeta, la reserva queda retenida y se paga en `/reserva/{localizador}/pago`.
  */
 @Component({
   selector: 'app-reserva',
-  imports: [RouterLink, BuscadorDisponibilidad, EstadoCarga, EstadoError],
+  imports: [
+    RouterLink,
+    BuscadorDisponibilidad,
+    EstadoCarga,
+    EstadoError,
+    PasosReserva,
+    ReservaConfirmada,
+  ],
   templateUrl: './reserva.html',
   styleUrl: './reserva.scss',
 })
@@ -78,6 +88,9 @@ export class ReservaWeb {
   protected readonly errorConfirmacion = signal<string | null>(null);
   protected readonly sesionCaducada = signal(false);
   protected readonly creada = signal<Reserva | null>(null);
+  protected readonly metodoPago = signal<MetodoPago>('EN_HOTEL');
+  protected readonly tarjetaDisponible = signal(false);
+  protected readonly minutosParaPagar = signal(10);
 
   protected readonly usuario = this.auth.usuario;
   protected readonly autenticado = computed(
@@ -197,11 +210,14 @@ export class ReservaWeb {
       (this.opcionHabitacion() !== null || this.opcionSala() !== null),
   );
 
+  protected readonly textoConfirmar = computed(() => {
+    if (this.metodoPago() === 'TARJETA_TPVV') {
+      return this.enviando() ? 'Reservando…' : 'Reservar y pagar';
+    }
+    return this.enviando() ? 'Confirmando…' : 'Confirmar reserva';
+  });
+
   protected readonly euros = euros;
-  protected readonly fecha = fecha;
-  protected readonly rangoFechas = rangoFechas;
-  protected readonly fechaDe = fechaDe;
-  protected readonly horaDe = horaDe;
   protected readonly unidadTexto = unidadTexto;
 
   constructor() {
@@ -291,7 +307,22 @@ export class ReservaWeb {
     if (!this.seleccion() || !this.autenticado() || !this.activo()) {
       return;
     }
+    this.consultarTarjeta();
     this.cargar();
+  }
+
+  /** Si no se puede consultar, se ofrece solo el pago en el hotel. */
+  private consultarTarjeta(): void {
+    this.reservas
+      .pagoTarjeta()
+      .pipe(catchError(() => of({ disponible: false, minutosParaPagar: 0 })))
+      .subscribe(({ disponible, minutosParaPagar }) => {
+        this.tarjetaDisponible.set(disponible);
+        this.minutosParaPagar.set(minutosParaPagar);
+        if (!disponible) {
+          this.metodoPago.set('EN_HOTEL');
+        }
+      });
   }
 
   private cargar(): void {
@@ -435,6 +466,13 @@ export class ReservaWeb {
   private crear(): void {
     this.reservas.crear(this.peticion()).subscribe({
       next: (reserva) => {
+        if (reserva.estado === 'PENDIENTE_PAGO') {
+          // Sin dejar el formulario en el historial: al volver atrás se crearía otra reserva
+          void this.router.navigate(['/reserva', reserva.localizador, 'pago'], {
+            replaceUrl: true,
+          });
+          return;
+        }
         this.enviando.set(false);
         this.creada.set(reserva);
       },
@@ -451,7 +489,10 @@ export class ReservaWeb {
   private peticion(): PeticionReserva {
     const seleccion = this.seleccion()!;
     const suplementos = this.seleccionados();
-    const extras = suplementos.length > 0 ? { suplementos } : {};
+    const extras = {
+      ...(suplementos.length > 0 ? { suplementos } : {}),
+      ...(this.metodoPago() === 'TARJETA_TPVV' ? { metodoPago: this.metodoPago() } : {}),
+    };
 
     if (seleccion.modo === 'habitacion') {
       return {

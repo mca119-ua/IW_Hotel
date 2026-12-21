@@ -91,8 +91,15 @@ export function historial(r: ReservaRecepcion): EventoHistorial[] {
 /** Forma de pago y estado, p. ej. «En el hotel · pendiente: 360,00 €». */
 export function pagoTexto(r: ReservaRecepcion): string {
   const metodo = metodoPagoTexto(r.reserva.pago.metodo);
+  const { estado, devuelto, enDevolucion } = r.reserva.pago;
   if (r.reserva.estado === 'CANCELADA') {
-    return metodo;
+    if (enDevolucion > 0) {
+      return `${metodo} · devolución en curso: ${euros(enDevolucion)}`;
+    }
+    return devuelto > 0 ? `${metodo} · devuelto: ${euros(devuelto)}` : metodo;
+  }
+  if (estado === 'RECHAZADO') {
+    return `${metodo} · rechazada, puede reintentarlo`;
   }
   return r.importePendiente > 0
     ? `${metodo} · pendiente: ${euros(r.importePendiente)}`

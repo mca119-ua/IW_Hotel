@@ -32,6 +32,17 @@ describe('ReservasService', () => {
     peticion.flush({ localizador: 'IMP-2612-7KQ4ZP' });
   });
 
+  it('consulta si hay pago con tarjeta y paga una reserva', () => {
+    servicio.pagoTarjeta().subscribe();
+    http.expectOne({ method: 'GET', url: `${API_RESERVAS}/pagos/tarjeta` }).flush({});
+
+    servicio.pagar('IMP-2612-7KQ4ZP', 'RECHAZADA').subscribe();
+    const pago = http.expectOne(`${API_RESERVAS}/reservas/IMP-2612-7KQ4ZP/pago`);
+    expect(pago.request.method).toBe('POST');
+    expect(pago.request.body).toEqual({ tarjeta: 'RECHAZADA' });
+    pago.flush({});
+  });
+
   it('consulta las reservas propias y filtra por localizador', () => {
     servicio.misReservas('IMP-26').subscribe();
     const peticion = http.expectOne(`${API_RESERVAS}/mis-reservas?localizador=IMP-26`);

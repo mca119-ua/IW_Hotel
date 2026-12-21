@@ -39,6 +39,10 @@ export interface PagoReserva {
   pagado: number;
   pendiente: number;
   devuelto: number;
+  /** Lo que se está devolviendo a la tarjeta y el TPVV aún no ha completado. */
+  enDevolucion: number;
+  /** Hasta cuándo se puede pagar con tarjeta; solo en reservas PENDIENTE_PAGO. */
+  caducaEn: string | null;
 }
 
 /** Reserva con su desglose de precio (IVA incluido) y el plazo de cancelación. */
@@ -89,7 +93,19 @@ export interface PeticionReserva {
   personas: number;
   /** Ids de los suplementos elegidos. */
   suplementos?: number[];
+  /** Si no se indica, EN_HOTEL. */
+  metodoPago?: MetodoPago;
 }
+
+/** Respuesta de `GET /api/v1/pagos/tarjeta`. */
+export interface EstadoPagoTarjeta {
+  disponible: boolean;
+  simulado: boolean;
+  minutosParaPagar: number;
+}
+
+/** Tarjeta de prueba elegida: nunca se piden datos de una tarjeta real (RF-23). */
+export type TarjetaPrueba = 'ACEPTADA' | 'RECHAZADA';
 
 /** Cuerpo de `PATCH /api/v1/mis-reservas/{localizador}`. */
 export interface PeticionFechas {

@@ -67,6 +67,7 @@ export class MisReservas implements OnInit {
   protected readonly guardandoCancelacion = signal(false);
 
   protected readonly euros = euros;
+  protected readonly horaDe = horaDe;
   protected readonly fecha = fecha;
   protected readonly estadoReservaTexto = estadoReservaTexto;
   protected readonly pagoReservaTexto = pagoReservaTexto;
@@ -213,10 +214,15 @@ export class MisReservas implements OnInit {
     this.guardandoCancelacion.set(true);
     this.error.set(null);
     this.reservas.cancelar(reserva.localizador, this.motivo.value.trim() || undefined).subscribe({
-      next: () => {
+      next: ({ pago }) => {
         this.guardandoCancelacion.set(false);
         this.cerrarPaneles();
-        this.aviso.set(`La reserva ${reserva.localizador} se ha cancelado.`);
+        this.aviso.set(
+          `La reserva ${reserva.localizador} se ha cancelado.` +
+            (pago.enDevolucion > 0
+              ? ` La devolución de ${euros(pago.enDevolucion)} a tu tarjeta está en curso.`
+              : ''),
+        );
         this.cargar();
       },
       error: (e: unknown) => {

@@ -256,6 +256,8 @@
                             @if (errorCobro(); as texto) {
                               <p class="mensaje-campo" role="alert">{{ texto }}</p>
                             }
+                          } @else if (r.reserva.estado === 'PENDIENTE_PAGO') {
+                            <small>Pagando con tarjeta</small>
                           } @else {
                             <button
                               type="button"

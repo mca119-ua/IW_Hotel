@@ -39,6 +39,8 @@ describe('Formato de reservas', () => {
       pagado: 387,
       pendiente: 30,
       devuelto: 0,
+      enDevolucion: 0,
+      caducaEn: null,
     };
     expect(pagoReservaTexto(pago)).toBe(
       `En el hotel · pendiente · pagado ${euros(387)} · por pagar ${euros(30)}`,
@@ -46,6 +48,32 @@ describe('Formato de reservas', () => {
     expect(
       pagoReservaTexto({ ...pago, estado: 'REEMBOLSADO', pagado: 0, pendiente: 0, devuelto: 387 }),
     ).toBe(`En el hotel · reembolsado · devuelto ${euros(387)}`);
+  });
+
+  it('distingue una devolución en curso de una ya hecha', () => {
+    const pago: PagoReserva = {
+      metodo: 'TARJETA_TPVV',
+      estado: 'PAGADO',
+      importe: 380,
+      pagado: 190,
+      pendiente: 0,
+      devuelto: 0,
+      enDevolucion: 190,
+      caducaEn: null,
+    };
+    expect(pagoReservaTexto(pago)).toBe(
+      `Tarjeta · pagado ${euros(190)} · devolución en curso de ${euros(190)}`,
+    );
+    expect(pagoReservaTexto({ ...pago, pagado: 0, enDevolucion: 380 })).toBe(
+      `Tarjeta · devolución en curso de ${euros(380)}`,
+    );
+    expect(pagoReservaTexto({ ...pago, pagado: 380, enDevolucion: 0 })).toBe(
+      `Tarjeta · pagado ${euros(380)}`,
+    );
+    const devuelto = { estado: 'REEMBOLSADO', pagado: 0, enDevolucion: 0, devuelto: 380 } as const;
+    expect(pagoReservaTexto({ ...pago, ...devuelto })).toBe(
+      `Tarjeta · reembolsado · devuelto ${euros(380)}`,
+    );
   });
 
   it('solo habla de devolución si se había pagado de más', () => {

@@ -36,13 +36,15 @@
       </div>
       @if (activa()) {
         <div class="acciones">
-          <button type="button" class="secundario" (click)="abrir('modificar')">
-            Modificar fechas
-          </button>
-          @if (d.importePendiente > 0) {
-            <button type="button" class="secundario" (click)="abrir('cobrar')">
-              Registrar cobro
+          @if (d.reserva.estado === 'CONFIRMADA') {
+            <button type="button" class="secundario" (click)="abrir('modificar')">
+              Modificar fechas
             </button>
+            @if (d.importePendiente > 0) {
+              <button type="button" class="secundario" (click)="abrir('cobrar')">
+                Registrar cobro
+              </button>
+            }
           }
           <button type="button" class="secundario peligro" (click)="abrir('cancelar')">
             Cancelar reserva
@@ -53,6 +55,13 @@
 
     @if (exito(); as texto) {
       <p class="exito" role="status">{{ texto }}</p>
+    }
+
+    @if (d.reserva.estado === 'PENDIENTE_PAGO') {
+      <p class="nota retenida">
+        Falta que el cliente la pague con tarjeta. El espacio queda retenido hasta las
+        {{ horaDe(d.reserva.pago.caducaEn ?? '') }}; si no paga antes, se cancelará.
+      </p>
     }
 
     @switch (accion()) {
@@ -158,7 +167,12 @@
         <section class="tarjeta accion confirmar" aria-labelledby="titulo-cancelar">
           <h2 id="titulo-cancelar">¿Cancelar la reserva?</h2>
           <p>
-            Se liberará {{ espacio() }} y se avisará a {{ d.cliente.nombre }} por correo.
+            Se liberará {{ espacio()
+            }}{{
+              d.reserva.estado === 'CONFIRMADA'
+                ? ' y se avisará a ' + d.cliente.nombre + ' por correo'
+                : ''
+            }}.
             @if (d.importePagado > 0) {
               Se devolverán {{ euros(d.importePagado) }} al método de pago original.
             }
@@ -291,6 +305,12 @@
               <span>{{ euros(d.reserva.pago.devuelto) }}</span>
             </li>
           }
+          @if (d.reserva.pago.enDevolucion > 0) {
+            <li>
+              <span>Devolución en curso</span>
+              <span>{{ euros(d.reserva.pago.enDevolucion) }}</span>
+            </li>
+          }
         </ul>
       </section>
 
@@ -304,7 +324,7 @@
             </li>
           }
         </ol>
-        @if (activa()) {
+        @if (d.reserva.estado === 'CONFIRMADA') {
           <p class="nota">
             Como recepción puedes modificar o cancelar esta reserva en cualquier momento, también
             con menos de 48 h.

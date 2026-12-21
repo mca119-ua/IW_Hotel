@@ -20,7 +20,7 @@ import { RecuperarContrasena } from './paginas/recuperar-contrasena/recuperar-co
 import { Registro } from './paginas/registro/registro';
 import { Salas } from './paginas/salas/salas';
 import { Rol } from './seguridad/auth.modelos';
-import { conRol } from './seguridad/guards';
+import { autenticado, conRol } from './seguridad/guards';
 
 const HOTEL = 'Hotel Imperial';
 
@@ -122,6 +122,13 @@ export const routes: Routes = [
     path: 'reserva',
     loadComponent: () => import('./paginas/reserva/reserva').then((m) => m.ReservaWeb),
     title: `Reserva · ${HOTEL}`,
+  },
+  {
+    path: 'reserva/:localizador/pago',
+    canActivate: [autenticado],
+    loadComponent: () =>
+      import('./paginas/pago-reserva/pago-reserva').then((m) => m.PagoReservaTarjeta),
+    title: `Pago de la reserva · ${HOTEL}`,
   },
   { path: 'contacto', component: Contacto, title: `Contacto · ${HOTEL}` },
   { path: 'iniciar-sesion', component: IniciarSesion, title: `Iniciar sesión · ${HOTEL}` },
