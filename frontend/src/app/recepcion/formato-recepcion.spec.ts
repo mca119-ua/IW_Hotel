@@ -53,6 +53,24 @@ describe('formato de recepción', () => {
     expect(pagoTexto(reservaRecepcion({ estado: 'CANCELADA' }))).toBe('En el hotel');
   });
 
+  it('indica el pago con tarjeta rechazado y las devoluciones', () => {
+    const tarjeta = { ...reservaDePrueba().pago, metodo: 'TARJETA_TPVV' as const, pendiente: 0 };
+    const rechazada = { ...tarjeta, estado: 'RECHAZADO' as const };
+    expect(pagoTexto(reservaRecepcion({ estado: 'PENDIENTE_PAGO', pago: rechazada }))).toBe(
+      'Tarjeta · rechazada, puede reintentarlo',
+    );
+    const cancelada = (pago: Partial<typeof tarjeta>) =>
+      normalizar(
+        pagoTexto(reservaRecepcion({ estado: 'CANCELADA', pago: { ...tarjeta, ...pago } })),
+      );
+    expect(cancelada({ estado: 'PAGADO', enDevolucion: 576 })).toBe(
+      'Tarjeta · devolución en curso: 576,00 €',
+    );
+    expect(cancelada({ estado: 'REEMBOLSADO', devuelto: 576 })).toBe(
+      'Tarjeta · devuelto: 576,00 €',
+    );
+  });
+
   describe('búsqueda rápida', () => {
     it('reconoce un localizador', () => {
       expect(filtrosDeBusqueda(' imp-2612-7kq4zp ')).toEqual({ localizador: 'imp-2612-7kq4zp' });

@@ -4,6 +4,8 @@ import {
   BusquedaSala,
   parametrosDeBusqueda,
 } from '../catalogo/componentes/buscador-disponibilidad/buscador-disponibilidad.modelos';
+import { fechaDe, horaDe } from './formato-reserva';
+import { Reserva } from './reservas.modelos';
 
 /** Una habitación elegida en los resultados; el cliente reserva un tipo, no una habitación concreta. */
 export interface SeleccionHabitacion extends BusquedaHabitacion {
@@ -79,6 +81,29 @@ export function parametrosSeleccion(seleccion: SeleccionReserva): Record<string,
   return {
     ...parametrosDeBusqueda(seleccion),
     salaId: String(seleccion.salaId),
+  };
+}
+
+/** La selección con la que se hizo una reserva, para volver a reservar lo mismo. */
+export function seleccionDeReserva(reserva: Reserva): SeleccionReserva {
+  if (reserva.espacio.tipo === 'HABITACION') {
+    return {
+      modo: 'habitacion',
+      tipoHabitacionId: reserva.espacio.tipoHabitacionId ?? 0,
+      entrada: fechaDe(reserva.inicio),
+      salida: fechaDe(reserva.fin),
+      huespedes: reserva.personas,
+    };
+  }
+  const diaCompleto = reserva.diaCompleto === true;
+  return {
+    modo: 'sala',
+    salaId: reserva.espacio.id,
+    fecha: fechaDe(reserva.inicio),
+    horaInicio: diaCompleto ? null : horaDe(reserva.inicio),
+    horaFin: diaCompleto ? null : horaDe(reserva.fin),
+    diaCompleto,
+    asistentes: reserva.personas,
   };
 }
 

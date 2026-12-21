@@ -1,6 +1,6 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { Router, provideRouter } from '@angular/router';
 import { RouterTestingHarness } from '@angular/router/testing';
 import { of, throwError } from 'rxjs';
 import {
@@ -13,7 +13,7 @@ import {
 } from '../../catalogo/catalogo.modelos';
 import { CatalogoService } from '../../catalogo/catalogo.service';
 import { hoyISO, sumarDias } from '../../catalogo/formato';
-import { reservaDePrueba } from '../../reservas/datos-prueba';
+import { reservaDePrueba, reservaPorPagar } from '../../reservas/datos-prueba';
 import { ReservasService } from '../../reservas/reservas.service';
 import { LUCIA } from '../../seguridad/datos-prueba';
 import { UsuarioActual } from '../../seguridad/auth.modelos';
@@ -120,7 +120,10 @@ function crearCatalogo() {
 }
 
 function crearReservas() {
-  return { crear: vi.fn(() => of(reservaDePrueba())) };
+  return {
+    crear: vi.fn(() => of(reservaDePrueba())),
+    pagoTarjeta: vi.fn(() => of({ disponible: true, simulado: true, minutosParaPagar: 10 })),
+  };
 }
 
 function authCon(usuario: UsuarioActual | null) {
@@ -295,6 +298,38 @@ describe('ReservaWeb', () => {
     expect(html.textContent).toContain('¡Listo, Lucía!');
     expect(html.textContent).toContain('IMP-2612-SALA01');
     expect(html.textContent).toContain('Te hemos enviado un correo');
+  });
+
+  it('con tarjeta retiene la reserva y lleva al pago', async () => {
+    const reservas = crearReservas();
+    const porPagar = reservaPorPagar('2027-01-01T12:00:00+01:00');
+    reservas.crear.mockReturnValue(of(porPagar));
+    const { harness, html } = await abrir(URL_HABITACION, { reservas });
+    expect(casilla(html, 'Pago en el hotel').checked).toBe(true);
+
+    casilla(html, 'Pago con tarjeta').click();
+    harness.detectChanges();
+    expect(html.textContent).toContain('Te guardamos el espacio 10 minutos');
+    boton(html, 'Reservar y pagar')!.click();
+    await harness.fixture.whenStable();
+
+    expect(reservas.crear).toHaveBeenCalledWith(
+      expect.objectContaining({ tipoHabitacionId: 2, metodoPago: 'TARJETA_TPVV' }),
+    );
+    expect(TestBed.inject(Router).url).toBe(`/reserva/${porPagar.localizador}/pago`);
+  });
+
+  it.each([
+    ['no está disponible', of({ disponible: false, simulado: false, minutosParaPagar: 10 })],
+    ['no se puede consultar', throwError(() => new HttpErrorResponse({ status: 0 }))],
+  ])('solo ofrece el pago en el hotel si el de tarjeta %s', async (_caso, respuesta) => {
+    const reservas = crearReservas();
+    reservas.pagoTarjeta.mockReturnValue(respuesta);
+    const { html } = await abrir(URL_HABITACION, { reservas });
+
+    expect(casilla(html, 'Pago con tarjeta').disabled).toBe(true);
+    expect(html.textContent).toContain('No está disponible en este momento');
+    expect(boton(html, 'Confirmar reserva')!.disabled).toBe(false);
   });
 
   it('explica el 409 al confirmar sin perder la selección', async () => {

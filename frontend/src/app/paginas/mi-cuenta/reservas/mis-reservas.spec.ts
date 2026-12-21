@@ -1,7 +1,11 @@
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of } from 'rxjs';
-import { misReservasDePrueba, reservaDePrueba } from '../../../reservas/datos-prueba';
+import {
+  misReservasDePrueba,
+  reservaDePrueba,
+  reservaPorPagar,
+} from '../../../reservas/datos-prueba';
 import { ReservasService } from '../../../reservas/reservas.service';
 import { MisReservas } from './mis-reservas';
 
@@ -153,6 +157,42 @@ describe('MisReservas', () => {
 
     expect(servicio.cancelar).toHaveBeenCalledWith(FUTURA.localizador, 'Cambio de planes');
     expect(html.textContent).toContain('se ha cancelado');
+  });
+
+  it('lleva a pagar una reserva retenida, sin cambiar fechas ni justificante', async () => {
+    const porPagar = reservaPorPagar('2026-12-21T11:10:00+01:00');
+    const { fixture, html } = await crear(misReservasDePrueba({ futuras: [porPagar] }));
+
+    expect(html.textContent).toContain('Pendiente de pago');
+    expect(html.textContent).toContain('hasta las 11:10');
+    const enlace = [...html.querySelectorAll('a')].find((a) => a.textContent?.includes('Pagar'))!;
+    expect(enlace.getAttribute('href')).toBe(`/reserva/${porPagar.localizador}/pago`);
+    expect(boton(html, 'Cambiar fechas')).toBeUndefined();
+    expect(boton(html, 'Descargar justificante')).toBeUndefined();
+
+    boton(html, 'Cancelar reserva').click();
+    fixture.detectChanges();
+    expect(html.textContent).not.toContain('se avisará por correo');
+  });
+
+  it('avisa de la devolución en curso al cancelar una reserva pagada con tarjeta', async () => {
+    const pagada = reservaDePrueba({
+      pago: { ...FUTURA.pago, metodo: 'TARJETA_TPVV', estado: 'PAGADO', pagado: 576, pendiente: 0 },
+    });
+    const datos = misReservasDePrueba({ futuras: [pagada] });
+    const servicio = servicioDePrueba(datos);
+    servicio.cancelar.mockReturnValue(
+      of({ ...pagada, pago: { ...pagada.pago, pagado: 0, enDevolucion: 576 } }),
+    );
+    const { fixture, html } = await crear(datos, servicio);
+
+    boton(html, 'Cancelar reserva').click();
+    fixture.detectChanges();
+    expect(html.textContent).toContain('Te devolveremos 576,00');
+    boton(html, 'Sí, cancelar la reserva').click();
+    fixture.detectChanges();
+
+    expect(html.querySelector('.aviso')?.textContent).toMatch(/devolución de 576,00.* en curso/);
   });
 
   it('muestra un estado vacío cuando no hay reservas', async () => {

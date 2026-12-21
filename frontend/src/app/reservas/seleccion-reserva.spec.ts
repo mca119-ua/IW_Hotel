@@ -1,9 +1,12 @@
 import { convertToParamMap } from '@angular/router';
+import { reservaSala } from '../recepcion/datos-prueba';
+import { reservaDePrueba } from './datos-prueba';
 import {
   leerSeleccion,
   limiteCancelacion,
   parametrosBusquedaDeSeleccion,
   parametrosSeleccion,
+  seleccionDeReserva,
 } from './seleccion-reserva';
 
 const ENTRADA = '2027-06-28';
@@ -141,5 +144,31 @@ describe('Selección de reserva', () => {
         asistentes: 20,
       }),
     ).toContain('8 jul 2027');
+  });
+
+  it('recupera la selección de una reserva para volver a reservar', () => {
+    expect(seleccionDeReserva(reservaDePrueba())).toEqual({
+      modo: 'habitacion',
+      tipoHabitacionId: 2,
+      entrada: '2027-06-28',
+      salida: '2027-07-02',
+      huespedes: 2,
+    });
+    const sala = {
+      modo: 'sala',
+      salaId: 301,
+      fecha: '2027-06-28',
+      horaInicio: '09:00',
+      horaFin: '13:00',
+      diaCompleto: false,
+      asistentes: 20,
+    };
+    expect(seleccionDeReserva(reservaSala())).toEqual(sala);
+    expect(seleccionDeReserva(reservaSala({ diaCompleto: true }))).toEqual({
+      ...sala,
+      horaInicio: null,
+      horaFin: null,
+      diaCompleto: true,
+    });
   });
 });

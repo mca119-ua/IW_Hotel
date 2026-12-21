@@ -2,60 +2,6 @@
   padding-block: 2rem 3rem;
 }
 
-.pasos {
-  margin-bottom: 1.75rem;
-
-  ol {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.5rem 1.75rem;
-    margin: 0;
-    padding: 0;
-    list-style: none;
-    color: var(--color-gris);
-    font-size: 0.9rem;
-  }
-
-  li {
-    display: flex;
-    gap: 0.45rem;
-    align-items: center;
-
-    span {
-      display: grid;
-      place-items: center;
-      width: 1.5rem;
-      height: 1.5rem;
-      border: 1px solid var(--color-borde);
-      border-radius: 50%;
-      background: #fff;
-      font-size: 0.8rem;
-      font-weight: 700;
-    }
-
-    &.activo {
-      color: var(--color-marino);
-      font-weight: 700;
-
-      span {
-        border-color: var(--color-dorado);
-        background: var(--color-dorado);
-        color: var(--color-marino-oscuro);
-      }
-    }
-
-    &.completado {
-      color: var(--color-marino);
-
-      span {
-        border-color: var(--color-exito);
-        background: var(--color-exito);
-        color: #fff;
-      }
-    }
-  }
-}
-
 .etiqueta {
   margin: 0 0 0.3rem;
   color: var(--color-dorado);
@@ -198,10 +144,16 @@
 }
 
 .pago {
+  margin-bottom: 0.6rem;
   padding: 0.75rem 0.9rem;
   border: 1px solid var(--color-borde);
   border-radius: 8px;
   background: var(--color-crema);
+
+  &.inactiva {
+    opacity: 0.7;
+    cursor: not-allowed;
+  }
 
   strong {
     display: block;
@@ -322,53 +274,6 @@
   display: flex;
   flex-wrap: wrap;
   gap: 0.6rem;
-}
-
-.exito {
-  border-color: var(--color-exito);
-  background: #f4fbf7;
-
-  h1 {
-    font-size: clamp(1.9rem, 4vw, 2.6rem);
-  }
-
-  .localizador {
-    font-size: 1.1rem;
-  }
-
-  .localizador strong {
-    padding: 0.1rem 0.55rem;
-    border-radius: 4px;
-    background: var(--color-marino);
-    color: #fff;
-    font-family: var(--fuente-titulos);
-    letter-spacing: 0.04em;
-  }
-}
-
-.resumen-final {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
-  gap: 0.85rem 1.5rem;
-  margin: 1.25rem 0;
-
-  dt {
-    color: var(--color-gris);
-    font-size: 0.8rem;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-  }
-
-  dd {
-    margin: 0.2rem 0 0;
-    font-weight: 600;
-    overflow-wrap: anywhere;
-  }
-
-  .total {
-    color: var(--color-marino);
-    font-size: 1.1rem;
-  }
 }
 
 button:disabled {

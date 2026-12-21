@@ -1,89 +1,8 @@
 <div class="contenedor pagina">
-  <nav class="pasos" aria-label="Pasos de la reserva">
-    <ol>
-      <li
-        [class.activo]="paso() === 1"
-        [class.completado]="paso() > 1"
-        [attr.aria-current]="paso() === 1 ? 'step' : null"
-      >
-        <span aria-hidden="true">1</span> Buscar
-      </li>
-      <li
-        [class.activo]="paso() === 2"
-        [class.completado]="paso() > 2"
-        [attr.aria-current]="paso() === 2 ? 'step' : null"
-      >
-        <span aria-hidden="true">2</span> Identificarse
-      </li>
-      <li
-        [class.activo]="paso() === 3"
-        [class.completado]="paso() > 3"
-        [attr.aria-current]="paso() === 3 ? 'step' : null"
-      >
-        <span aria-hidden="true">3</span> Confirmar y pagar
-      </li>
-      <li [class.activo]="paso() === 4" [attr.aria-current]="paso() === 4 ? 'step' : null">
-        <span aria-hidden="true">4</span> Listo
-      </li>
-    </ol>
-  </nav>
+  <app-pasos-reserva [paso]="paso()" />
 
   @if (creada(); as reserva) {
-    <section class="tarjeta exito" aria-labelledby="titulo-listo">
-      <p class="etiqueta">Reserva confirmada</p>
-      <h1 id="titulo-listo">¡Listo, {{ usuario()?.nombre }}!</h1>
-      <p class="localizador">
-        Tu localizador es <strong>{{ reserva.localizador }}</strong>
-      </p>
-      <p>
-        Te hemos enviado un correo con el localizador y el desglose de la reserva. Guarda el
-        localizador para cualquier consulta.
-      </p>
-
-      <dl class="resumen-final">
-        <div>
-          <dt>Espacio</dt>
-          <dd>{{ reserva.espacio.nombre }}</dd>
-        </div>
-        <div>
-          <dt>Fechas</dt>
-          <dd>
-            @if (reserva.espacio.tipo === 'HABITACION') {
-              {{ rangoFechas(fechaDe(reserva.inicio), fechaDe(reserva.fin)) }}
-            } @else {
-              {{ fecha(fechaDe(reserva.inicio)) }} ·
-              {{
-                reserva.diaCompleto
-                  ? 'día completo'
-                  : horaDe(reserva.inicio) + ' – ' + horaDe(reserva.fin)
-              }}
-            }
-          </dd>
-        </div>
-        <div>
-          <dt>{{ reserva.espacio.tipo === 'HABITACION' ? 'Huéspedes' : 'Asistentes' }}</dt>
-          <dd>{{ reserva.personas }}</dd>
-        </div>
-        <div>
-          <dt>Total</dt>
-          <dd class="total">{{ euros(reserva.total) }}</dd>
-        </div>
-        <div>
-          <dt>Pago</dt>
-          <dd>En el hotel · pendiente al llegar</dd>
-        </div>
-      </dl>
-
-      <p class="plazo">
-        Podrás cancelar por la web hasta el {{ fecha(fechaDe(reserva.cancelableHasta)) }} a las
-        {{ horaDe(reserva.cancelableHasta) }}.
-      </p>
-
-      <div class="acciones">
-        <a class="boton" routerLink="/mi-cuenta/reservas">Ver mis reservas</a>
-        <a class="boton-secundario" routerLink="/">Volver a la portada</a>
-      </div>
-    </section>
+    <app-reserva-confirmada [reserva]="reserva" />
   } @else if (seleccion(); as elegida) {
     <header class="cabecera">
       <div>
@@ -220,13 +139,37 @@
               <section class="bloque" aria-labelledby="titulo-pago">
                 <h3 id="titulo-pago">Pago</h3>
                 <label class="casilla pago">
-                  <input type="radio" name="pago" checked disabled />
+                  <input
+                    type="radio"
+                    name="pago"
+                    [checked]="metodoPago() === 'EN_HOTEL'"
+                    (change)="metodoPago.set('EN_HOTEL')"
+                  />
                   <span>
                     <strong>Pago en el hotel</strong>
                     <span class="nota">Pagas al llegar. No se cobra nada ahora.</span>
                   </span>
                 </label>
-                <p class="nota">El pago con tarjeta llegará en una próxima versión.</p>
+                <label class="casilla pago" [class.inactiva]="!tarjetaDisponible()">
+                  <input
+                    type="radio"
+                    name="pago"
+                    [checked]="metodoPago() === 'TARJETA_TPVV'"
+                    [disabled]="!tarjetaDisponible()"
+                    (change)="metodoPago.set('TARJETA_TPVV')"
+                  />
+                  <span>
+                    <strong>Pago con tarjeta</strong>
+                    <span class="nota">
+                      @if (tarjetaDisponible()) {
+                        Pagas ahora. Te guardamos el espacio {{ minutosParaPagar() }} minutos para
+                        completar el pago.
+                      } @else {
+                        No está disponible en este momento. Puedes elegir el pago en el hotel.
+                      }
+                    </span>
+                  </span>
+                </label>
               </section>
             </div>
 
@@ -284,7 +227,7 @@
                 [disabled]="!puedeConfirmar()"
                 (click)="confirmar()"
               >
-                {{ enviando() ? 'Confirmando…' : 'Confirmar reserva' }}
+                {{ textoConfirmar() }}
               </button>
               <p class="nota centro">
                 Al confirmar aceptas las condiciones de la reserva y la política de privacidad.
@@ -299,8 +242,8 @@
       <p class="etiqueta">Reserva</p>
       <h1>Busca tu estancia</h1>
       <p>
-        Elige fechas y huéspedes, o una sala y su franja. Después podrás confirmar la reserva con
-        pago en el hotel.
+        Elige fechas y huéspedes, o una sala y su franja. Después podrás confirmar la reserva y
+        pagarla con tarjeta o en el hotel.
       </p>
     </header>
 

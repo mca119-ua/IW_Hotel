@@ -1,0 +1,55 @@
+<section class="tarjeta exito" aria-labelledby="titulo-listo">
+  <p class="etiqueta">Reserva confirmada</p>
+  <h1 id="titulo-listo" #titulo tabindex="-1">¡Listo, {{ usuario()?.nombre }}!</h1>
+  <p class="localizador">
+    Tu localizador es <strong>{{ reserva().localizador }}</strong>
+  </p>
+  <p>
+    Te hemos enviado un correo con el localizador y el desglose de la reserva. Guarda el localizador
+    para cualquier consulta.
+  </p>
+
+  <dl class="resumen-final">
+    <div>
+      <dt>Espacio</dt>
+      <dd>{{ reserva().espacio.nombre }}</dd>
+    </div>
+    <div>
+      <dt>Fechas</dt>
+      <dd>
+        @if (reserva().espacio.tipo === 'HABITACION') {
+          {{ rangoFechas(fechaDe(reserva().inicio), fechaDe(reserva().fin)) }}
+        } @else {
+          {{ fecha(fechaDe(reserva().inicio)) }} ·
+          {{
+            reserva().diaCompleto
+              ? 'día completo'
+              : horaDe(reserva().inicio) + ' – ' + horaDe(reserva().fin)
+          }}
+        }
+      </dd>
+    </div>
+    <div>
+      <dt>{{ reserva().espacio.tipo === 'HABITACION' ? 'Huéspedes' : 'Asistentes' }}</dt>
+      <dd>{{ reserva().personas }}</dd>
+    </div>
+    <div>
+      <dt>Total</dt>
+      <dd class="total">{{ euros(reserva().total) }}</dd>
+    </div>
+    <div>
+      <dt>Pago</dt>
+      <dd>{{ pago() }}</dd>
+    </div>
+  </dl>
+
+  <p class="plazo">
+    Podrás cancelar por la web hasta el {{ fecha(fechaDe(reserva().cancelableHasta)) }} a las
+    {{ horaDe(reserva().cancelableHasta) }}.
+  </p>
+
+  <div class="acciones">
+    <a class="boton" routerLink="/mi-cuenta/reservas">Ver mis reservas</a>
+    <a class="boton-secundario" routerLink="/">Volver a la portada</a>
+  </div>
+</section>

@@ -203,7 +203,12 @@ export class DetalleReserva {
     this.recepcion
       .cancelarReserva(datos.reserva.localizador, this.motivo().trim() || undefined)
       .subscribe({
-        next: () => this.terminar('Reserva cancelada. Se ha avisado al cliente por correo.'),
+        next: () =>
+          this.terminar(
+            datos.reserva.estado === 'CONFIRMADA'
+              ? 'Reserva cancelada. Se ha avisado al cliente por correo.'
+              : 'Reserva cancelada.',
+          ),
         error: (error: unknown) =>
           this.fallar(error, 'No se ha podido cancelar la reserva. Inténtalo de nuevo.'),
       });

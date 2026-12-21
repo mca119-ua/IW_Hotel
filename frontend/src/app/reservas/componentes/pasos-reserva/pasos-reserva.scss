@@ -1,0 +1,53 @@
+.pasos {
+  margin-bottom: 1.75rem;
+
+  ol {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1.75rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    color: var(--color-gris);
+    font-size: 0.9rem;
+  }
+
+  li {
+    display: flex;
+    gap: 0.45rem;
+    align-items: center;
+
+    span {
+      display: grid;
+      place-items: center;
+      width: 1.5rem;
+      height: 1.5rem;
+      border: 1px solid var(--color-borde);
+      border-radius: 50%;
+      background: #fff;
+      font-size: 0.8rem;
+      font-weight: 700;
+    }
+
+    &.activo {
+      color: var(--color-marino);
+      font-weight: 700;
+
+      span {
+        border-color: var(--color-dorado);
+        background: var(--color-dorado);
+        color: var(--color-marino-oscuro);
+      }
+    }
+
+    &.completado {
+      color: var(--color-marino);
+
+      span {
+        border-color: var(--color-exito);
+        background: var(--color-exito);
+        color: #fff;
+      }
+    }
+  }
+}

@@ -2,6 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
+import { reservaPorPagar } from '../../../reservas/datos-prueba';
 import { euros } from '../../../catalogo/formato';
 import { MARIA, reservaRecepcion, reservaSala } from '../../../recepcion/datos-prueba';
 import { ReservaRecepcion } from '../../../recepcion/recepcion.modelos';
@@ -106,6 +107,27 @@ describe('DetalleReserva', () => {
     const { html } = crear(crearRecepcion(reservaRecepcion({ estado: 'CANCELADA' })));
     expect(html.querySelector('.acciones')).toBeNull();
     expect(html.textContent).not.toContain('menos de 48 h');
+  });
+
+  it('con el pago con tarjeta pendiente solo permite cancelar', () => {
+    const { html } = crear(
+      crearRecepcion(reservaRecepcion(reservaPorPagar('2026-12-21T11:10:00+01:00'))),
+    );
+    expect(texto(html)).toContain('retenido hasta las 11:10');
+    expect(html.querySelector('.acciones')?.textContent?.trim()).toBe('Cancelar reserva');
+  });
+
+  it('muestra una devolución en curso', () => {
+    const pago = reservaRecepcion().reserva.pago;
+    const { html } = crear(
+      crearRecepcion(
+        reservaRecepcion({
+          estado: 'CANCELADA',
+          pago: { ...pago, metodo: 'TARJETA_TPVV', estado: 'PAGADO', enDevolucion: 576 },
+        }),
+      ),
+    );
+    expect(texto(html)).toMatch(/Devolución en curso\s*576,00/);
   });
 
   it('simula el cambio de fechas y después lo confirma', () => {

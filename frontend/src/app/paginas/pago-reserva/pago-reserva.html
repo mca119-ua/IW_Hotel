@@ -1,0 +1,165 @@
+<div class="contenedor pagina">
+  <app-pasos-reserva [paso]="reserva()?.estado === 'CONFIRMADA' ? 4 : 3" />
+
+  @if (cargando()) {
+    <app-estado-carga texto="Cargando la reserva…" />
+  } @else if (errorCarga(); as texto) {
+    <app-estado-error [mensaje]="texto" (reintentar)="cargar()" />
+    <p><a routerLink="/mi-cuenta/reservas">Ver mis reservas</a></p>
+  } @else if (reserva(); as r) {
+    @if (r.estado === 'CONFIRMADA') {
+      <app-reserva-confirmada [reserva]="r" />
+    } @else if (r.estado === 'CANCELADA') {
+      <section class="tarjeta" aria-labelledby="titulo-cancelada" role="status">
+        <p class="etiqueta">Reserva cancelada</p>
+        @if (abandonada()) {
+          <h1 id="titulo-cancelada">Has cancelado la reserva</h1>
+          <p>El espacio ha quedado libre.</p>
+        } @else if (sinPagar()) {
+          <h1 id="titulo-cancelada">La reserva no llegó a pagarse</h1>
+          <p>
+            Ha terminado el plazo o se canceló antes de pagarla, y el espacio ha quedado libre. No
+            se ha cobrado nada.
+          </p>
+        } @else {
+          <h1 id="titulo-cancelada">Esta reserva está cancelada</h1>
+          <p>Puedes ver el estado del pago y de la devolución en «Mis reservas».</p>
+        }
+        <div class="acciones">
+          <a class="boton" routerLink="/reserva" [queryParams]="otraVez()">Volver a reservar</a>
+          <a class="boton-secundario" routerLink="/mi-cuenta/reservas">Ver mis reservas</a>
+        </div>
+      </section>
+    } @else {
+      <header class="cabecera">
+        <div>
+          <p class="etiqueta">Pago con tarjeta</p>
+          <h1>Paga tu reserva</h1>
+        </div>
+      </header>
+
+      <div class="columnas">
+        <section class="tarjeta" aria-labelledby="titulo-tarjeta">
+          <h2 id="titulo-tarjeta">3 · Pago</h2>
+
+          @if (segundos() > 0) {
+            <p class="retencion" [class.apura]="segundos() <= 60">
+              <span class="reloj" role="timer" aria-label="Tiempo para pagar">{{ reloj() }}</span>
+              <span>
+                Te guardamos el espacio hasta las {{ horaDe(r.pago.caducaEn ?? '') }}. Si no pagas
+                antes, la reserva se cancelará.
+              </span>
+            </p>
+          } @else {
+            <p class="retencion apura" role="status">
+              Ha terminado el plazo para pagar. Estamos comprobando cómo ha quedado la reserva;
+              puede tardar un minuto…
+            </p>
+          }
+
+          @if (error(); as texto) {
+            <div class="error" role="alert">
+              <span aria-hidden="true">⚠</span> {{ texto }}
+              @if (sesionCaducada()) {
+                <a
+                  class="boton-secundario"
+                  routerLink="/iniciar-sesion"
+                  [queryParams]="{ volver: '/reserva/' + r.localizador + '/pago' }"
+                >
+                  Volver a iniciar sesión
+                </a>
+              }
+            </div>
+          } @else if (rechazada()) {
+            <div class="error" role="alert">
+              <span aria-hidden="true">⚠</span> La tarjeta ha sido rechazada y no se ha cobrado
+              nada.
+              @if (segundos() > 0) {
+                Puedes volver a intentarlo con otra.
+              }
+            </div>
+          }
+
+          @if (segundos() > 0) {
+            <fieldset class="tarjetas" [disabled]="enviando() !== null">
+              <legend>Tarjeta de prueba</legend>
+              <label class="casilla">
+                <input
+                  type="radio"
+                  name="tarjeta"
+                  [checked]="tarjeta() === 'ACEPTADA'"
+                  (change)="tarjeta.set('ACEPTADA')"
+                />
+                <span>Tarjeta que se acepta</span>
+              </label>
+              <label class="casilla">
+                <input
+                  type="radio"
+                  name="tarjeta"
+                  [checked]="tarjeta() === 'RECHAZADA'"
+                  (change)="tarjeta.set('RECHAZADA')"
+                />
+                <span>Tarjeta que se rechaza</span>
+              </label>
+              <p class="nota">
+                El pago es de prueba: no se cobra dinero real ni te pedimos los datos de ninguna
+                tarjeta.
+              </p>
+            </fieldset>
+
+            <div class="acciones">
+              <button
+                type="button"
+                class="boton"
+                [disabled]="enviando() !== null"
+                (click)="pagar()"
+              >
+                {{ enviando() === 'pago' ? 'Pagando…' : 'Pagar ' + euros(r.pago.importe) }}
+              </button>
+              <button
+                type="button"
+                class="boton-secundario"
+                [disabled]="enviando() !== null"
+                (click)="abandonar()"
+              >
+                {{ enviando() === 'abandono' ? 'Cancelando…' : 'No pagar y cancelar la reserva' }}
+              </button>
+            </div>
+          }
+        </section>
+
+        <aside class="lateral" aria-labelledby="titulo-resumen">
+          <h2 id="titulo-resumen">Tu reserva</h2>
+          <dl class="resumen">
+            <div>
+              <dt>Localizador</dt>
+              <dd>{{ r.localizador }}</dd>
+            </div>
+            <div>
+              <dt>Espacio</dt>
+              <dd>{{ r.espacio.tipoHabitacion ?? r.espacio.nombre }}</dd>
+            </div>
+            <div>
+              <dt>Fechas</dt>
+              <dd>{{ fechas() }}</dd>
+            </div>
+            <div>
+              <dt>{{ r.espacio.tipo === 'HABITACION' ? 'Huéspedes' : 'Asistentes' }}</dt>
+              <dd>{{ r.personas }}</dd>
+            </div>
+            @for (linea of r.suplementos; track linea.id) {
+              <div>
+                <dt>{{ linea.nombre }}</dt>
+                <dd>{{ euros(linea.importe) }}</dd>
+              </div>
+            }
+            <div>
+              <dt>Total con IVA incluido</dt>
+              <dd class="total">{{ euros(r.total) }}</dd>
+            </div>
+          </dl>
+        </aside>
+      </div>
+    }
+  }
+</div>

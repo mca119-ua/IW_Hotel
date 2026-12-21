@@ -167,7 +167,12 @@
               </dl>
             </details>
 
-            @if (reserva.estado === 'CONFIRMADA' && !reserva.sePuedeCancelar) {
+            @if (reserva.estado === 'PENDIENTE_PAGO') {
+              <p class="aviso-plazo">
+                Falta pagarla con tarjeta. Te guardamos el espacio hasta las
+                {{ horaDe(reserva.pago.caducaEn ?? '') }}; si no la pagas, se cancelará.
+              </p>
+            } @else if (reserva.estado === 'CONFIRMADA' && !reserva.sePuedeCancelar) {
               <p class="aviso-plazo">
                 Faltan menos de 48 h para la entrada. Para cambiar o cancelar esta reserva, llama a
                 recepción.
@@ -179,14 +184,20 @@
             }
 
             <div class="acciones">
-              <button
-                type="button"
-                class="boton-secundario"
-                (click)="descargarJustificante(reserva)"
-              >
-                Descargar justificante
-              </button>
-              @if (reserva.estado !== 'CANCELADA') {
+              @if (reserva.estado === 'PENDIENTE_PAGO') {
+                <a class="boton" [routerLink]="['/reserva', reserva.localizador, 'pago']">
+                  Pagar ahora
+                </a>
+              } @else {
+                <button
+                  type="button"
+                  class="boton-secundario"
+                  (click)="descargarJustificante(reserva)"
+                >
+                  Descargar justificante
+                </button>
+              }
+              @if (reserva.estado === 'CONFIRMADA') {
                 <button
                   type="button"
                   class="boton-secundario"
@@ -196,9 +207,11 @@
                 </button>
               }
               @if (puedeGestionar(reserva)) {
-                <button type="button" class="boton-secundario" (click)="editar(reserva)">
-                  Cambiar fechas
-                </button>
+                @if (reserva.estado === 'CONFIRMADA') {
+                  <button type="button" class="boton-secundario" (click)="editar(reserva)">
+                    Cambiar fechas
+                  </button>
+                }
                 <button type="button" class="boton-peligro" (click)="pedirCancelacion(reserva)">
                   Cancelar reserva
                 </button>
@@ -305,7 +318,12 @@
               <div class="editor">
                 <h3>Cancelar la reserva {{ reserva.localizador }}</h3>
                 <p>
-                  Se liberará el espacio y se avisará por correo. Esta acción no se puede deshacer.
+                  Se liberará el espacio{{
+                    reserva.estado === 'CONFIRMADA' ? ' y se avisará por correo' : ''
+                  }}. Esta acción no se puede deshacer.
+                  @if (reserva.pago.pagado > 0) {
+                    Te devolveremos {{ euros(reserva.pago.pagado) }} por el mismo método de pago.
+                  }
                 </p>
                 <div class="campo">
                   <label [for]="'motivo-' + reserva.localizador">Motivo (opcional)</label>

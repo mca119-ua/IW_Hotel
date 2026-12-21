@@ -65,7 +65,11 @@ export function metodoPagoTexto(metodo: MetodoPago): string {
 
 /** Forma de pago, estado y lo ya pagado, pendiente o devuelto, si lo hay. */
 export function pagoReservaTexto(pago: PagoReserva): string {
-  const partes = [metodoPagoTexto(pago.metodo), estadoPagoTexto(pago.estado)];
+  const partes = [metodoPagoTexto(pago.metodo)];
+  // Si está PAGADO ya lo dicen los importes pagados o en devolución
+  if (pago.estado !== 'PAGADO') {
+    partes.push(estadoPagoTexto(pago.estado));
+  }
   if (pago.pagado > 0) {
     partes.push(`pagado ${euros(pago.pagado)}`);
   }
@@ -74,6 +78,9 @@ export function pagoReservaTexto(pago: PagoReserva): string {
   }
   if (pago.devuelto > 0) {
     partes.push(`devuelto ${euros(pago.devuelto)}`);
+  }
+  if (pago.enDevolucion > 0) {
+    partes.push(`devolución en curso de ${euros(pago.enDevolucion)}`);
   }
   return partes.join(' · ');
 }
