@@ -206,6 +206,8 @@ cd frontend
 npm test -- --watch=false
 ```
 
+Las cuentas de los informes se prueban sobre un PostgreSQL temporal (Testcontainers), así que necesitan Docker arrancado. Sin él, esas pruebas se omiten y las demás se ejecutan igual.
+
 ## Puertos
 
 | Servicio | Puerto |

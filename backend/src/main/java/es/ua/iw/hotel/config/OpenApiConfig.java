@@ -135,6 +135,7 @@ public class OpenApiConfig {
                         || (metodo == PathItem.HttpMethod.POST && ruta.equals("/api/v1/contacto"));
                 boolean protegida = !publica && (ruta.equals("/api/v1/auth/yo") || reservas
                         || (metodo == PathItem.HttpMethod.GET && ruta.equals("/api/v1/contacto"))
+                        || ruta.startsWith("/api/v1/informes")
                         || metodo != PathItem.HttpMethod.GET);
                 if (protegida) {
                     op.addSecurityItem(new SecurityRequirement().addList(ESQUEMA_SEGURIDAD));

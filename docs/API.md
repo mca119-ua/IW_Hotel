@@ -27,6 +27,7 @@ API del sitio web del Hotel Imperial (Ingeniería Web). Expone el catálogo del 
 8. [Contacto](#8-contacto)
 9. [Reservas](#9-reservas)
 10. [Área de cliente](#10-área-de-cliente)
+    - [10c. Informes del webmaster](#10c-informes-del-webmaster)
 11. [Reglas de negocio que aplica la API](#11-reglas-de-negocio-que-aplica-la-api)
 12. [Mantener esta documentación](#12-mantener-esta-documentación)
 
@@ -42,7 +43,7 @@ Cuentas de los datos de prueba (contraseña de todas: `Imperial2026!`):
 
 | Rol | Correo | Puede |
 |---|---|---|
-| Webmaster | `elena.ortiz@hotelimperial.example` | Leer y mantener el catálogo |
+| Webmaster | `elena.ortiz@hotelimperial.example` | Leer y mantener el catálogo, y ver los informes |
 | Recepción | `maria.gil@hotelimperial.example` | Leer, incluidos los elementos desactivados u ocultos |
 | Cliente | `lucia.martinez@example.com` | Leer |
 
@@ -218,6 +219,7 @@ Cada rol incluye los permisos de los anteriores (RNF-02): `CLIENTE` < `RECEPCION
 | Eliminar su propia cuenta | — | ✔ | — | — |
 | Ver habitaciones/salas desactivadas e instalaciones ocultas | — | — | ✔ | ✔ |
 | Crear, modificar y borrar | — | — | — | ✔ |
+| Ver y exportar los informes | — | — | — | ✔ |
 
 Sin token, una petición protegida devuelve `401`; con un token de un rol insuficiente, `403`. Si se envía un token caducado o manipulado, la API responde `401` aunque el endpoint sea público.
 
@@ -323,6 +325,8 @@ Los errores de validación (`400`) añaden `errores`, con el campo y el motivo d
 | `GET` | `/recepcion/clientes` · `/recepcion/clientes/alojados` | RECEPCION | Directorio de clientes / clientes alojados hoy con cobros pendientes |
 | `POST` | `/recepcion/bloqueos` | RECEPCION | Bloquear una habitación o sala (409 con `reservasAfectadas` si hay solape) |
 | `DELETE` | `/recepcion/bloqueos/{id}` | RECEPCION | Desbloquear un espacio |
+| `GET` | `/informes/resumen` · `/reservas` · `/ocupacion` · `/ingresos` · `/salas` | 🔒 | Informes agregados por rango de fechas |
+| `GET` | `/informes/{tipo}/export` | 🔒 | Exportar un informe en CSV o PDF |
 
 Todas las rutas cuelgan de `/api/v1`. El detalle de cada campo y respuesta está en la [especificación OpenAPI](api/openapi.yaml).
 
@@ -878,6 +882,77 @@ Listado de reservas activas con importe pendiente y registro de cobros en el hot
 
 ---
 
+## 10c. Informes del webmaster
+
+Informes agregados (CU-12 a CU-14, RF-09, RF-38). Solo con token de **`WEBMASTER`**: sin token → `401`; con otro rol → `403`. Solo devuelven totales, nunca datos de clientes.
+
+| Método | Ruta | Devuelve |
+|---|---|---|
+| `GET` | `/informes/resumen` | Indicadores del panel: ingresos, ocupación, reservas y uso de salas (RF-13) |
+| `GET` | `/informes/reservas` | Reservas por estado, origen, tipo de espacio y día o mes (CU-12) |
+| `GET` | `/informes/ocupacion` | Ocupación por día o mes, tipo de habitación y planta, y el día de más ocupación (CU-13) |
+| `GET` | `/informes/ingresos` | Cobrado, devuelto y neto por mes y método de pago, comparado con el año anterior (CU-14) |
+| `GET` | `/informes/salas` | Horas, uso e ingresos por sala y por día o mes (CU-14) |
+| `GET` | `/informes/{tipo}/export` | Cualquiera de los anteriores en CSV o PDF |
+
+**Filtros**, iguales en la consulta y en la exportación:
+
+| Parámetro | Descripción |
+|---|---|
+| `desde`, `hasta` | Días incluidos, `AAAA-MM-DD`. Sin ninguno, el mes en curso completo; con uno solo, el otro es el principio o el final de su mes |
+| `agrupacion` | `DIA` (por defecto) o `MES`: detalle de `porPeriodo`. No se aplica a `resumen` ni a `ingresos` |
+| `formato` | Solo en `/export`, obligatorio: `csv` o `pdf` |
+
+`desde` posterior a `hasta`, más de 366 días o años fuera de 2000–2100 → `422`. Fecha, agrupación o formato no válidos → `400`. Un `{tipo}` que no existe → `404`.
+
+### Qué cuenta cada informe
+
+Todos los días y meses son los de Europe/Madrid. Cada informe incluye además esta explicación en el campo `explicacion`.
+
+- **Reservas**: las **hechas** (creadas) en el rango, con su estado actual. El total incluye las canceladas.
+- **Ocupación**: noches ocupadas / noches disponibles.
+  - Las disponibles son las habitaciones activas por cada noche, **descontando las bloqueadas** (RF-38).
+  - Una habitación está bloqueada una noche si un bloqueo pisa cualquier momento entre las 15:00 y las 12:00 del día siguiente, igual que en la disponibilidad. Si se desbloquea antes de tiempo, el bloqueo cuenta solo hasta ese momento.
+  - Solo ocupan las reservas `CONFIRMADA`; la noche del día de salida no cuenta.
+  - Una habitación desactivada solo cuenta las noches en que estuvo ocupada.
+- **Ingresos**: lo cobrado en su fecha de pago menos lo devuelto en la fecha de cancelación. Un pago `REEMBOLSADO` suma cuando se cobró y resta cuando se devolvió. `PENDIENTE`, `RECHAZADO` y `CANCELADO` no cuentan.
+- **Salas**: reservas `CONFIRMADA` que se usan en el rango.
+  - Cada sala ofrece 8 horas al día (las mismas que se cobran por el día completo, RF-17), menos las bloqueadas. Las horas que pasen de 8 en un día no suben el porcentaje.
+  - Los `ingresos` son lo ya pagado de esas reservas, sea cual sea la fecha de pago, así que no tienen por qué coincidir con el informe de ingresos.
+
+### Ejemplo
+
+```http
+GET /api/v1/informes/ocupacion?desde=2026-11-01&hasta=2026-11-30&agrupacion=MES
+Authorization: Bearer eyJhbGciOiJIUzI1NiJ9...
+```
+
+```json
+{
+  "desde": "2026-11-01",
+  "hasta": "2026-11-30",
+  "explicacion": "Ocupación = noches ocupadas / noches disponibles. Las disponibles son…",
+  "total": { "nombre": "Total", "nochesTotales": 1200, "nochesBloqueadas": 60,
+             "nochesDisponibles": 1140, "nochesOcupadas": 844, "ocupacion": 74.0 },
+  "diaMaximo": { "nombre": "2026-11-14", "nochesTotales": 40, "nochesBloqueadas": 2,
+                 "nochesDisponibles": 38, "nochesOcupadas": 37, "ocupacion": 97.4 },
+  "porPeriodo": [ { "nombre": "2026-11", "...": "como total" } ],
+  "porTipo": [ { "nombre": "Doble vista mar", "...": "como total" } ],
+  "porPlanta": [ { "nombre": "Planta 1", "...": "como total" } ]
+}
+```
+
+Los porcentajes llevan un decimal. Para comparar con el periodo anterior en el panel («▲ 12 % vs octubre»), se pide el resumen también con las fechas de ese periodo.
+
+### Exportación
+
+`GET /api/v1/informes/ingresos/export?formato=pdf&desde=2026-01-01&hasta=2026-12-31` descarga `informe-ingresos-2026-01-01-a-2026-12-31.pdf` (`Content-Disposition: attachment`).
+
+- **CSV** (`text/csv;charset=UTF-8`): pensado para abrirse en una hoja de cálculo en español, con BOM, separado por `;` y con coma decimal. Las tablas del informe van una detrás de otra, separadas por una línea en blanco.
+- **PDF** (`application/pdf`): las mismas tablas, con la fecha en que se generó.
+
+---
+
 ## 11. Reglas de negocio que aplica la API
 
 | Requisito | Cómo lo aplica la API |
@@ -910,11 +985,12 @@ Listado de reservas activas con importe pendiente y registro de cobros en el hot
 | RF-30 | El formulario de contacto es público; los mensajes solo los lee el WEBMASTER |
 | RF-41 | Una sala solo ofrece suplementos de ámbito `SALA`, y al reservarla solo se pueden elegir los suyos |
 | RF-36, RF-37 | Recepción busca reservas con filtros combinados, consulta clientes alojados y registra cobros en el hotel |
+| RF-09, RF-38 | Informes solo para el WEBMASTER, por rango de fechas, exportables en CSV o PDF y sin datos personales; la ocupación descuenta las habitaciones bloqueadas |
 | RNF-02 | WEBMASTER > RECEPCION > CLIENTE: cada rol tiene los permisos de los inferiores |
 | RNF-07 | Error de acceso genérico y respuestas neutras en registro, reenvío y recuperación, exista o no el correo |
 | RNF-09 | Errores con el campo y el motivo, en formato RFC 9457 |
 
-Quedan fuera de esta versión, en los siguientes bloques de la [planificación](Planificacion.md): pago con tarjeta (TPVV), usuarios e informes.
+Quedan fuera de esta versión, en los siguientes bloques de la [planificación](Planificacion.md): pago con tarjeta (TPVV) y usuarios.
 
 ---
 
@@ -925,7 +1001,7 @@ La especificación se genera desde el código con **springdoc-openapi**, a parti
 - **interoperacion**: solo los `GET` públicos que necesitan otras aplicaciones. Es la que se publica a los demás grupos, junto con [API-interoperacion.md](API-interoperacion.md).
 - **completa**: todos los endpoints.
 
-Para regenerar los ficheros tras cambiar la API, con el backend arrancado:
+Para regenerar los ficheros tras cambiar la API, con el backend arrancado con `HOTEL_URL_PUBLICA=https://hotel-imperial-api.onrender.com` (si no, se pierde la URL publicada):
 
 ```bash
 curl -o docs/api/openapi.yaml http://localhost:8080/v3/api-docs.yaml/completa
