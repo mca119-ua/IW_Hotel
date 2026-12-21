@@ -42,7 +42,7 @@ import jakarta.servlet.http.HttpServletResponse;
  * <ul>
  * <li>Lectura del catalogo, disponibilidad y documentacion: publicas (RF-12).</li>
  * <li>Altas, cambios y bajas del catalogo: solo WEBMASTER (RF-08).</li>
- * <li>Informes: solo WEBMASTER (RF-09).</li>
+ * <li>Informes y usuarios: solo WEBMASTER (RF-09, RF-08).</li>
  * </ul>
  */
 @Configuration
@@ -71,6 +71,8 @@ public class SeguridadConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/contacto").hasRole(Roles.WEBMASTER)
                         // Informes: solo el webmaster. Antes de la regla que deja publicos los GET (RF-09)
                         .requestMatchers("/api/v1/informes", "/api/v1/informes/**").hasRole(Roles.WEBMASTER)
+                        // Usuarios: datos personales, solo el webmaster. Tambien antes de la regla de los GET (RF-08)
+                        .requestMatchers("/api/v1/usuarios", "/api/v1/usuarios/**").hasRole(Roles.WEBMASTER)
                         // Recepcion: reservas presenciales, bloqueos, panel del dia, clientes y cobros (RNF-02)
                         .requestMatchers("/api/v1/recepcion", "/api/v1/recepcion/**").hasRole(Roles.RECEPCION)
                         // Reservas: cualquier usuario con sesion (el webmaster y recepcion tambien son clientes, RNF-02)

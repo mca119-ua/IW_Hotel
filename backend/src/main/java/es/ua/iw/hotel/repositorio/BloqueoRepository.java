@@ -12,6 +12,8 @@ import es.ua.iw.hotel.modelo.Bloqueo;
 
 public interface BloqueoRepository extends JpaRepository<Bloqueo, Long> {
 
+    boolean existsByCreadoPorId(Long usuarioId);
+
     @EntityGraph(attributePaths = { "espacio", "creadoPor" })
     Optional<Bloqueo> findByIdAndLiberadoEnIsNull(Long id);
 

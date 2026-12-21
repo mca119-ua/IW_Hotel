@@ -4,6 +4,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Locale;
 
+import org.hibernate.annotations.DynamicUpdate;
+import org.hibernate.annotations.Generated;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
@@ -16,10 +18,18 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** Usuario del sistema (cliente, recepcion o webmaster), con sus datos personales. */
+/**
+ * Usuario del sistema (cliente, recepcion o webmaster), con sus datos personales.
+ *
+ * <p>Al guardar solo se escriben las columnas cambiadas: asi, quien edita su perfil mientras el webmaster lo
+ * desactiva o le cambia el rol no deshace ese cambio.</p>
+ */
 @Entity
+@DynamicUpdate
 @Table(name = "usuario")
 public class Usuario {
+
+    private static final String DOMINIO_ELIMINADO = "@anonimo.invalid";
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -72,6 +82,7 @@ public class Usuario {
     @Column(name = "acepta_boletin", nullable = false)
     private boolean aceptaBoletin;
 
+    @Generated
     @Column(name = "creado_en", nullable = false, insertable = false, updatable = false)
     private Instant creadoEn;
 
@@ -118,7 +129,7 @@ public class Usuario {
     public void anonimizar() {
         nombre = "Cliente";
         apellidos = "eliminado";
-        email = "eliminado-" + id + "@anonimo.invalid";
+        email = "eliminado-" + id + DOMINIO_ELIMINADO;
         telefono = null;
         fechaNacimiento = null;
         nacionalidad = null;
@@ -129,6 +140,27 @@ public class Usuario {
         emailConfirmado = false;
         aceptaBoletin = false;
         estado = EstadoUsuario.DESACTIVADO;
+    }
+
+    /** Si la persona elimino su cuenta (RF-34): ya no quedan datos suyos y no se puede volver a activar. */
+    public boolean isEliminado() {
+        return email.endsWith(DOMINIO_ELIMINADO);
+    }
+
+    /** Cambia el correo, que queda sin confirmar hasta que se use un enlace enviado a el. */
+    public void cambiarEmail(String nuevo) {
+        email = nuevo.strip().toLowerCase(Locale.ROOT);
+        emailConfirmado = false;
+    }
+
+    /** No puede iniciar sesion; sus datos y sus reservas se conservan (RF-28). */
+    public void desactivar() {
+        estado = EstadoUsuario.DESACTIVADO;
+    }
+
+    /** Vuelve a permitir el acceso. Si nunca eligio contrasena, queda pendiente de activar con un enlace. */
+    public void reactivar() {
+        estado = passwordHash == null ? EstadoUsuario.PENDIENTE_ACTIVACION : EstadoUsuario.ACTIVO;
     }
 
     public Long getId() {
@@ -209,6 +241,10 @@ public class Usuario {
 
     public Rol getRol() {
         return rol;
+    }
+
+    public void setRol(Rol rol) {
+        this.rol = rol;
     }
 
     public EstadoUsuario getEstado() {

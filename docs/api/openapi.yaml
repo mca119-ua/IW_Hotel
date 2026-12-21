@@ -50,6 +50,9 @@ tags:
 - name: Salas
   description: "Salas de conferencias con su aforo, equipamiento, servicios, tarifas\
     \ y fotos."
+- name: Usuarios
+  description: "Mantenimiento de las cuentas de clientes y del personal, solo para\
+    \ el webmaster (CU-11, RF-08, RF-28)."
 - name: Instalaciones
   description: Instalaciones que se muestran en el escaparate (RF-29).
 - name: Fotos
@@ -76,12 +79,149 @@ tags:
     \ sus fechas o cancelarlas hasta 48 h antes de la entrada, y descargar el justificante\
     \ y el evento de calendario (CU-15, CU-16, RF-35)."
 paths:
+  /api/v1/usuarios/{id}:
+    get:
+      tags:
+      - Usuarios
+      summary: Obtener un usuario
+      operationId: obtener
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "200":
+          description: Usuario
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UsuarioDto"
+        "404":
+          description: No existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+    put:
+      tags:
+      - Usuarios
+      summary: Modificar un usuario
+      description: "Cambiar el rol cierra sus sesiones. Cambiar el correo lo deja\
+        \ sin confirmar y anula los enlaces enviados al anterior; si la cuenta estaba\
+        \ pendiente, se envía el enlace al correo nuevo."
+      operationId: actualizar
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UsuarioPeticion"
+        required: true
+      responses:
+        "200":
+          description: Modificado
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UsuarioDto"
+        "404":
+          description: No existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: "El correo es de otra cuenta, es tu propio rol o es el único\
+            \ webmaster activo"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: Su titular eliminó la cuenta
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Datos no válidos (ver «errores»)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+    delete:
+      tags:
+      - Usuarios
+      summary: Borrar un usuario
+      description: "Solo si nunca ha tenido ni hecho reservas o bloqueos; si los tiene,\
+        \ hay que desactivarlo (RF-28)."
+      operationId: borrar
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "204":
+          description: Borrado
+        "404":
+          description: No existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: "Tiene reservas o bloqueos, es tu propia cuenta o el único\
+            \ webmaster activo"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
   /api/v1/tipos-habitacion/{id}:
     get:
       tags:
       - Tipos de habitación
       summary: Obtener un tipo de habitación
-      operationId: obtener
+      operationId: obtener_1
       parameters:
       - name: id
         in: path
@@ -102,7 +242,7 @@ paths:
       summary: Modificar un tipo de habitación
       description: Sustituye sus datos y tarifas. Las reservas hechas conservan su
         precio (RF-27).
-      operationId: actualizar
+      operationId: actualizar_1
       parameters:
       - name: id
         in: path
@@ -155,7 +295,7 @@ paths:
       summary: Borrar un tipo de habitación
       description: Borra también sus tarifas. Solo si ninguna habitación es de ese
         tipo.
-      operationId: borrar
+      operationId: borrar_1
       parameters:
       - name: id
         in: path
@@ -380,7 +520,7 @@ paths:
       tags:
       - Suplementos
       summary: Obtener un suplemento
-      operationId: obtener_1
+      operationId: obtener_2
       parameters:
       - name: id
         in: path
@@ -401,7 +541,7 @@ paths:
       summary: Modificar un suplemento
       description: Las reservas ya hechas conservan el precio con el que se hicieron
         (RF-27).
-      operationId: actualizar_1
+      operationId: actualizar_2
       parameters:
       - name: id
         in: path
@@ -453,7 +593,7 @@ paths:
       - Suplementos
       summary: Borrar un suplemento
       description: Solo si no se ha usado en ninguna reserva.
-      operationId: borrar_1
+      operationId: borrar_2
       parameters:
       - name: id
         in: path
@@ -497,7 +637,7 @@ paths:
       summary: Obtener una sala
       description: Una sala desactivada solo la ve el personal (token de recepción
         o webmaster).
-      operationId: obtener_2
+      operationId: obtener_3
       parameters:
       - name: id
         in: path
@@ -517,7 +657,7 @@ paths:
       - Salas
       summary: Modificar una sala
       description: "Sustituye todos sus datos, equipamiento, servicios y tarifas."
-      operationId: actualizar_2
+      operationId: actualizar_3
       parameters:
       - name: id
         in: path
@@ -690,7 +830,7 @@ paths:
       tags:
       - Instalaciones
       summary: Obtener una instalación
-      operationId: obtener_3
+      operationId: obtener_4
       parameters:
       - name: id
         in: path
@@ -710,7 +850,7 @@ paths:
       - Instalaciones
       summary: Modificar una instalación
       description: Con activa = false se oculta sin borrarla.
-      operationId: actualizar_3
+      operationId: actualizar_4
       parameters:
       - name: id
         in: path
@@ -756,7 +896,7 @@ paths:
       - Instalaciones
       summary: Borrar una instalación
       description: "Borrado definitivo, con sus fotos."
-      operationId: borrar_2
+      operationId: borrar_3
       parameters:
       - name: id
         in: path
@@ -794,7 +934,7 @@ paths:
       summary: Obtener una habitación
       description: Una habitación desactivada solo la ve el personal (token de recepción
         o webmaster).
-      operationId: obtener_4
+      operationId: obtener_5
       parameters:
       - name: id
         in: path
@@ -815,7 +955,7 @@ paths:
       summary: Modificar una habitación
       description: Sustituye todos sus datos y tarifas. Las reservas ya hechas conservan
         su precio (RF-27).
-      operationId: actualizar_4
+      operationId: actualizar_5
       parameters:
       - name: id
         in: path
@@ -923,7 +1063,7 @@ paths:
       summary: Cambiar el orden de una foto o si es la principal
       description: "La imagen no se cambia: para sustituirla, borrar la foto y subir\
         \ otra."
-      operationId: actualizar_5
+      operationId: actualizar_6
       parameters:
       - name: id
         in: path
@@ -969,7 +1109,7 @@ paths:
       - Fotos
       summary: Borrar una foto
       description: Borra también su imagen.
-      operationId: borrar_3
+      operationId: borrar_4
       parameters:
       - name: id
         in: path
@@ -1000,12 +1140,151 @@ paths:
                 $ref: "#/components/schemas/ProblemDetail"
       security:
       - bearer: []
+  /api/v1/usuarios:
+    get:
+      tags:
+      - Usuarios
+      summary: Listar usuarios
+      description: Por apellidos y nombre. Los filtros son opcionales y se combinan.
+      operationId: listar
+      parameters:
+      - name: rol
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - CLIENTE
+          - RECEPCION
+          - WEBMASTER
+      - name: estado
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - PENDIENTE_ACTIVACION
+          - ACTIVO
+          - DESACTIVADO
+      - name: buscar
+        in: query
+        description: "Palabras del nombre, los apellidos o el correo, sin distinguir\
+          \ mayúsculas ni tildes"
+        required: false
+        schema:
+          type: string
+        example: lucia
+      responses:
+        "200":
+          description: OK
+          content:
+            '*/*':
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/UsuarioDto"
+    post:
+      tags:
+      - Usuarios
+      summary: Crear un usuario
+      description: La cuenta queda pendiente de activar y se envía a su correo un
+        enlace de un solo uso (24 h) para elegir la contraseña.
+      operationId: crear
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UsuarioPeticion"
+        required: true
+      responses:
+        "201":
+          description: Creado; la cabecera Location tiene su URL
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UsuarioDto"
+        "409":
+          description: Ya existe una cuenta con ese correo
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Datos no válidos (ver «errores»)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
+  /api/v1/usuarios/{id}/enlace:
+    post:
+      tags:
+      - Usuarios
+      summary: Enviar un enlace nuevo
+      description: De activación (24 h) si la cuenta está pendiente o de cambio de
+        contraseña (15 min) si está activa. Los enlaces anteriores dejan de valer.
+      operationId: reenviarEnlace
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      responses:
+        "202":
+          description: Enlace enviado
+        "404":
+          description: No existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: La cuenta está desactivada
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "400":
+          description: Datos no válidos (ver «errores»)
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
   /api/v1/tipos-habitacion:
     get:
       tags:
       - Tipos de habitación
       summary: Listar los tipos de habitación
-      operationId: listar
+      operationId: listar_1
       responses:
         "200":
           description: OK
@@ -1020,7 +1299,7 @@ paths:
       - Tipos de habitación
       summary: Crear un tipo de habitación
       description: Con su precio por noche en cada temporada.
-      operationId: crear
+      operationId: crear_1
       requestBody:
         content:
           application/json:
@@ -1147,7 +1426,7 @@ paths:
       tags:
       - Suplementos
       summary: Listar suplementos
-      operationId: listar_1
+      operationId: listar_2
       parameters:
       - name: ambito
         in: query
@@ -1171,7 +1450,7 @@ paths:
       tags:
       - Suplementos
       summary: Crear un suplemento
-      operationId: crear_1
+      operationId: crear_2
       requestBody:
         content:
           application/json:
@@ -1218,7 +1497,7 @@ paths:
       summary: Listar salas
       description: "Por defecto solo las activas. Para saber cuáles están libres en\
         \ una fecha, usar /api/v1/disponibilidad/salas."
-      operationId: listar_2
+      operationId: listar_3
       parameters:
       - name: aforoMin
         in: query
@@ -1258,7 +1537,7 @@ paths:
       - Salas
       summary: Crear una sala
       description: "Crea la sala con su equipamiento, servicios y tarifas por hora."
-      operationId: crear_2
+      operationId: crear_3
       requestBody:
         content:
           application/json:
@@ -1316,7 +1595,7 @@ paths:
         \ se retiene 10 minutos para pagarla con POST /reservas/{localizador}/pago.\
         \ En una habitación, la API asigna la habitación libre del tipo pedido. Enví\
         a al cliente un correo con el localizador (RF-24)."
-      operationId: crear_3
+      operationId: crear_4
       requestBody:
         content:
           application/json:
@@ -1882,7 +2161,7 @@ paths:
       - Instalaciones
       summary: Listar instalaciones
       description: "En el orden del escaparate. Por defecto, solo las visibles."
-      operationId: listar_3
+      operationId: listar_4
       parameters:
       - name: incluirOcultas
         in: query
@@ -1905,7 +2184,7 @@ paths:
       tags:
       - Instalaciones
       summary: Crear una instalación
-      operationId: crear_4
+      operationId: crear_5
       requestBody:
         content:
           application/json:
@@ -2055,7 +2334,7 @@ paths:
       summary: Listar habitaciones
       description: "Por defecto solo las activas. Los filtros son opcionales y se\
         \ combinan. Para saber cuáles están libres en unas fechas, usar /api/v1/disponibilidad/habitaciones."
-      operationId: listar_4
+      operationId: listar_5
       parameters:
       - name: tipoId
         in: query
@@ -2106,7 +2385,7 @@ paths:
       - Habitaciones
       summary: Crear una habitación
       description: Crea la habitación con sus tres tarifas por noche.
-      operationId: crear_5
+      operationId: crear_6
       requestBody:
         content:
           application/json:
@@ -2268,7 +2547,7 @@ paths:
       - Contacto
       summary: Listar los mensajes de contacto
       description: Solo WEBMASTER. Los mensajes más recientes primero.
-      operationId: listar_5
+      operationId: listar_6
       responses:
         "401":
           description: Falta el token o no es válido
@@ -2661,6 +2940,67 @@ paths:
             application/problem+json:
               schema:
                 $ref: "#/components/schemas/ProblemDetail"
+  /api/v1/usuarios/{id}/estado:
+    patch:
+      tags:
+      - Usuarios
+      summary: Activar o desactivar un usuario
+      description: "Al desactivarlo se cierran sus sesiones y no puede entrar, pero\
+        \ conserva sus reservas (RF-28). Al activarlo recupera el acceso o, si nunca\
+        \ eligió contraseña, queda pendiente de activar."
+      operationId: cambiarEstado
+      parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EstadoUsuarioPeticion"
+        required: true
+      responses:
+        "200":
+          description: Estado cambiado
+          content:
+            '*/*':
+              schema:
+                $ref: "#/components/schemas/UsuarioDto"
+        "404":
+          description: No existe
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "409":
+          description: Es tu propia cuenta o el único webmaster activo
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "422":
+          description: "Estado no permitido, cuenta pendiente de activar o eliminada"
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "401":
+          description: Falta el token o no es válido
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+        "403":
+          description: El token no es de un usuario WEBMASTER
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+      security:
+      - bearer: []
   /api/v1/recepcion/reservas/{localizador}:
     patch:
       tags:
@@ -2787,7 +3127,7 @@ paths:
       description: "Cambia solo los campos enviados; un dato opcional enviado vací\
         o se borra. Incluye activar o desactivar las ofertas (aceptaBoletin, RF-32).\
         \ El correo no se cambia aquí."
-      operationId: actualizar_6
+      operationId: actualizar_7
       requestBody:
         content:
           application/json:
@@ -2917,7 +3257,7 @@ paths:
       - Temporadas
       summary: Listar las temporadas
       description: Las tres temporadas con sus periodos de fechas.
-      operationId: listar_6
+      operationId: listar_7
       responses:
         "200":
           description: OK
@@ -2933,7 +3273,7 @@ paths:
       - Temporadas
       summary: Obtener una temporada
       description: Con sus periodos de fechas.
-      operationId: obtener_5
+      operationId: obtener_6
       parameters:
       - name: id
         in: path
@@ -2954,7 +3294,7 @@ paths:
       - Tarifas
       summary: Listar todas las tarifas
       description: Una fila por tipo de habitación o sala y temporada.
-      operationId: listar_7
+      operationId: listar_8
       responses:
         "200":
           description: OK
@@ -3172,7 +3512,7 @@ paths:
       description: "Las reservas del usuario separadas en futuras (incluida la estancia\
         \ en curso), pasadas y canceladas. Con «localizador» se filtran las que lo\
         \ contienen, sin distinguir mayúsculas."
-      operationId: listar_8
+      operationId: listar_9
       parameters:
       - name: localizador
         in: query
@@ -3987,6 +4327,129 @@ paths:
       - bearer: []
 components:
   schemas:
+    UsuarioPeticion:
+      type: object
+      description: "Datos para crear o modificar un usuario. Al modificar, los datos\
+        \ opcionales que se omiten no cambian y un texto vacío (\"\") los borra. La\
+        \ contraseña la elige cada persona con el enlace del correo (RF-06)."
+      properties:
+        nombre:
+          type: string
+          example: Nuria
+          maxLength: 80
+          minLength: 0
+        apellidos:
+          type: string
+          example: Campos Vera
+          maxLength: 120
+          minLength: 0
+        email:
+          type: string
+          format: email
+          example: nuria.campos@hotelimperial.example
+          maxLength: 160
+          minLength: 0
+        rol:
+          type: string
+          enum:
+          - CLIENTE
+          - RECEPCION
+          - WEBMASTER
+          example: RECEPCION
+        telefono:
+          type: string
+          example: +34 612 345 678
+          maxLength: 25
+          minLength: 0
+          pattern: "^$|^\\+?[0-9 ()-]{6,25}$"
+        fechaNacimiento:
+          type: string
+          format: date
+          example: 1991-09-08
+        nacionalidad:
+          type: string
+          example: Española
+          maxLength: 60
+          minLength: 0
+        paisResidencia:
+          type: string
+          example: España
+          maxLength: 60
+          minLength: 0
+        codigoPostal:
+          type: string
+          example: "03600"
+          maxLength: 12
+          minLength: 0
+        ciudad:
+          type: string
+          example: Elda
+          maxLength: 80
+          minLength: 0
+      required:
+      - apellidos
+      - email
+      - nombre
+      - rol
+    UsuarioDto:
+      type: object
+      description: "Cuenta de usuario para su mantenimiento. No incluye la contraseñ\
+        a, su hash ni los enlaces."
+      properties:
+        id:
+          type: integer
+          format: int64
+          example: 12
+        nombre:
+          type: string
+          example: Nuria
+        apellidos:
+          type: string
+          example: Campos Vera
+        email:
+          type: string
+          example: nuria.campos@hotelimperial.example
+        telefono:
+          type: string
+          example: +34 612 345 678
+        fechaNacimiento:
+          type: string
+          format: date
+          example: 1991-09-08
+        nacionalidad:
+          type: string
+          example: Española
+        paisResidencia:
+          type: string
+          example: España
+        codigoPostal:
+          type: string
+          example: "03600"
+        ciudad:
+          type: string
+          example: Elda
+        rol:
+          type: string
+          enum:
+          - CLIENTE
+          - RECEPCION
+          - WEBMASTER
+        estado:
+          type: string
+          enum:
+          - PENDIENTE_ACTIVACION
+          - ACTIVO
+          - DESACTIVADO
+        emailConfirmado:
+          type: boolean
+          description: Si ha usado un enlace enviado a ese correo
+        eliminado:
+          type: boolean
+          description: "Su titular eliminó la cuenta (RF-34): no quedan datos personales\
+            \ y no se puede modificar ni activar"
+        creadoEn:
+          type: string
+          format: date-time
     TarifasDto:
       type: object
       description: "Precio en cada temporada, IVA incluido: por noche en los tipos\
@@ -5307,6 +5770,20 @@ components:
           type: boolean
           description: "«true» cuando se ha elegido la contraseña desde el enlace\
             \ del correo. Si el correo ya tenía cuenta, es siempre «false» (RNF-07)."
+    EstadoUsuarioPeticion:
+      type: object
+      description: Estado que se quiere dar a la cuenta.
+      properties:
+        estado:
+          type: string
+          description: ACTIVO o DESACTIVADO
+          enum:
+          - PENDIENTE_ACTIVACION
+          - ACTIVO
+          - DESACTIVADO
+          example: DESACTIVADO
+      required:
+      - estado
     ModificacionPeticion:
       type: object
       description: "Nuevas fechas de una reserva (CU-15). Habitación: entrada y salida.\
