@@ -1,0 +1,168 @@
+<section aria-labelledby="titulo-temporadas">
+  <div class="barra-seccion">
+    <h2 id="titulo-temporadas">Temporadas</h2>
+    <button type="button" class="boton" (click)="nuevo()" [disabled]="editando() !== null">
+      Nuevo periodo
+    </button>
+  </div>
+  <p class="aviso-tarifas">
+    Las temporadas son tres (baja, media y alta); lo que se mantiene son sus periodos de fechas. Un
+    periodo no puede solaparse con otro. Las fechas sin periodo no tienen precio.
+  </p>
+
+  @if (aviso(); as texto) {
+    <p class="mensaje ok" role="status">{{ texto }}</p>
+  }
+  @if (errorBorrado(); as texto) {
+    <p class="mensaje mal" role="alert">{{ texto }}</p>
+  }
+
+  @if (editando() !== null) {
+    <form class="tarjeta formulario" (ngSubmit)="guardar()" novalidate>
+      <h3>{{ editando() === 'nuevo' ? 'Nuevo periodo' : 'Editar periodo' }}</h3>
+      @if (errorForm(); as texto) {
+        <p class="mensaje mal" role="alert">{{ texto }}</p>
+      }
+      <div class="rejilla">
+        <div class="campo">
+          <label for="per-nivel">Temporada</label>
+          <select id="per-nivel" name="nivel" [(ngModel)]="nivel">
+            <option value="BAJA">Baja</option>
+            <option value="MEDIA">Media</option>
+            <option value="ALTA">Alta</option>
+          </select>
+        </div>
+        <div class="campo">
+          <label for="per-inicio">Desde</label>
+          <input
+            id="per-inicio"
+            name="inicio"
+            type="date"
+            [(ngModel)]="inicio"
+            [attr.aria-invalid]="errorFechas() ? 'true' : null"
+            [attr.aria-describedby]="errorFechas() ? 'per-error' : null"
+          />
+        </div>
+        <div class="campo">
+          <label for="per-fin">Hasta (incluido)</label>
+          <input
+            id="per-fin"
+            name="fin"
+            type="date"
+            [(ngModel)]="fin"
+            [attr.aria-invalid]="errorFechas() ? 'true' : null"
+            [attr.aria-describedby]="errorFechas() ? 'per-error' : null"
+          />
+        </div>
+      </div>
+      @if (errorFechas(); as t) {
+        <p id="per-error" class="mensaje-campo">{{ t }}</p>
+      }
+      <div class="acciones">
+        <button type="submit" class="boton" [disabled]="enviando()">
+          {{ enviando() ? 'Guardando…' : 'Guardar' }}
+        </button>
+        <button type="button" class="secundario" (click)="cancelar()">Cancelar</button>
+      </div>
+    </form>
+  }
+
+  @if (cargando()) {
+    <app-estado-carga texto="Cargando las temporadas…" />
+  } @else if (error()) {
+    <app-estado-error
+      mensaje="No se han podido cargar las temporadas. Comprueba tu conexión e inténtalo de nuevo."
+      (reintentar)="cargar()"
+    />
+  } @else {
+    @for (t of temporadas(); track t.id) {
+      <section class="tarjeta temporada" [attr.aria-labelledby]="'temporada-' + t.id">
+        <h3 id="temporada-{{ t.id }}">{{ t.nombre }}</h3>
+        @if (t.periodos.length === 0) {
+          <p class="vacio">Sin periodos: ninguna fecha tiene esta temporada.</p>
+        } @else {
+          <div class="tabla-envoltorio">
+            <table class="tabla-tarjetas">
+              <caption class="visualmente-oculto">
+                Periodos de la temporada
+                {{
+                  t.nombre
+                }}
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Desde</th>
+                  <th scope="col">Hasta</th>
+                  <th scope="col"><span class="visualmente-oculto">Acciones</span></th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (p of t.periodos; track p.id) {
+                  <tr>
+                    <th scope="row" data-etiqueta="Desde">{{ fecha(p.fechaInicio) }}</th>
+                    <td data-etiqueta="Hasta">{{ fecha(p.fechaFin) }}</td>
+                    <td class="acciones-celda sin-etiqueta">
+                      <div class="acciones">
+                        <button
+                          type="button"
+                          class="secundario"
+                          (click)="editar(p)"
+                          [attr.aria-label]="
+                            'Editar el periodo del ' +
+                            fecha(p.fechaInicio) +
+                            ' al ' +
+                            fecha(p.fechaFin)
+                          "
+                        >
+                          Editar
+                        </button>
+                        <button
+                          type="button"
+                          class="secundario peligro"
+                          (click)="pedirBorrado(p)"
+                          [attr.aria-label]="
+                            'Eliminar el periodo del ' +
+                            fecha(p.fechaInicio) +
+                            ' al ' +
+                            fecha(p.fechaFin)
+                          "
+                        >
+                          Eliminar
+                        </button>
+                      </div>
+                      @if (confirmando() === p.id) {
+                        <div
+                          class="confirmar"
+                          role="alertdialog"
+                          aria-label="Confirmar el borrado del periodo"
+                        >
+                          <p>
+                            ¿Eliminar este periodo? Las fechas que cubría quedarán sin precio hasta
+                            que otro periodo las cubra.
+                          </p>
+                          <div class="acciones">
+                            <button
+                              type="button"
+                              class="boton"
+                              [disabled]="enviando()"
+                              (click)="borrar(p)"
+                            >
+                              Confirmar
+                            </button>
+                            <button type="button" class="secundario" (click)="cancelarBorrado()">
+                              Cancelar
+                            </button>
+                          </div>
+                        </div>
+                      }
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      </section>
+    }
+  }
+</section>
