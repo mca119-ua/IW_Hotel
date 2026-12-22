@@ -144,3 +144,130 @@ describe('CatalogoService', () => {
     http.expectOne(`${API_CATALOGO}/temporadas`).flush([]);
   });
 });
+
+describe('CatalogoService: mantenimiento (webmaster)', () => {
+  let servicio: CatalogoService;
+  let http: HttpTestingController;
+  const TARIFAS = { baja: 75, media: 95, alta: 125 };
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    servicio = TestBed.inject(CatalogoService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  it('pide también las inactivas de habitaciones y salas', () => {
+    servicio.habitaciones({ incluirInactivas: true }).subscribe();
+    http.expectOne(`${API_CATALOGO}/habitaciones?incluirInactivas=true`).flush([]);
+    servicio.salas({ incluirInactivas: true }).subscribe();
+    http.expectOne(`${API_CATALOGO}/salas?incluirInactivas=true`).flush([]);
+  });
+
+  it('crea, edita y da de baja habitaciones', () => {
+    const cuerpo = {
+      numero: 501,
+      planta: 5,
+      tipoId: 2,
+      plazas: 2,
+      vistas: null,
+      superficieM2: 24,
+      activa: true,
+    };
+    servicio.crearHabitacion(cuerpo).subscribe();
+    const crear = http.expectOne(`${API_CATALOGO}/habitaciones`);
+    expect(crear.request.method).toBe('POST');
+    expect(crear.request.body).toEqual(cuerpo);
+    crear.flush({});
+
+    servicio.actualizarHabitacion(7, cuerpo).subscribe();
+    const editar = http.expectOne(`${API_CATALOGO}/habitaciones/7`);
+    expect(editar.request.method).toBe('PUT');
+    editar.flush({});
+
+    let baja: unknown = 'sin respuesta';
+    servicio.bajaHabitacion(7).subscribe((r) => (baja = r));
+    const borrar = http.expectOne(`${API_CATALOGO}/habitaciones/7`);
+    expect(borrar.request.method).toBe('DELETE');
+    borrar.flush(null, { status: 204, statusText: 'No Content' });
+    expect(baja).toBeNull();
+
+    servicio.bajaHabitacion(8).subscribe((r) => (baja = r));
+    http
+      .expectOne(`${API_CATALOGO}/habitaciones/8`)
+      .flush({ resultado: 'DESACTIVADA', mensaje: 'Desactivada' });
+    expect(baja).toEqual({ resultado: 'DESACTIVADA', mensaje: 'Desactivada' });
+  });
+
+  it('mantiene los tipos de habitación y sus tarifas', () => {
+    const cuerpo = { nombre: 'Triple', descripcion: null, tarifas: TARIFAS };
+    servicio.crearTipoHabitacion(cuerpo).subscribe();
+    expect(http.expectOne(`${API_CATALOGO}/tipos-habitacion`).request.method).toBe('POST');
+    http.match(() => true).forEach((r) => r.flush({}));
+
+    servicio.actualizarTipoHabitacion(3, cuerpo).subscribe();
+    expect(http.expectOne(`${API_CATALOGO}/tipos-habitacion/3`).request.method).toBe('PUT');
+    http.match(() => true).forEach((r) => r.flush({}));
+
+    servicio.cambiarTarifasTipo(3, TARIFAS).subscribe();
+    const tarifas = http.expectOne(`${API_CATALOGO}/tipos-habitacion/3/tarifas`);
+    expect(tarifas.request.method).toBe('PUT');
+    expect(tarifas.request.body).toEqual(TARIFAS);
+    tarifas.flush(TARIFAS);
+
+    servicio.borrarTipoHabitacion(3).subscribe();
+    const borrar = http.expectOne(`${API_CATALOGO}/tipos-habitacion/3`);
+    expect(borrar.request.method).toBe('DELETE');
+    borrar.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it('mantiene las salas, sus tarifas y su baja', () => {
+    const cuerpo = {
+      nombre: 'Sala Levante',
+      aforo: 40,
+      descripcion: 'Luz natural',
+      superficieM2: null,
+      activa: true,
+      equipamiento: ['Proyector'],
+      servicioIds: [5],
+      tarifas: TARIFAS,
+    };
+    servicio.crearSala(cuerpo).subscribe();
+    const crear = http.expectOne(`${API_CATALOGO}/salas`);
+    expect(crear.request.method).toBe('POST');
+    crear.flush({});
+
+    servicio.actualizarSala(4, cuerpo).subscribe();
+    expect(http.expectOne(`${API_CATALOGO}/salas/4`).request.method).toBe('PUT');
+    http.match(() => true).forEach((r) => r.flush({}));
+
+    servicio.cambiarTarifasSala(4, TARIFAS).subscribe();
+    expect(http.expectOne(`${API_CATALOGO}/salas/4/tarifas`).request.method).toBe('PUT');
+    http.match(() => true).forEach((r) => r.flush(TARIFAS));
+
+    servicio.bajaSala(4).subscribe();
+    expect(http.expectOne(`${API_CATALOGO}/salas/4`).request.method).toBe('DELETE');
+    http.match(() => true).forEach((r) => r.flush(null, { status: 204, statusText: 'No Content' }));
+  });
+
+  it('crea, edita y borra periodos de temporada', () => {
+    const cuerpo = { nivel: 'ALTA' as const, fechaInicio: '2027-07-01', fechaFin: '2027-08-31' };
+    servicio.crearPeriodo(cuerpo).subscribe();
+    const crear = http.expectOne(`${API_CATALOGO}/temporadas/periodos`);
+    expect(crear.request.method).toBe('POST');
+    expect(crear.request.body).toEqual(cuerpo);
+    crear.flush({});
+
+    servicio.actualizarPeriodo(9, cuerpo).subscribe();
+    expect(http.expectOne(`${API_CATALOGO}/temporadas/periodos/9`).request.method).toBe('PUT');
+    http.match(() => true).forEach((r) => r.flush({}));
+
+    servicio.borrarPeriodo(9).subscribe();
+    const borrar = http.expectOne(`${API_CATALOGO}/temporadas/periodos/9`);
+    expect(borrar.request.method).toBe('DELETE');
+    borrar.flush(null, { status: 204, statusText: 'No Content' });
+  });
+});

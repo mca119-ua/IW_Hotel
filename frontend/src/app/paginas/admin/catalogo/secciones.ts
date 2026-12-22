@@ -1,0 +1,26 @@
+import { Type } from '@angular/core';
+import { AdminHabitaciones } from './habitaciones/admin-habitaciones';
+import { AdminSalas } from './salas/admin-salas';
+import { AdminTarifas } from './tarifas/admin-tarifas';
+import { AdminTemporadas } from './temporadas/admin-temporadas';
+import { AdminTipos } from './tipos/admin-tipos';
+
+/** Una pestaña del mantenimiento del catálogo. */
+export interface SeccionCatalogo {
+  /** Valor de `?seccion=` en la URL. */
+  clave: string;
+  titulo: string;
+  componente: Type<unknown>;
+}
+
+/**
+ * Pestañas de `/admin/catalogo`. Para añadir otra (p. ej. extras e instalaciones, #66) basta
+ * con un elemento más aquí: la página contenedora no conoce los componentes de cada sección.
+ */
+export const SECCIONES_CATALOGO: SeccionCatalogo[] = [
+  { clave: 'habitaciones', titulo: 'Habitaciones', componente: AdminHabitaciones },
+  { clave: 'tipos', titulo: 'Tipos de habitación', componente: AdminTipos },
+  { clave: 'salas', titulo: 'Salas', componente: AdminSalas },
+  { clave: 'temporadas', titulo: 'Temporadas', componente: AdminTemporadas },
+  { clave: 'tarifas', titulo: 'Tarifas', componente: AdminTarifas },
+];
