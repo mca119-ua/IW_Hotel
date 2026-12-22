@@ -1,8 +1,12 @@
 import {
+  anchoBarra,
+  errorRango,
   mesAnterior,
   mesDe,
   nombreMes,
   numeroTexto,
+  periodoTexto,
+  rotuloTexto,
   variacionPorcentaje,
   variacionPuntos,
 } from './formato-informes';
@@ -37,5 +41,30 @@ describe('formato de informes', () => {
     expect(variacionPuntos(74, 69)).toEqual({ sentido: 'sube', texto: '5 puntos' });
     expect(variacionPuntos(60.3, 61.3)).toEqual({ sentido: 'baja', texto: '1 punto' });
     expect(variacionPuntos(8, 0)).toEqual({ sentido: 'sube', texto: '8 puntos' });
+  });
+});
+
+describe('formato de informes: rangos y rótulos', () => {
+  it('valida el rango de fechas como la API', () => {
+    expect(errorRango('2026-12-01', '2026-12-31')).toBeNull();
+    expect(errorRango('', '2026-12-31')).toContain('las dos fechas');
+    expect(errorRango('2026-12-31', '2026-12-01')).toContain('no puede ser posterior');
+    expect(errorRango('2026-01-01', '2026-12-31')).toBeNull();
+    expect(errorRango('2026-01-01', '2027-01-02')).toContain('366');
+  });
+
+  it('da nombre a días, meses y valores de la API', () => {
+    expect(periodoTexto('2026-11-14')).toContain('14');
+    expect(periodoTexto('2026-11')).toBe('noviembre de 2026');
+    expect(periodoTexto('Planta 2')).toBe('Planta 2');
+    expect(rotuloTexto('TARJETA_TPVV')).toBe('Tarjeta');
+    expect(rotuloTexto('OTRO')).toBe('OTRO');
+  });
+
+  it('calcula el ancho de las barras sin pasarse', () => {
+    expect(anchoBarra(5, 10)).toBe(50);
+    expect(anchoBarra(0, 10)).toBe(0);
+    expect(anchoBarra(3, 0)).toBe(0);
+    expect(anchoBarra(20, 10)).toBe(100);
   });
 });
