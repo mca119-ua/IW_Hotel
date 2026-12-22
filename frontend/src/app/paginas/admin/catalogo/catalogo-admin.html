@@ -1,0 +1,24 @@
+<div class="contenedor pagina">
+  <p class="volver"><a routerLink="/admin">← Volver a administración</a></p>
+
+  <header class="cabecera">
+    <div>
+      <h1>Catálogo</h1>
+      <p>Habitaciones, salas, temporadas y tarifas del hotel.</p>
+    </div>
+  </header>
+
+  <nav class="pestanas" aria-label="Secciones del catálogo">
+    @for (s of secciones; track s.clave) {
+      <a
+        class="pestana"
+        routerLink="/admin/catalogo"
+        [queryParams]="{ seccion: s.clave }"
+        [attr.aria-current]="s === actual() ? 'page' : null"
+        >{{ s.titulo }}</a
+      >
+    }
+  </nav>
+
+  <ng-container *ngComponentOutlet="actual().componente" />
+</div>
