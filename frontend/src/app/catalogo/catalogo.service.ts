@@ -9,12 +9,16 @@ import {
   DisponibilidadSalas,
   FiltrosHabitacion,
   FiltrosSala,
+  Foto,
   Habitacion,
   Instalacion,
   PeriodoTemporada,
+  PeticionFoto,
   PeticionHabitacion,
+  PeticionInstalacion,
   PeticionPeriodo,
   PeticionSala,
+  PeticionSuplemento,
   PeticionTipoHabitacion,
   ResultadoBaja,
   Sala,
@@ -216,5 +220,75 @@ export class CatalogoService {
 
   borrarPeriodo(id: number): Observable<void> {
     return this.http.delete<void>(`${API_CATALOGO}/temporadas/periodos/${id}`);
+  }
+
+  // --- Suplementos (CU-11; RF-08, RF-41) ---
+
+  crearSuplemento(peticion: PeticionSuplemento): Observable<Suplemento> {
+    return this.http.post<Suplemento>(`${API_CATALOGO}/suplementos`, peticion);
+  }
+
+  actualizarSuplemento(id: number, peticion: PeticionSuplemento): Observable<Suplemento> {
+    return this.http.put<Suplemento>(`${API_CATALOGO}/suplementos/${id}`, peticion);
+  }
+
+  /** 409 si ya se ha usado en alguna reserva. */
+  borrarSuplemento(id: number): Observable<void> {
+    return this.http.delete<void>(`${API_CATALOGO}/suplementos/${id}`);
+  }
+
+  // --- Instalaciones (CU-11; RF-29) ---
+
+  crearInstalacion(peticion: PeticionInstalacion): Observable<Instalacion> {
+    return this.http.post<Instalacion>(`${API_CATALOGO}/instalaciones`, peticion);
+  }
+
+  actualizarInstalacion(id: number, peticion: PeticionInstalacion): Observable<Instalacion> {
+    return this.http.put<Instalacion>(`${API_CATALOGO}/instalaciones/${id}`, peticion);
+  }
+
+  // --- Fotos (CU-11; O-1): solo WEBMASTER para subir, editar o borrar ---
+
+  fotosEspacio(espacioId: number): Observable<Foto[]> {
+    return this.http.get<Foto[]>(`${API_CATALOGO}/espacios/${espacioId}/fotos`);
+  }
+
+  fotosInstalacion(instalacionId: number): Observable<Foto[]> {
+    return this.http.get<Foto[]>(`${API_CATALOGO}/instalaciones/${instalacionId}/fotos`);
+  }
+
+  subirFotoEspacio(espacioId: number, fichero: File, datos: PeticionFoto = {}): Observable<Foto> {
+    return this.http.post<Foto>(
+      `${API_CATALOGO}/espacios/${espacioId}/fotos`,
+      this.cuerpoFoto(fichero),
+      { params: parametros({ orden: datos.orden ?? undefined, principal: datos.principal }) },
+    );
+  }
+
+  subirFotoInstalacion(
+    instalacionId: number,
+    fichero: File,
+    datos: PeticionFoto = {},
+  ): Observable<Foto> {
+    return this.http.post<Foto>(
+      `${API_CATALOGO}/instalaciones/${instalacionId}/fotos`,
+      this.cuerpoFoto(fichero),
+      { params: parametros({ orden: datos.orden ?? undefined, principal: datos.principal }) },
+    );
+  }
+
+  actualizarFoto(id: number, peticion: PeticionFoto): Observable<Foto> {
+    return this.http.put<Foto>(`${API_CATALOGO}/fotos/${id}`, peticion);
+  }
+
+  borrarFoto(id: number): Observable<void> {
+    return this.http.delete<void>(`${API_CATALOGO}/fotos/${id}`);
+  }
+
+  /** Multipart con el fichero en el campo `fichero` (el tipo y tamaño los valida la API). */
+  private cuerpoFoto(fichero: File): FormData {
+    const cuerpo = new FormData();
+    cuerpo.append('fichero', fichero);
+    return cuerpo;
   }
 }

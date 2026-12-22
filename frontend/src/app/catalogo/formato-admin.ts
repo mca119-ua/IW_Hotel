@@ -48,6 +48,16 @@ export function errorAdmin(error: unknown, porDefecto: string): ErrorAdmin {
       const lista = Object.entries(campos).map(([campo, texto]) => `${campo}: ${texto}`);
       return { mensaje: detalle ?? (lista.join('. ') || porDefecto), campos };
     }
+    case 413:
+      return {
+        mensaje: detalle ?? 'El fichero supera el tamaño máximo permitido (5 MB).',
+        campos,
+      };
+    case 415:
+      return {
+        mensaje: detalle ?? 'El fichero no es una imagen admitida: sube JPEG, PNG o WebP.',
+        campos,
+      };
     default:
       return { mensaje: detalle ?? porDefecto, campos };
   }
