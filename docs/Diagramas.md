@@ -1,7 +1,7 @@
 # Diagramas — Hotel Imperial (Grupo 4)
 
 Fuentes: [Especificacion.md](Especificacion.md), los mockups 1–5 y las respuestas del profesor.
-Los diagramas están hechos en Mermaid y se muestran como imágenes ([diagramas/](diagramas/)). Debajo de cada una está su código, plegado. Las imágenes están generadas con Mermaid en tema oscuro, salvo la del diagrama de datos, que tiene un diseño propio (ver sección 1). Si se cambia un código, hay que actualizar también su imagen. Los scripts de la BD son las migraciones Flyway de [db/migration](../backend/src/main/resources/db/migration): V1 (esquema inicial), V2 (sesiones y datos de las salas), V3 (fotos subidas), V4 (tarifas por tipo de habitación y temporada, pagos que caducan y sin historial de reservas), V5 (motivo de cancelación), V6 (espera de activación del registro), V7 (devoluciones parciales) y V8 (pagos con TPVV).
+Los diagramas están hechos en Mermaid y se muestran como imágenes ([diagramas/](diagramas/)). Debajo de cada una está su código, plegado. Las imágenes están generadas con Mermaid en tema oscuro. Si se cambia un código, hay que actualizar también su imagen. Los scripts de la BD son las migraciones Flyway de [db/migration](../backend/src/main/resources/db/migration): V1 (esquema inicial), V2 (sesiones y datos de las salas), V3 (fotos subidas), V4 (tarifas por tipo de habitación y temporada, pagos que caducan y sin historial de reservas), V5 (motivo de cancelación), V6 (espera de activación del registro), V7 (devoluciones parciales) y V8 (pagos con TPVV).
 
 Contenido:
 1. Diagrama de datos (entidad-relación)
@@ -17,7 +17,7 @@ Contenido:
 
 ![Diagrama entidad-relación](diagramas/Diagrama-de-datos.png)
 
-> La imagen (pendiente de añadir `ESPERA_ACTIVACION`, de la migración V6, `DEVOLUCION`, de la V7, y los campos de `PAGO` de la V8) muestra las mismas tablas, campos y relaciones que el código, con otro diseño, una leyenda, algunos comentarios y los valores de los enumerados en un recuadro aparte. Las notas de cada campo (por ejemplo, «10 min, solo PENDIENTE_PAGO») están en el código.
+> La imagen es grande: para leer los campos, abridla aparte (clic en ella) y ampliad. Recoge todas las migraciones, de la V1 a la V8, con las notas de cada campo (por ejemplo, «10 min, solo PENDIENTE_PAGO»).
 
 <details>
 <summary>Código Mermaid</summary>
@@ -258,7 +258,7 @@ El precio depende del **tipo de habitación** (o de la sala) y de la **temporada
 | **Una reserva = un único espacio** (sin tabla de líneas) | Decisión del equipo, igual que el mockup 1 («no hay carrito»). `RESERVA` guarda directamente el espacio, las fechas y el precio. |
 | **`ESPACIO` como supertipo de `HABITACION` y `SALA`** (clave compartida) | Habitaciones y salas son «todas reservables» y tienen fotos y bloqueos. `BLOQUEO`, `RESERVA` y `FOTO` apuntan a una sola tabla. |
 | **Una sola tabla `USUARIO` con `rol`** | Los tres perfiles comparten login. El webmaster tiene los permisos de recepción y cliente (RNF-02), que se resuelven por rol. |
-| **`TOKEN_ACCESO`: enlace en lugar de contraseña** | La cuenta nueva queda en `PENDIENTE_ACTIVACION` y el cliente elige su contraseña desde un enlace de un solo uso que caduca (15 min en el mockup de recuperación). No se envía ninguna contraseña (RNF-01). |
+| **`TOKEN_ACCESO`: enlace en lugar de contraseña** | La cuenta nueva queda en `PENDIENTE_ACTIVACION` y el cliente elige su contraseña desde un enlace de un solo uso que caduca (24 horas el de alta y 15 minutos el de recuperación). No se envía ninguna contraseña (RNF-01). |
 | **Cuenta activada para pasar de «Identificarse»** | Una cuenta en `PENDIENTE_ACTIVACION` no puede tener sesión. Al registrarse durante una reserva, la API devuelve un identificador aleatorio (`ESPERA_ACTIVACION`) con el que Angular consulta cada pocos segundos si la cuenta ha pasado a `ACTIVO` (correo confirmado y contraseña elegida). Entonces activa «Continuar con mi reserva», que canjea el identificador, una sola vez, por la sesión. Se devuelve siempre, también si el correo ya tenía cuenta, para no revelarlo (RNF-07). Funciona aunque el enlace se abra en otro dispositivo (RF-39, RF-40, RF-42). |
 | **`SESION` como tabla** | El cliente ve sus sesiones abiertas y puede cerrar una o todas (RF-31); «recordarme» alarga la caducidad (RNF-06). Se guarda solo el hash. |
 | **Equipamiento y servicios por sala** | `SALA_EQUIPAMIENTO` permite filtrar las salas (RF-04) y `SALA_SUPLEMENTO` indica qué servicios ofrece cada una (RF-41). |
@@ -357,7 +357,7 @@ stateDiagram-v2
 
 ### 4.1 Reserva web con pago por tarjeta (CU-05)
 
-> El TPVV integrado (PLP, #63) no tiene página de pago ni avisa del resultado. En vez de la redirección que muestra la imagen, Angular pide a la API que cobre (`POST /reservas/{localizador}/pago`) con una tarjeta de prueba y el TPVV responde al momento. El código de abajo ya lo recoge; la imagen está pendiente de actualizar.
+> El TPVV integrado (Pasa la Pasta, #63) no tiene página de pago ni avisa del resultado: no hay redirección, sino que Angular pide a la API que cobre (`POST /reservas/{localizador}/pago`) con una tarjeta de prueba y el TPVV responde al momento.
 
 ![Diagrama de secuencia de la reserva web](diagramas/Diagrama-secuencia-reserva-web-pago.png)
 
@@ -370,7 +370,7 @@ sequenceDiagram
     participant A as Angular
     participant S as API Spring Boot
     participant DB as PostgreSQL
-    participant T as TPVV (banco)
+    participant T as TPVV (Pasa la Pasta)
     participant M as Correo
 
     C->>A: Elige habitación, régimen y «Confirmar y pagar»
@@ -453,7 +453,7 @@ sequenceDiagram
 
 ![Diagrama de arquitectura](diagramas/Arquitectura.png)
 
-> El «TPVV del banco» del diagrama es el que ofrece otro grupo de la asignatura.
+> El TPVV es el que ofrece otro grupo de la asignatura, Pasa la Pasta: la API le pide los cobros y las devoluciones.
 
 <details>
 <summary>Código Mermaid</summary>
@@ -468,14 +468,14 @@ flowchart LR
         CTL["Controladores REST"]
         SEC["Autenticación y roles\n(CLIENTE · RECEPCION · WEBMASTER)"]
         SRV["Servicios:\nDisponibilidad · Reservas · Bloqueos\nTarifas · Informes · Correo"]
-        JOB["Tarea programada (cada minuto):\ncancelar pagos caducados\ny liberar sus reservas"]
+        JOB["Tarea programada (cada minuto):\ncancelar pagos caducados,\nliberar sus reservas\ny reintentar devoluciones"]
         REP["Repositorios (JPA)"]
         CTL --> SEC --> SRV --> REP
         JOB --> REP
     end
     DB[("PostgreSQL")]
     SMTP["Servidor de correo\n(activación y confirmaciones)"]
-    TPVV["TPVV del banco\n(pago con tarjeta)"]
+    TPVV["TPVV de Pasa la Pasta\n(pago con tarjeta)"]
 
     NG -- "HTTPS · JSON" --> CTL
     REP --> DB

@@ -163,3 +163,7 @@ Si algo falla, la respuesta tiene el código HTTP adecuado y un cuerpo con el mo
 - Los **`id`** son estables, pero no deben ponerse fijos en el código: obtenedlos de las propias respuestas.
 - Los **precios** son orientativos hasta que se confirma la reserva en la web del hotel: el hotel puede cambiar tarifas y disponibilidad en cualquier momento.
 - La API está en la **versión 1** (`/api/v1`). Si hubiera cambios que afectaran a quien la usa, os avisaríamos antes.
+
+## Otras APIs que usa el hotel
+
+En sentido contrario, el hotel es cliente del **TPVV virtual de Pasa la Pasta** (grupo G05), con el que cobra los pagos con tarjeta y hace las devoluciones. Su API la documenta ese grupo en [su página](https://pasalapasta.spaincentral.cloudapp.azure.com/docs.html); cómo la usamos está en el apartado [Pago con tarjeta (TPVV)](API.md#pago-con-tarjeta-tpvv) de la documentación completa. Las credenciales del comercio no se publican.
