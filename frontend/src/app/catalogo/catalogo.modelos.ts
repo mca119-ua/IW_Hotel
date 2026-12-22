@@ -175,6 +175,8 @@ export interface ProblemaApi {
 
 /** Filtros de `GET /habitaciones`. */
 export interface FiltrosHabitacion {
+  /** Solo el webmaster las ve: incluye las desactivadas. */
+  incluirInactivas?: boolean;
   tipoId?: number;
   planta?: number;
   plazasMin?: number;
@@ -183,6 +185,8 @@ export interface FiltrosHabitacion {
 
 /** Filtros de `GET /salas`. */
 export interface FiltrosSala {
+  /** Solo el webmaster las ve: incluye las desactivadas. */
+  incluirInactivas?: boolean;
   aforoMin?: number;
   equipamiento?: string[];
 }
@@ -206,4 +210,49 @@ export interface BusquedaSalas {
   diaCompleto?: boolean;
   asistentes?: number;
   equipamiento?: string[];
+}
+
+// --- Mantenimiento del catálogo (webmaster: CU-11; RF-08, RF-11, RF-27, RF-28) ---
+
+/** Cuerpo de `POST/PUT /habitaciones`. No lleva tarifas: se cobra al precio de su tipo. */
+export interface PeticionHabitacion {
+  numero: number;
+  planta: number;
+  tipoId: number;
+  plazas: number;
+  vistas: string | null;
+  superficieM2: number | null;
+  activa: boolean;
+}
+
+/** Cuerpo de `POST/PUT /tipos-habitacion`; las tarifas son obligatorias (RF-11). */
+export interface PeticionTipoHabitacion {
+  nombre: string;
+  descripcion: string | null;
+  tarifas: Tarifas;
+}
+
+/** Cuerpo de `POST/PUT /salas`; la tarifa por hora es obligatoria (RF-11). */
+export interface PeticionSala {
+  nombre: string;
+  aforo: number;
+  descripcion: string;
+  superficieM2: number | null;
+  activa: boolean;
+  equipamiento: string[];
+  servicioIds: number[];
+  tarifas: Tarifas;
+}
+
+/** Cuerpo de `POST/PUT /temporadas/periodos`; no puede solaparse con otro periodo. */
+export interface PeticionPeriodo {
+  nivel: NivelTemporada;
+  fechaInicio: string;
+  fechaFin: string;
+}
+
+/** Respuesta 200 de una baja: tenía reservas o bloqueos y se desactiva en vez de borrarse (RF-28). */
+export interface ResultadoBaja {
+  resultado: string;
+  mensaje: string;
 }
