@@ -12,6 +12,11 @@ import {
   Habitacion,
   Instalacion,
   PeriodoTemporada,
+  PeticionHabitacion,
+  PeticionPeriodo,
+  PeticionSala,
+  PeticionTipoHabitacion,
+  ResultadoBaja,
   Sala,
   Suplemento,
   Tarifa,
@@ -146,5 +151,70 @@ export class CatalogoService {
     return this.http.get<DisponibilidadSalas>(`${API_CATALOGO}/disponibilidad/salas`, {
       params: parametros({ ...busqueda }),
     });
+  }
+
+  // --- Mantenimiento (solo WEBMASTER, con token; CU-11) ---
+
+  crearHabitacion(peticion: PeticionHabitacion): Observable<Habitacion> {
+    return this.http.post<Habitacion>(`${API_CATALOGO}/habitaciones`, peticion);
+  }
+
+  actualizarHabitacion(id: number, peticion: PeticionHabitacion): Observable<Habitacion> {
+    return this.http.put<Habitacion>(`${API_CATALOGO}/habitaciones/${id}`, peticion);
+  }
+
+  /** null si se ha borrado (204); un resultado si tenía reservas o bloqueos y se desactiva (RF-28). */
+  bajaHabitacion(id: number): Observable<ResultadoBaja | null> {
+    return this.http.delete<ResultadoBaja | null>(`${API_CATALOGO}/habitaciones/${id}`);
+  }
+
+  crearTipoHabitacion(peticion: PeticionTipoHabitacion): Observable<TipoHabitacion> {
+    return this.http.post<TipoHabitacion>(`${API_CATALOGO}/tipos-habitacion`, peticion);
+  }
+
+  actualizarTipoHabitacion(
+    id: number,
+    peticion: PeticionTipoHabitacion,
+  ): Observable<TipoHabitacion> {
+    return this.http.put<TipoHabitacion>(`${API_CATALOGO}/tipos-habitacion/${id}`, peticion);
+  }
+
+  /** 409 si aún hay habitaciones de ese tipo. */
+  borrarTipoHabitacion(id: number): Observable<void> {
+    return this.http.delete<void>(`${API_CATALOGO}/tipos-habitacion/${id}`);
+  }
+
+  /** Cambiar una tarifa no modifica las reservas ya hechas (RF-27). */
+  cambiarTarifasTipo(id: number, tarifas: Tarifas): Observable<Tarifas> {
+    return this.http.put<Tarifas>(`${API_CATALOGO}/tipos-habitacion/${id}/tarifas`, tarifas);
+  }
+
+  crearSala(peticion: PeticionSala): Observable<Sala> {
+    return this.http.post<Sala>(`${API_CATALOGO}/salas`, peticion);
+  }
+
+  actualizarSala(id: number, peticion: PeticionSala): Observable<Sala> {
+    return this.http.put<Sala>(`${API_CATALOGO}/salas/${id}`, peticion);
+  }
+
+  /** null si se ha borrado (204); un resultado si se desactiva por tener reservas o bloqueos. */
+  bajaSala(id: number): Observable<ResultadoBaja | null> {
+    return this.http.delete<ResultadoBaja | null>(`${API_CATALOGO}/salas/${id}`);
+  }
+
+  cambiarTarifasSala(id: number, tarifas: Tarifas): Observable<Tarifas> {
+    return this.http.put<Tarifas>(`${API_CATALOGO}/salas/${id}/tarifas`, tarifas);
+  }
+
+  crearPeriodo(peticion: PeticionPeriodo): Observable<PeriodoTemporada> {
+    return this.http.post<PeriodoTemporada>(`${API_CATALOGO}/temporadas/periodos`, peticion);
+  }
+
+  actualizarPeriodo(id: number, peticion: PeticionPeriodo): Observable<PeriodoTemporada> {
+    return this.http.put<PeriodoTemporada>(`${API_CATALOGO}/temporadas/periodos/${id}`, peticion);
+  }
+
+  borrarPeriodo(id: number): Observable<void> {
+    return this.http.delete<void>(`${API_CATALOGO}/temporadas/periodos/${id}`);
   }
 }

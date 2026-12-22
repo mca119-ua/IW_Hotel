@@ -1,0 +1,9 @@
+@use '../estilos-catalogo';
+
+.bloque {
+  margin-bottom: 1rem;
+
+  .tabla-envoltorio table {
+    min-width: 0;
+  }
+}

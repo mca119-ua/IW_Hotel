@@ -1,0 +1,146 @@
+<section aria-labelledby="titulo-tipos">
+  <div class="barra-seccion">
+    <h2 id="titulo-tipos">Tipos de habitación</h2>
+    <button type="button" class="boton" (click)="nuevo()" [disabled]="editando() !== null">
+      Nuevo tipo
+    </button>
+  </div>
+
+  @if (aviso(); as texto) {
+    <p class="mensaje ok" role="status">{{ texto }}</p>
+  }
+  @if (errorBorrado(); as texto) {
+    <p class="mensaje mal" role="alert">{{ texto }}</p>
+  }
+
+  @if (editando() !== null) {
+    <form class="tarjeta formulario" (ngSubmit)="guardar()" novalidate>
+      <h3>
+        {{ editando() === 'nuevo' ? 'Nuevo tipo de habitación' : 'Editar tipo de habitación' }}
+      </h3>
+      @if (errorForm(); as texto) {
+        <p class="mensaje mal" role="alert">{{ texto }}</p>
+      }
+      <div class="rejilla">
+        <div class="campo ancho">
+          <label for="tipo-nombre">Nombre</label>
+          <input
+            id="tipo-nombre"
+            name="nombre"
+            type="text"
+            maxlength="80"
+            [(ngModel)]="nombre"
+            [attr.aria-invalid]="errores()['nombre'] ? 'true' : null"
+            [attr.aria-describedby]="errores()['nombre'] ? 'tipo-nombre-error' : null"
+          />
+          @if (errores()['nombre']; as t) {
+            <p id="tipo-nombre-error" class="mensaje-campo">{{ t }}</p>
+          }
+        </div>
+        <div class="campo ancho">
+          <label for="tipo-descripcion">Descripción</label>
+          <textarea
+            id="tipo-descripcion"
+            name="descripcion"
+            maxlength="500"
+            [(ngModel)]="descripcion"
+          ></textarea>
+        </div>
+        <div class="ancho">
+          <app-campos-tarifas [(valor)]="tarifas" [errores]="errores()" prefijo="tipo" />
+        </div>
+      </div>
+      <p class="aviso-tarifas">{{ avisoTarifas }}</p>
+      <div class="acciones">
+        <button type="submit" class="boton" [disabled]="enviando()">
+          {{ enviando() ? 'Guardando…' : 'Guardar' }}
+        </button>
+        <button type="button" class="secundario" (click)="cancelar()">Cancelar</button>
+      </div>
+    </form>
+  }
+
+  @if (cargando()) {
+    <app-estado-carga texto="Cargando los tipos de habitación…" />
+  } @else if (error()) {
+    <app-estado-error
+      mensaje="No se han podido cargar los tipos de habitación. Comprueba tu conexión e inténtalo de nuevo."
+      (reintentar)="cargar()"
+    />
+  } @else if (tipos().length === 0) {
+    <div class="tarjeta"><p class="vacio">Todavía no hay tipos de habitación.</p></div>
+  } @else {
+    <div class="tarjeta tabla-envoltorio">
+      <table class="tabla-tarjetas">
+        <caption class="visualmente-oculto">
+          Tipos de habitación y sus tarifas por noche
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Tipo</th>
+            <th scope="col" class="num">Baja</th>
+            <th scope="col" class="num">Media</th>
+            <th scope="col" class="num">Alta</th>
+            <th scope="col"><span class="visualmente-oculto">Acciones</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (t of tipos(); track t.id) {
+            <tr>
+              <th scope="row" data-etiqueta="Tipo">{{ t.nombre }}</th>
+              <td class="num" data-etiqueta="Baja">{{ euros(t.tarifas.baja) }}</td>
+              <td class="num" data-etiqueta="Media">{{ euros(t.tarifas.media) }}</td>
+              <td class="num" data-etiqueta="Alta">{{ euros(t.tarifas.alta) }}</td>
+              <td class="acciones-celda sin-etiqueta">
+                <div class="acciones">
+                  <button
+                    type="button"
+                    class="secundario"
+                    (click)="editar(t)"
+                    [attr.aria-label]="'Editar el tipo ' + t.nombre"
+                  >
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    class="secundario peligro"
+                    (click)="pedirBorrado(t)"
+                    [attr.aria-label]="'Eliminar el tipo ' + t.nombre"
+                  >
+                    Eliminar
+                  </button>
+                </div>
+                @if (confirmando() === t.id) {
+                  <div
+                    class="confirmar"
+                    role="alertdialog"
+                    [attr.aria-label]="'Confirmar el borrado del tipo ' + t.nombre"
+                  >
+                    <p>
+                      ¿Eliminar el tipo «{{ t.nombre }}» y sus tarifas? Solo es posible si no hay
+                      habitaciones de ese tipo.
+                    </p>
+                    <div class="acciones">
+                      <button
+                        type="button"
+                        class="boton"
+                        [disabled]="enviando()"
+                        (click)="borrar(t)"
+                      >
+                        Confirmar
+                      </button>
+                      <button type="button" class="secundario" (click)="cancelarBorrado()">
+                        Cancelar
+                      </button>
+                    </div>
+                  </div>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="aviso-tarifas">Precios por noche, IVA incluido. {{ avisoTarifas }}</p>
+  }
+</section>
