@@ -76,8 +76,12 @@ describe('IniciarSesion', () => {
     http.expectOne(API_TOKEN).flush({}, { status: 401, statusText: 'Unauthorized' });
     harness.detectChanges();
 
-    expect(html.querySelector('[role="alert"]')?.textContent).toContain('El correo o la contraseña no son correctos');
-    expect(html.querySelector<HTMLInputElement>('#email')!.value).toBe('lucia.martinez@example.com');
+    expect(html.querySelector('[role="alert"]')?.textContent).toContain(
+      'El correo o la contraseña no son correctos',
+    );
+    expect(html.querySelector<HTMLInputElement>('#email')!.value).toBe(
+      'lucia.martinez@example.com',
+    );
     expect(html.querySelector<HTMLInputElement>('#password')!.value).toBe('');
     expect(html.querySelector('#password-error')).toBeNull(); // basta con el mensaje general
   });

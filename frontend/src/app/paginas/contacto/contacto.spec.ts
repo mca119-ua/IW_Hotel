@@ -5,7 +5,10 @@ import { provideRouter } from '@angular/router';
 import { Contacto } from './contacto';
 
 describe('Contacto', () => {
-  async function crear(): Promise<{ fixture: ComponentFixture<Contacto>; http: HttpTestingController }> {
+  async function crear(): Promise<{
+    fixture: ComponentFixture<Contacto>;
+    http: HttpTestingController;
+  }> {
     await TestBed.configureTestingModule({
       imports: [Contacto],
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
@@ -36,7 +39,12 @@ describe('Contacto', () => {
     fixture.detectChanges();
   }
 
-  const VALIDO = { nombre: 'Ana Ruiz', email: 'ana@example.com', mensaje: '¿Hay aparcamiento?', privacidad: true };
+  const VALIDO = {
+    nombre: 'Ana Ruiz',
+    email: 'ana@example.com',
+    mensaje: '¿Hay aparcamiento?',
+    privacidad: true,
+  };
 
   it('muestra la página con los datos del hotel y el formulario', async () => {
     const { fixture } = await crear();
@@ -51,18 +59,24 @@ describe('Contacto', () => {
     const { fixture, http } = await crear();
     rellenar(fixture, { ...VALIDO, privacidad: false });
 
-    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('button[type="submit"]')!
+      .click();
     fixture.detectChanges();
 
     http.expectNone('/api/v1/contacto');
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('Debes aceptar la política de privacidad');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Debes aceptar la política de privacidad',
+    );
   });
 
   it('envía el mensaje y muestra la confirmación', async () => {
     const { fixture, http } = await crear();
     rellenar(fixture, VALIDO);
 
-    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('button[type="submit"]')!
+      .click();
     fixture.detectChanges();
 
     const peticion = http.expectOne('/api/v1/contacto');
@@ -78,12 +92,16 @@ describe('Contacto', () => {
     const { fixture, http } = await crear();
     rellenar(fixture, VALIDO);
 
-    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('button[type="submit"]')!
+      .click();
     fixture.detectChanges();
 
     http.expectOne('/api/v1/contacto').flush('error', { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
 
-    expect((fixture.nativeElement as HTMLElement).textContent).toContain('No hemos podido enviar el mensaje');
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'No hemos podido enviar el mensaje',
+    );
   });
 });

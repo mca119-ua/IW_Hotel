@@ -10,12 +10,12 @@
         <p class="etiqueta-estado">Solicitud enviada</p>
         <h1 id="titulo-recuperar">Revisa tu correo</h1>
         <p class="subtitulo">
-          Si existe una cuenta asociada a <strong>{{ correo }}</strong>, te hemos enviado un enlace de un solo uso para
-          elegir una contraseña nueva.
+          Si existe una cuenta asociada a <strong>{{ correo }}</strong>, te hemos enviado un enlace
+          de un solo uso para elegir una contraseña nueva.
         </p>
         <p class="detalle">
-          Por seguridad, el enlace caduca en <strong>15 minutos</strong>. Si no lo ves, revisa la carpeta de correo no
-          deseado.
+          Por seguridad, el enlace caduca en <strong>15 minutos</strong>. Si no lo ves, revisa la
+          carpeta de correo no deseado.
         </p>
 
         @if (avisoReenvio(); as texto) {
@@ -41,7 +41,9 @@
               Reenviar enlace
             }
           </button>
-          <button type="button" class="secundario" (click)="cambiarCorreo()">Usar otro correo</button>
+          <button type="button" class="secundario" (click)="cambiarCorreo()">
+            Usar otro correo
+          </button>
         </div>
 
         <p class="pie-enlace"><a routerLink="/iniciar-sesion">Volver a iniciar sesión</a></p>
@@ -60,7 +62,9 @@
 
       <form [formGroup]="formulario" (ngSubmit)="enviar()" novalidate>
         <div class="campo">
-          <label for="email">Correo electrónico <span class="obligatorio" aria-hidden="true">*</span></label>
+          <label for="email"
+            >Correo electrónico <span class="obligatorio" aria-hidden="true">*</span></label
+          >
           <input
             #campoEmail
             id="email"

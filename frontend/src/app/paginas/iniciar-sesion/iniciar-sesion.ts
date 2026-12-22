@@ -1,5 +1,14 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, ElementRef, OnInit, computed, inject, input, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  ElementRef,
+  OnInit,
+  computed,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { NonNullableFormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { MotivoAcceso } from '../../seguridad/auth.modelos';
@@ -8,7 +17,8 @@ import { rutaInterna } from '../../seguridad/ruta-interna';
 
 const MENSAJES: Record<MotivoAcceso, string> = {
   cierre: 'Has cerrado sesión.',
-  inactividad: 'Hemos cerrado tu sesión por inactividad. Vuelve a entrar para continuar donde lo dejaste.',
+  inactividad:
+    'Hemos cerrado tu sesión por inactividad. Vuelve a entrar para continuar donde lo dejaste.',
   caducada: 'Tu sesión ha caducado. Vuelve a entrar para continuar.',
   'contrasena-cambiada': 'Contraseña cambiada. Ya puedes iniciar sesión con tu nueva contraseña.',
 };

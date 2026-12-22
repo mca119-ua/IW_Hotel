@@ -25,8 +25,12 @@ export function olvidarEspera(): void {
 
 export function leerEspera(): EsperaRegistro | null {
   try {
-    const espera = JSON.parse(sessionStorage.getItem(CLAVE_ESPERA) ?? 'null') as EsperaRegistro | null;
-    return espera?.correo && espera.identificador && esRutaReserva(rutaInterna(espera.volver)) ? espera : null;
+    const espera = JSON.parse(
+      sessionStorage.getItem(CLAVE_ESPERA) ?? 'null',
+    ) as EsperaRegistro | null;
+    return espera?.correo && espera.identificador && esRutaReserva(rutaInterna(espera.volver))
+      ? espera
+      : null;
   } catch {
     return null;
   }

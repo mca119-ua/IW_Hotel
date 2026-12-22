@@ -30,7 +30,11 @@ export const API_NUEVA_CONTRASENA = '/api/v1/auth/nueva-contrasena';
 const NIVEL: Record<Rol, number> = { CLIENTE: 1, RECEPCION: 2, WEBMASTER: 3 };
 
 /** Panel al que va cada rol al iniciar sesión (RF-13). */
-const PANEL: Record<Rol, string> = { CLIENTE: '/mi-cuenta', RECEPCION: '/recepcion', WEBMASTER: '/admin' };
+const PANEL: Record<Rol, string> = {
+  CLIENTE: '/mi-cuenta',
+  RECEPCION: '/recepcion',
+  WEBMASTER: '/admin',
+};
 
 /**
  * Sesión del usuario en la web. El token se guarda en localStorage si se marcó «Recordarme 30 días»
@@ -60,9 +64,9 @@ export class AuthService {
 
   /** Inicia sesión. Si las credenciales no son válidas, el observable falla con el 401 de la API. */
   iniciarSesion(email: string, password: string, recordar: boolean): Observable<UsuarioActual> {
-    return this.http.post<TokenRespuesta>(API_TOKEN, { email: email.trim(), password, recordar }).pipe(
-      map((r) => this.abrir(r)),
-    );
+    return this.http
+      .post<TokenRespuesta>(API_TOKEN, { email: email.trim(), password, recordar })
+      .pipe(map((r) => this.abrir(r)));
   }
 
   /** Registra un cliente nuevo y solicita el envío del enlace de activación (CU-02, RF-21). */
@@ -94,7 +98,9 @@ export class AuthService {
 
   /** Inicia sesión con la cuenta recién activada sin volver a pedir la contraseña (RF-39). */
   entrarTrasActivar(identificador: string): Observable<UsuarioActual> {
-    return this.http.post<TokenRespuesta>(API_ACTIVACION_SESION, { identificador }).pipe(map((r) => this.abrir(r)));
+    return this.http
+      .post<TokenRespuesta>(API_ACTIVACION_SESION, { identificador })
+      .pipe(map((r) => this.abrir(r)));
   }
 
   /** Comprueba si un enlace de un solo uso sigue vigente antes de pedir la contraseña. */
@@ -114,9 +120,9 @@ export class AuthService {
 
   /** Guarda una contraseña nueva desde un enlace de recuperación y cierra las sesiones abiertas. */
   restablecerContrasena(token: string, password: string): Observable<void> {
-    return this.http.post<void>(API_NUEVA_CONTRASENA, { token: token.trim(), password }).pipe(
-      tap(() => this.olvidarSesion()),
-    );
+    return this.http
+      .post<void>(API_NUEVA_CONTRASENA, { token: token.trim(), password })
+      .pipe(tap(() => this.olvidarSesion()));
   }
 
   /** Cierra la sesión en el servidor y en el navegador. Si el servidor falla, se olvida igualmente. */

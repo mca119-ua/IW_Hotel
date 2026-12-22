@@ -153,7 +153,11 @@ export const routes: Routes = [
   },
   { path: 'contacto', component: Contacto, title: `Contacto · ${HOTEL}` },
   { path: 'iniciar-sesion', component: IniciarSesion, title: `Iniciar sesión · ${HOTEL}` },
-  { path: 'recuperar-contrasena', component: RecuperarContrasena, title: `Recuperar acceso · ${HOTEL}` },
+  {
+    path: 'recuperar-contrasena',
+    component: RecuperarContrasena,
+    title: `Recuperar acceso · ${HOTEL}`,
+  },
   {
     path: 'activar',
     component: ElegirContrasena,

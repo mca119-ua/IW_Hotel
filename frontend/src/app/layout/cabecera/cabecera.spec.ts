@@ -32,8 +32,8 @@ describe('Cabecera', () => {
   it('sin sesión ofrece iniciar sesión y registrarse', async () => {
     const fixture = TestBed.createComponent(Cabecera);
     await fixture.whenStable();
-    const textos = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.cuenta a')].map((a) =>
-      a.textContent?.trim(),
+    const textos = [...(fixture.nativeElement as HTMLElement).querySelectorAll('.cuenta a')].map(
+      (a) => a.textContent?.trim(),
     );
     expect(textos).toEqual(['Iniciar sesión', 'Registrarse']);
   });
@@ -49,7 +49,9 @@ describe('Cabecera', () => {
     TestBed.tick();
 
     expect(boton.getAttribute('aria-expanded')).toBe('true');
-    const opciones = [...html.querySelectorAll('#menu-cuenta li')].map((li) => li.textContent?.trim());
+    const opciones = [...html.querySelectorAll('#menu-cuenta li')].map((li) =>
+      li.textContent?.trim(),
+    );
     expect(opciones).toEqual(['Mi cuenta', 'Cerrar sesión']);
     expect(html.querySelector('#menu-cuenta a')?.getAttribute('href')).toBe('/mi-cuenta');
 
@@ -60,7 +62,9 @@ describe('Cabecera', () => {
 
   it('el menú del webmaster ofrece las tres zonas (RNF-02)', async () => {
     TestBed.inject(AuthService).iniciarSesion('elena@hotel.example', 'secreta', false).subscribe();
-    http.expectOne(API_TOKEN).flush(respuestaToken(false, { ...LUCIA, nombre: 'Elena', rol: 'WEBMASTER' }));
+    http
+      .expectOne(API_TOKEN)
+      .flush(respuestaToken(false, { ...LUCIA, nombre: 'Elena', rol: 'WEBMASTER' }));
     const fixture = TestBed.createComponent(Cabecera);
     await fixture.whenStable();
     const html = fixture.nativeElement as HTMLElement;
@@ -68,7 +72,9 @@ describe('Cabecera', () => {
     html.querySelector<HTMLButtonElement>('.usuario')!.click();
     TestBed.tick();
 
-    const opciones = [...html.querySelectorAll('#menu-cuenta li')].map((li) => li.textContent?.trim());
+    const opciones = [...html.querySelectorAll('#menu-cuenta li')].map((li) =>
+      li.textContent?.trim(),
+    );
     expect(opciones).toEqual(['Administración', 'Recepción', 'Mi cuenta', 'Cerrar sesión']);
   });
 
@@ -82,6 +88,8 @@ describe('Cabecera', () => {
     http.expectOne(API_LOGOUT).flush(null, { status: 204, statusText: 'No Content' });
 
     expect(TestBed.inject(AuthService).autenticado()).toBe(false);
-    expect(navegar).toHaveBeenCalledWith(['/iniciar-sesion'], { queryParams: { motivo: 'cierre' } });
+    expect(navegar).toHaveBeenCalledWith(['/iniciar-sesion'], {
+      queryParams: { motivo: 'cierre' },
+    });
   });
 });
