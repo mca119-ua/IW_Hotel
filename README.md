@@ -124,7 +124,7 @@ La primera vez que arranca el backend sobre una base de datos vacía se cargan, 
 - `db/catalogo/R__catalogo_de_prueba.sql`: 40 habitaciones, 3 salas, periodos de temporada, tarifas, suplementos e instalaciones. También se carga en la API desplegada.
 - `db/seed/R__datos_de_prueba.sql`: usuarios, bloqueos, reservas y pagos. Solo en local. Las fechas de reservas y bloqueos son relativas al día de la carga.
 
-Cuentas de prueba (contraseña de todas: `Imperial2026!`). En la web todavía no hay pantalla de inicio de sesión; con la API se obtiene un token (ver [API REST](#api-rest)).
+Cuentas de prueba (contraseña de todas: `Imperial2026!`). En la web se entra con «Iniciar sesión», en la cabecera; con la API se obtiene un token (ver [API REST](#api-rest)).
 
 | Rol | Correo |
 |---|---|
@@ -134,6 +134,26 @@ Cuentas de prueba (contraseña de todas: `Imperial2026!`). En la web todavía no
 
 - El catálogo solo se carga si no hay espacios, y el resto si no hay usuarios. Para recargarlo (por ejemplo, tras cambiarlo o para actualizar las fechas): `docker compose down -v`, `docker compose up -d` y arrancar el backend.
 - Para arrancar sin datos de prueba: variable de entorno `FLYWAY_LOCATIONS=classpath:db/migration`, sobre una base de datos nueva.
+
+## Guía de demo
+
+Con la aplicación arrancada en local (base de datos, backend y frontend) y los datos de prueba cargados, en <http://localhost:4200>. Los correos llegan a Mailpit (<http://localhost:8025>) y el pago con tarjeta usa el TPVV simulado, salvo que se configure el de verdad ([Pago con tarjeta](#pago-con-tarjeta-tpvv)).
+
+**Webmaster** (`elena.ortiz@hotelimperial.example`)
+
+1. **Panel** (`/admin`): resumen del mes (reservas, estancias, ocupación media e ingresos) y acceso a las secciones.
+2. **Catálogo** (`/admin/catalogo`): habitaciones, tipos de habitación, salas, temporadas, tarifas, suplementos, instalaciones y fotos. Probar a crear una temporada y su tarifa, y a subir una foto: se ve en la web pública.
+3. **Usuarios** (`/admin/usuarios`): buscar y filtrar por rol o estado; dar de alta una cuenta de recepción (le llega el enlace de activación a Mailpit); cambiarle el rol o el correo (avisa de lo que pasa antes de guardar); desactivarla y activarla. Borrar a `lucia.martinez@example.com` no se puede porque tiene reservas, y se ofrece desactivarla. En su propia cuenta el webmaster no puede cambiarse el rol.
+4. **Informes** (`/admin/informes`): reservas, ocupación, ingresos y uso de salas de un rango de fechas, por día o por mes, con exportación a CSV y PDF. Solo totales, sin datos personales.
+5. **Mensajes** (`/admin/mensajes`): los enviados desde el formulario de contacto.
+
+**Pago con tarjeta** (con una cuenta de cliente, por ejemplo `lucia.martinez@example.com`)
+
+1. Buscar disponibilidad, elegir una habitación con la entrada a más de 48 horas y, al reservar, «Pago con tarjeta». El espacio queda retenido 10 minutos.
+2. **Tarjeta rechazada**: elegir «Tarjeta que se rechaza» y pagar. La reserva sigue pendiente y se puede volver a intentar mientras dura la retención.
+3. **Tarjeta aceptada**: elegir «Tarjeta que se acepta» y pagar. La reserva queda confirmada y llega el correo de confirmación.
+4. **Cancelación con devolución**: en «Mis reservas», cancelar esa reserva. El importe se devuelve a la tarjeta por el TPVV (al momento con el simulado; si el TPVV falla, se reintenta cada minuto) y el pago pasa a «Reembolsado». Con menos de 48 horas para la entrada no se puede cancelar desde la web: se indica que se llame a recepción.
+5. **Sin pagar**: si se deja pasar la retención de 10 minutos sin pagar, la reserva se cancela sola y el espacio vuelve a estar libre.
 
 ## Comprobación del entorno («hola mundo»)
 
@@ -147,7 +167,7 @@ El endpoint `/api/hola` ejecuta `SELECT version()` en PostgreSQL, así que si re
 
 ## API REST
 
-El backend expone una API REST en `/api/v1`: catálogo del hotel (habitaciones, salas, tarifas, temporadas, suplementos, instalaciones y fotos), búsqueda de disponibilidad con precio y mantenimiento del catálogo por el webmaster (con token JWT).
+El backend expone una API REST en `/api/v1`: catálogo del hotel (habitaciones, salas, tarifas, temporadas, suplementos, instalaciones y fotos), búsqueda de disponibilidad con precio, reservas con pago en el hotel o con tarjeta, área de cliente, recepción y, para el webmaster, el mantenimiento del catálogo y de los usuarios y los informes. Las operaciones privadas piden un token JWT.
 
 | Qué | Dónde |
 |---|---|
@@ -198,14 +218,14 @@ Cada cambio que entra en `develop` se vuelve a desplegar solo.
 
 ### Probar la imagen en local
 
-`ash
+```bash
 docker build -t hotel-api backend
 docker run --rm -p 10000:10000 -e PORT=10000 \
   -e DATABASE_URL=postgresql://hotel:hotel@host.docker.internal:5432/hotel \
   -e HOTEL_JWT_SECRETO=un-secreto-de-al-menos-32-caracteres-para-probar \
   -e HOTEL_WEBMASTER_EMAIL=webmaster@prueba.example -e HOTEL_WEBMASTER_PASSWORD=una-clave-larga \
   hotel-api
-`
+```
 
 ## Pruebas
 
@@ -213,8 +233,8 @@ Cada bloque se ejecuta desde la raíz del repositorio.
 
 ```bash
 cd backend
-mvnw.cmd test               
-./mvnw test                 # macOS y Linux no necesita la BD
+./mvnw test        # macOS y Linux
+mvnw.cmd test      # Windows (PowerShell o cmd)
 ```
 
 ```bash
@@ -222,7 +242,7 @@ cd frontend
 npm test -- --watch=false
 ```
 
-Las cuentas de los informes se prueban sobre un PostgreSQL temporal (Testcontainers), así que necesitan Docker arrancado. Sin él, esas pruebas se omiten y las demás se ejecutan igual.
+Las pruebas del backend no necesitan la base de datos de `docker compose`. Las de los informes y el pago con tarjeta (16, en `InformesServiceTest` y `PagoTarjetaTest`) usan un PostgreSQL temporal (Testcontainers), así que necesitan **Docker arrancado**: sin él se omiten sin dar error y las demás se ejecutan igual. Para dar por buena una versión, el resumen tiene que decir `Skipped: 0`.
 
 ## Puertos
 

@@ -195,7 +195,7 @@ Relaciones: CU-05 incluye CU-03; CU-05 y CU-06 incluyen la comprobación de disp
 **CU-17 Activar la cuenta o recuperar la contraseña**
 - Actor: Visitante o cliente pendiente de activación (cuenta nueva o contraseña olvidada).
 - Flujo principal: 1) recibe un correo con un enlace de un solo uso (de alta, tras registrarse o en CU-08, o de recuperación); 2) abre el enlace; 3) elige su contraseña; 4) el sistema la guarda cifrada, da por confirmado el correo y activa la cuenta; si es una recuperación o un cambio de contraseña, cierra las demás sesiones.
-- Alternativos: 2a) enlace caducado (15 min) o ya usado → se ofrece pedir otro.
+- Alternativos: 2a) enlace caducado (el de alta caduca a las 24 horas y el de recuperación, a los 15 minutos) o ya usado → se ofrece pedir otro.
 - Postcondición: la cuenta queda `ACTIVO` con contraseña propia. El sistema nunca envía contraseñas por correo.
 
 **CU-19 Descargar mis datos o eliminar mi cuenta**
