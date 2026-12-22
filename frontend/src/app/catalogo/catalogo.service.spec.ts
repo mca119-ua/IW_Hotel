@@ -270,4 +270,87 @@ describe('CatalogoService: mantenimiento (webmaster)', () => {
     expect(borrar.request.method).toBe('DELETE');
     borrar.flush(null, { status: 204, statusText: 'No Content' });
   });
+
+  it('mantiene los suplementos', () => {
+    const cuerpo = {
+      ambito: 'HABITACION' as const,
+      nombre: 'Media pensión',
+      precio: 60,
+      unidad: 'NOCHE' as const,
+    };
+    servicio.crearSuplemento(cuerpo).subscribe();
+    const crear = http.expectOne(`${API_CATALOGO}/suplementos`);
+    expect(crear.request.method).toBe('POST');
+    expect(crear.request.body).toEqual(cuerpo);
+    crear.flush({});
+
+    servicio.actualizarSuplemento(2, cuerpo).subscribe();
+    const editar = http.expectOne(`${API_CATALOGO}/suplementos/2`);
+    expect(editar.request.method).toBe('PUT');
+    expect(editar.request.body).toEqual(cuerpo);
+    editar.flush({});
+
+    servicio.borrarSuplemento(2).subscribe();
+    const borrar = http.expectOne(`${API_CATALOGO}/suplementos/2`);
+    expect(borrar.request.method).toBe('DELETE');
+    borrar.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it('mantiene las instalaciones y su visibilidad', () => {
+    const cuerpo = {
+      nombre: 'Piscina',
+      descripcion: 'Exterior',
+      horario: '10:00 – 20:00',
+      acceso: 'PUBLICO' as const,
+      orden: 6,
+      activa: true,
+    };
+    servicio.crearInstalacion(cuerpo).subscribe();
+    const crear = http.expectOne(`${API_CATALOGO}/instalaciones`);
+    expect(crear.request.method).toBe('POST');
+    expect(crear.request.body).toEqual(cuerpo);
+    crear.flush({});
+
+    servicio.actualizarInstalacion(6, { ...cuerpo, activa: false }).subscribe();
+    const editar = http.expectOne(`${API_CATALOGO}/instalaciones/6`);
+    expect(editar.request.method).toBe('PUT');
+    expect(editar.request.body.activa).toBe(false);
+    editar.flush({});
+  });
+
+  it('consulta, sube, edita y borra fotos', () => {
+    servicio.fotosEspacio(15).subscribe();
+    http.expectOne(`${API_CATALOGO}/espacios/15/fotos`).flush([]);
+
+    servicio.fotosInstalacion(2).subscribe();
+    http.expectOne(`${API_CATALOGO}/instalaciones/2/fotos`).flush([]);
+
+    const fichero = new File([new Uint8Array([1, 2, 3])], 'foto.jpg', { type: 'image/jpeg' });
+    servicio.subirFotoEspacio(15, fichero, { orden: 2, principal: true }).subscribe();
+    const subir = http.expectOne(
+      (r) => r.url === `${API_CATALOGO}/espacios/15/fotos` && r.method === 'POST',
+    );
+    expect(subir.request.params.get('orden')).toBe('2');
+    expect(subir.request.params.get('principal')).toBe('true');
+    expect(subir.request.body instanceof FormData).toBe(true);
+    expect((subir.request.body as FormData).get('fichero')).toBe(fichero);
+    subir.flush({});
+
+    servicio.subirFotoInstalacion(2, fichero).subscribe();
+    const subirInstalacion = http.expectOne(`${API_CATALOGO}/instalaciones/2/fotos`);
+    expect(subirInstalacion.request.params.has('orden')).toBe(false);
+    expect(subirInstalacion.request.body instanceof FormData).toBe(true);
+    subirInstalacion.flush({});
+
+    servicio.actualizarFoto(12, { orden: 3, principal: false }).subscribe();
+    const actualizar = http.expectOne(`${API_CATALOGO}/fotos/12`);
+    expect(actualizar.request.method).toBe('PUT');
+    expect(actualizar.request.body).toEqual({ orden: 3, principal: false });
+    actualizar.flush({});
+
+    servicio.borrarFoto(12).subscribe();
+    const borrar = http.expectOne(`${API_CATALOGO}/fotos/12`);
+    expect(borrar.request.method).toBe('DELETE');
+    borrar.flush(null, { status: 204, statusText: 'No Content' });
+  });
 });

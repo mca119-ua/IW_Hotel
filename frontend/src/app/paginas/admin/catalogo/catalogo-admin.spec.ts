@@ -22,7 +22,7 @@ describe('CatalogoAdmin', () => {
     return harness;
   }
 
-  it('ofrece las cinco secciones y abre habitaciones por defecto', async () => {
+  it('ofrece las ocho secciones y abre habitaciones por defecto', async () => {
     {
       const harness = await abrir('/admin/catalogo');
       const html = harness.routeNativeElement as HTMLElement;
@@ -33,6 +33,9 @@ describe('CatalogoAdmin', () => {
         'Salas',
         'Temporadas',
         'Tarifas',
+        'Suplementos',
+        'Instalaciones',
+        'Fotos',
       ]);
       expect(html.querySelector('.pestana[aria-current="page"]')?.textContent).toContain(
         'Habitaciones',

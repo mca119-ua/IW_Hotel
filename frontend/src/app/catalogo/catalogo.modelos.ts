@@ -251,6 +251,30 @@ export interface PeticionPeriodo {
   fechaFin: string;
 }
 
+/** Cuerpo de `POST/PUT /suplementos`. El precio se guarda en las reservas ya hechas (RF-27). */
+export interface PeticionSuplemento {
+  ambito: Ambito;
+  nombre: string;
+  precio: number;
+  unidad: Unidad;
+}
+
+/** Cuerpo de `POST/PUT /instalaciones`. `activa: false` la oculta sin borrarla (RF-29). */
+export interface PeticionInstalacion {
+  nombre: string;
+  descripcion: string | null;
+  horario: string | null;
+  acceso: AccesoInstalacion;
+  orden: number;
+  activa: boolean;
+}
+
+/** Cuerpo de `PUT /fotos/{id}`: cambia el orden o si es la principal, no la imagen. */
+export interface PeticionFoto {
+  orden?: number | null;
+  principal?: boolean;
+}
+
 /** Respuesta 200 de una baja: tenía reservas o bloqueos y se desactiva en vez de borrarse (RF-28). */
 export interface ResultadoBaja {
   resultado: string;

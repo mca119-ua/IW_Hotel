@@ -1,0 +1,194 @@
+<section aria-labelledby="titulo-suplementos">
+  <div class="barra-seccion">
+    <h2 id="titulo-suplementos">Suplementos</h2>
+    <button type="button" class="boton" (click)="nuevo()" [disabled]="editando() !== null">
+      Nuevo suplemento
+    </button>
+  </div>
+
+  <p class="aviso-tarifas">{{ avisoSuplementos }}</p>
+
+  @if (aviso(); as texto) {
+    <p class="mensaje ok" role="status">{{ texto }}</p>
+  }
+  @if (errorBorrado(); as texto) {
+    <p class="mensaje mal" role="alert">{{ texto }}</p>
+  }
+
+  @if (editando() !== null) {
+    <form class="tarjeta formulario" (ngSubmit)="guardar()" novalidate>
+      <h3>{{ editando() === 'nuevo' ? 'Nuevo suplemento' : 'Editar suplemento' }}</h3>
+      @if (errorForm(); as texto) {
+        <p class="mensaje mal" role="alert">{{ texto }}</p>
+      }
+      <div class="rejilla">
+        <div class="campo">
+          <label for="sup-ambito">Ámbito</label>
+          <select
+            id="sup-ambito"
+            name="ambito"
+            [(ngModel)]="ambito"
+            [attr.aria-invalid]="errores()['ambito'] ? 'true' : null"
+            [attr.aria-describedby]="errores()['ambito'] ? 'sup-ambito-error' : null"
+          >
+            <option value="HABITACION">Habitación</option>
+            <option value="SALA">Sala</option>
+          </select>
+          @if (errores()['ambito']; as t) {
+            <p id="sup-ambito-error" class="mensaje-campo">{{ t }}</p>
+          }
+        </div>
+        <div class="campo">
+          <label for="sup-nombre">Nombre</label>
+          <input
+            id="sup-nombre"
+            name="nombre"
+            type="text"
+            maxlength="80"
+            [(ngModel)]="nombre"
+            [attr.aria-invalid]="errores()['nombre'] ? 'true' : null"
+            [attr.aria-describedby]="errores()['nombre'] ? 'sup-nombre-error' : null"
+          />
+          @if (errores()['nombre']; as t) {
+            <p id="sup-nombre-error" class="mensaje-campo">{{ t }}</p>
+          }
+        </div>
+        <div class="campo">
+          <label for="sup-precio">Precio (€, IVA incluido)</label>
+          <input
+            id="sup-precio"
+            name="precio"
+            type="number"
+            min="0"
+            step="0.01"
+            [(ngModel)]="precio"
+            [attr.aria-invalid]="errores()['precio'] ? 'true' : null"
+            [attr.aria-describedby]="errores()['precio'] ? 'sup-precio-error' : null"
+          />
+          @if (errores()['precio']; as t) {
+            <p id="sup-precio-error" class="mensaje-campo">{{ t }}</p>
+          }
+        </div>
+        <div class="campo">
+          <label for="sup-unidad">Unidad</label>
+          <select
+            id="sup-unidad"
+            name="unidad"
+            [(ngModel)]="unidad"
+            [attr.aria-invalid]="errores()['unidad'] ? 'true' : null"
+            [attr.aria-describedby]="errores()['unidad'] ? 'sup-unidad-error' : null"
+          >
+            <option value="NOCHE">Por noche</option>
+            <option value="PERSONA">Por persona</option>
+            <option value="HORA">Por hora</option>
+          </select>
+          @if (errores()['unidad']; as t) {
+            <p id="sup-unidad-error" class="mensaje-campo">{{ t }}</p>
+          }
+        </div>
+      </div>
+      <div class="acciones">
+        <button type="submit" class="boton" [disabled]="enviando()">
+          {{ enviando() ? 'Guardando…' : 'Guardar' }}
+        </button>
+        <button type="button" class="secundario" (click)="cancelar()">Cancelar</button>
+      </div>
+    </form>
+  }
+
+  <div class="tarjeta filtros" role="group" aria-label="Filtros de suplementos">
+    <div class="campo">
+      <label for="fs-ambito">Ámbito</label>
+      <select id="fs-ambito" name="fs-ambito" [(ngModel)]="filtroAmbito" (ngModelChange)="cargar()">
+        <option value="">Todos</option>
+        <option value="HABITACION">Habitación</option>
+        <option value="SALA">Sala</option>
+      </select>
+    </div>
+  </div>
+
+  @if (cargando()) {
+    <app-estado-carga texto="Cargando los suplementos…" />
+  } @else if (error()) {
+    <app-estado-error
+      mensaje="No se han podido cargar los suplementos. Comprueba tu conexión e inténtalo de nuevo."
+      (reintentar)="cargar()"
+    />
+  } @else if (suplementos().length === 0) {
+    <div class="tarjeta">
+      <p class="vacio">No hay suplementos{{ filtroAmbito ? ' en este ámbito' : '' }}.</p>
+    </div>
+  } @else {
+    <div class="tarjeta tabla-envoltorio">
+      <table class="tabla-tarjetas">
+        <caption class="visualmente-oculto">
+          Suplementos del catálogo
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Nombre</th>
+            <th scope="col">Ámbito</th>
+            <th scope="col" class="num">Precio</th>
+            <th scope="col">Unidad</th>
+            <th scope="col"><span class="visualmente-oculto">Acciones</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (s of suplementos(); track s.id) {
+            <tr>
+              <th scope="row" data-etiqueta="Nombre">{{ s.nombre }}</th>
+              <td data-etiqueta="Ámbito">{{ ambitoTexto(s.ambito) }}</td>
+              <td class="num" data-etiqueta="Precio">{{ euros(s.precio) }}</td>
+              <td data-etiqueta="Unidad">{{ unidadTexto(s.unidad) }}</td>
+              <td class="acciones-celda sin-etiqueta">
+                <div class="acciones">
+                  <button
+                    type="button"
+                    class="secundario"
+                    (click)="editar(s)"
+                    [attr.aria-label]="'Editar el suplemento ' + s.nombre"
+                  >
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    class="secundario peligro"
+                    (click)="pedirBorrado(s)"
+                    [attr.aria-label]="'Borrar el suplemento ' + s.nombre"
+                  >
+                    Borrar
+                  </button>
+                </div>
+                @if (confirmando() === s.id) {
+                  <div
+                    class="confirmar"
+                    role="alertdialog"
+                    [attr.aria-label]="'Confirmar el borrado del suplemento ' + s.nombre"
+                  >
+                    <p>
+                      ¿Borrar el suplemento «{{ s.nombre }}»? Solo se puede borrar si no se ha usado
+                      en ninguna reserva.
+                    </p>
+                    <div class="acciones">
+                      <button
+                        type="button"
+                        class="boton"
+                        [disabled]="enviando()"
+                        (click)="borrar(s)"
+                      >
+                        Confirmar borrado
+                      </button>
+                      <button type="button" class="secundario" (click)="cancelarBorrado()">
+                        Cancelar
+                      </button>
+                    </div>
+                  </div>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

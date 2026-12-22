@@ -84,7 +84,8 @@ export const AREAS: Record<Area, ConfigArea> = {
     accesos: [
       {
         titulo: 'Catálogo',
-        descripcion: 'Habitaciones, salas, tarifas, temporadas, suplementos e instalaciones.',
+        descripcion:
+          'Habitaciones, salas, tarifas, temporadas, suplementos, instalaciones y fotos.',
         ruta: '/admin/catalogo',
         disponible: true,
       },
