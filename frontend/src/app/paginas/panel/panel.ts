@@ -98,7 +98,7 @@ export const AREAS: Record<Area, ConfigArea> = {
         titulo: 'Informes',
         descripcion: 'Reservas, ocupación, ingresos y uso de salas.',
         ruta: '/admin/informes',
-        disponible: false,
+        disponible: true,
       },
       {
         titulo: 'Mensajes',
