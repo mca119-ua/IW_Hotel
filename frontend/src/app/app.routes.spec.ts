@@ -100,6 +100,9 @@ describe('Control de acceso por rol', () => {
     expect(await ir('/admin/mensajes')).toBe('/admin/mensajes');
     expect((harness.routeNativeElement as HTMLElement).textContent).toContain('Mensajes de contacto');
     TestBed.resetTestingModule();
+    expect(await ir('/admin/usuarios')).toBe('/admin/usuarios');
+    expect((harness.routeNativeElement as HTMLElement).querySelector('h1')?.textContent).toBe('Usuarios');
+    TestBed.resetTestingModule();
     conSesion('RECEPCION');
     expect(await ir('/admin/mensajes')).toBe('/acceso-denegado');
   });
