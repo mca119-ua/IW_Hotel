@@ -1,0 +1,239 @@
+<section aria-labelledby="titulo-salas">
+  <div class="barra-seccion">
+    <h2 id="titulo-salas">Salas</h2>
+    <button type="button" class="boton" (click)="nueva()" [disabled]="editando() !== null">
+      Nueva sala
+    </button>
+  </div>
+
+  @if (aviso(); as texto) {
+    <p class="mensaje ok" role="status">{{ texto }}</p>
+  }
+  @if (errorBaja(); as texto) {
+    <p class="mensaje mal" role="alert">{{ texto }}</p>
+  }
+
+  @if (editando() !== null) {
+    <form class="tarjeta formulario" (ngSubmit)="guardar()" novalidate>
+      <h3>{{ editando() === 'nueva' ? 'Nueva sala' : 'Editar sala' }}</h3>
+      @if (errorForm(); as texto) {
+        <p class="mensaje mal" role="alert">{{ texto }}</p>
+      }
+      <div class="rejilla">
+        <div class="campo">
+          <label for="sala-nombre">Nombre</label>
+          <input
+            id="sala-nombre"
+            name="nombre"
+            type="text"
+            maxlength="80"
+            [(ngModel)]="nombre"
+            [attr.aria-invalid]="errores()['nombre'] ? 'true' : null"
+            [attr.aria-describedby]="errores()['nombre'] ? 'sala-nombre-error' : null"
+          />
+          @if (errores()['nombre']; as t) {
+            <p id="sala-nombre-error" class="mensaje-campo">{{ t }}</p>
+          }
+        </div>
+        <div class="campo">
+          <label for="sala-aforo">Aforo</label>
+          <input
+            id="sala-aforo"
+            name="aforo"
+            type="number"
+            min="1"
+            [(ngModel)]="aforo"
+            [attr.aria-invalid]="errores()['aforo'] ? 'true' : null"
+            [attr.aria-describedby]="errores()['aforo'] ? 'sala-aforo-error' : null"
+          />
+          @if (errores()['aforo']; as t) {
+            <p id="sala-aforo-error" class="mensaje-campo">{{ t }}</p>
+          }
+        </div>
+        <div class="campo">
+          <label for="sala-superficie">Superficie (m²)</label>
+          <input
+            id="sala-superficie"
+            name="superficieM2"
+            type="number"
+            min="1"
+            [(ngModel)]="superficieM2"
+            [attr.aria-invalid]="errores()['superficieM2'] ? 'true' : null"
+            [attr.aria-describedby]="errores()['superficieM2'] ? 'sala-superficie-error' : null"
+          />
+          @if (errores()['superficieM2']; as t) {
+            <p id="sala-superficie-error" class="mensaje-campo">{{ t }}</p>
+          }
+        </div>
+        <div class="campo ancho">
+          <label for="sala-descripcion">Descripción</label>
+          <textarea
+            id="sala-descripcion"
+            name="descripcion"
+            maxlength="500"
+            [(ngModel)]="descripcion"
+            [attr.aria-invalid]="errores()['descripcion'] ? 'true' : null"
+            [attr.aria-describedby]="errores()['descripcion'] ? 'sala-descripcion-error' : null"
+          ></textarea>
+          @if (errores()['descripcion']; as t) {
+            <p id="sala-descripcion-error" class="mensaje-campo">{{ t }}</p>
+          }
+        </div>
+        <div class="campo ancho">
+          <label for="sala-equipamiento">Equipamiento (separado por comas)</label>
+          <input
+            id="sala-equipamiento"
+            name="equipamiento"
+            type="text"
+            placeholder="Proyector, Pizarra, Wi-Fi"
+            [(ngModel)]="equipamiento"
+          />
+        </div>
+        <fieldset class="ancho">
+          <legend>Servicios y suplementos permitidos</legend>
+          @if (servicios().length === 0) {
+            <p class="vacio">No hay suplementos definidos para salas.</p>
+          } @else {
+            <div class="servicios">
+              @for (s of servicios(); track s.id) {
+                <label class="casilla">
+                  <input
+                    type="checkbox"
+                    [name]="'servicio-' + s.id"
+                    [checked]="servicioMarcado(s.id)"
+                    (change)="alternarServicio(s.id, $any($event.target).checked)"
+                  />
+                  {{ s.nombre }} ({{ euros(s.precio) }})
+                </label>
+              }
+            </div>
+          }
+        </fieldset>
+        <div class="ancho">
+          <app-campos-tarifas
+            [(valor)]="tarifas"
+            [errores]="errores()"
+            prefijo="sala"
+            unidad="hora"
+            leyenda="Tarifa por hora según temporada (IVA incluido; un día completo son 8 horas)"
+          />
+        </div>
+        <label class="casilla ancho">
+          <input type="checkbox" name="activa" [(ngModel)]="activa" />
+          Activa (visible en la web y reservable)
+        </label>
+      </div>
+      <p class="aviso-tarifas">{{ avisoTarifas }}</p>
+      <div class="acciones">
+        <button type="submit" class="boton" [disabled]="enviando()">
+          {{ enviando() ? 'Guardando…' : 'Guardar' }}
+        </button>
+        <button type="button" class="secundario" (click)="cancelar()">Cancelar</button>
+      </div>
+    </form>
+  }
+
+  <div class="tarjeta filtros" role="group" aria-label="Filtros de salas">
+    <label class="casilla">
+      <input
+        type="checkbox"
+        name="fs-inactivas"
+        [(ngModel)]="incluirInactivas"
+        (ngModelChange)="cargar()"
+      />
+      Incluir inactivas
+    </label>
+  </div>
+
+  @if (cargando()) {
+    <app-estado-carga texto="Cargando las salas…" />
+  } @else if (error()) {
+    <app-estado-error
+      mensaje="No se han podido cargar las salas. Comprueba tu conexión e inténtalo de nuevo."
+      (reintentar)="cargar()"
+    />
+  } @else if (salas().length === 0) {
+    <div class="tarjeta"><p class="vacio">No hay salas.</p></div>
+  } @else {
+    <div class="tarjeta tabla-envoltorio">
+      <table class="tabla-tarjetas">
+        <caption class="visualmente-oculto">
+          Salas y su tarifa por hora
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Sala</th>
+            <th scope="col" class="num">Aforo</th>
+            <th scope="col" class="num">Baja</th>
+            <th scope="col" class="num">Media</th>
+            <th scope="col" class="num">Alta</th>
+            <th scope="col">Estado</th>
+            <th scope="col"><span class="visualmente-oculto">Acciones</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (s of salas(); track s.id) {
+            <tr [class.inactiva]="!s.activa">
+              <th scope="row" data-etiqueta="Sala">{{ s.nombre }}</th>
+              <td class="num" data-etiqueta="Aforo">{{ s.aforo }}</td>
+              <td class="num" data-etiqueta="Baja (€/h)">{{ euros(s.tarifas.baja) }}</td>
+              <td class="num" data-etiqueta="Media (€/h)">{{ euros(s.tarifas.media) }}</td>
+              <td class="num" data-etiqueta="Alta (€/h)">{{ euros(s.tarifas.alta) }}</td>
+              <td data-etiqueta="Estado">
+                <span class="insignia" [class.ok]="s.activa">{{
+                  s.activa ? 'Activa' : 'Inactiva'
+                }}</span>
+              </td>
+              <td class="acciones-celda sin-etiqueta">
+                <div class="acciones">
+                  <button
+                    type="button"
+                    class="secundario"
+                    (click)="editar(s)"
+                    [attr.aria-label]="'Editar la sala ' + s.nombre"
+                  >
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    class="secundario peligro"
+                    (click)="pedirBaja(s)"
+                    [attr.aria-label]="'Dar de baja la sala ' + s.nombre"
+                  >
+                    Dar de baja
+                  </button>
+                </div>
+                @if (confirmando() === s.id) {
+                  <div
+                    class="confirmar"
+                    role="alertdialog"
+                    [attr.aria-label]="'Confirmar la baja de la sala ' + s.nombre"
+                  >
+                    <p>
+                      ¿Dar de baja la sala «{{ s.nombre }}»? Si ha tenido reservas o bloqueos se
+                      desactivará en vez de borrarse y dejará de verse en la web.
+                    </p>
+                    <div class="acciones">
+                      <button
+                        type="button"
+                        class="boton"
+                        [disabled]="enviando()"
+                        (click)="darDeBaja(s)"
+                      >
+                        Confirmar baja
+                      </button>
+                      <button type="button" class="secundario" (click)="cancelarBaja()">
+                        Cancelar
+                      </button>
+                    </div>
+                  </div>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+    <p class="aviso-tarifas">Precios por hora, IVA incluido. {{ avisoTarifas }}</p>
+  }
+</section>

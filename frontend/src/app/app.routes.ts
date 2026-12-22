@@ -50,6 +50,8 @@ const SECCIONES_DIFERIDAS: Record<string, Cargador> = {
     import('./paginas/recepcion/bloqueos/recepcion-bloqueos').then((m) => m.RecepcionBloqueos),
   '/admin/mensajes': () =>
     import('./paginas/admin/mensajes/mensajes-contacto').then((m) => m.MensajesContacto),
+  '/admin/catalogo': () =>
+    import('./paginas/admin/catalogo/catalogo-admin').then((m) => m.CatalogoAdmin),
 };
 
 /** Página principal del webmaster, en lugar del panel común. */
