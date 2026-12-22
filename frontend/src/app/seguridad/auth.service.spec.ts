@@ -9,7 +9,9 @@ describe('AuthService', () => {
   let http: HttpTestingController;
 
   function crear(): AuthService {
-    TestBed.configureTestingModule({ providers: [provideHttpClient(), provideHttpClientTesting()] });
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
     http = TestBed.inject(HttpTestingController);
     return TestBed.inject(AuthService);
   }
@@ -24,10 +26,16 @@ describe('AuthService', () => {
   it('sin «Recordarme» guarda la sesión en sessionStorage', () => {
     const auth = crear();
     let usuario: UsuarioActual | undefined;
-    auth.iniciarSesion(' lucia.martinez@example.com ', 'secreta', false).subscribe((u) => (usuario = u));
+    auth
+      .iniciarSesion(' lucia.martinez@example.com ', 'secreta', false)
+      .subscribe((u) => (usuario = u));
 
     const req = http.expectOne(API_TOKEN);
-    expect(req.request.body).toEqual({ email: 'lucia.martinez@example.com', password: 'secreta', recordar: false });
+    expect(req.request.body).toEqual({
+      email: 'lucia.martinez@example.com',
+      password: 'secreta',
+      recordar: false,
+    });
     req.flush(respuestaToken(false));
 
     expect(usuario).toEqual(LUCIA);
@@ -50,8 +58,12 @@ describe('AuthService', () => {
   it('con credenciales incorrectas no guarda nada y propaga el 401', () => {
     const auth = crear();
     let estado = 0;
-    auth.iniciarSesion('lucia.martinez@example.com', 'mal', false).subscribe({ error: (e) => (estado = e.status) });
-    http.expectOne(API_TOKEN).flush({ detail: 'Correo o contraseña incorrectos.' }, { status: 401, statusText: '' });
+    auth
+      .iniciarSesion('lucia.martinez@example.com', 'mal', false)
+      .subscribe({ error: (e) => (estado = e.status) });
+    http
+      .expectOne(API_TOKEN)
+      .flush({ detail: 'Correo o contraseña incorrectos.' }, { status: 401, statusText: '' });
 
     expect(estado).toBe(401);
     expect(auth.autenticado()).toBe(false);
@@ -71,7 +83,11 @@ describe('AuthService', () => {
     const r = respuestaToken(false);
     sessionStorage.setItem(
       CLAVE_SESION,
-      JSON.stringify({ token: 'viejo', usuario: r.usuario, sesion: { ...r.sesion, caducaEn: '2020-01-01T00:00:00Z' } }),
+      JSON.stringify({
+        token: 'viejo',
+        usuario: r.usuario,
+        sesion: { ...r.sesion, caducaEn: '2020-01-01T00:00:00Z' },
+      }),
     );
     localStorage.setItem(CLAVE_SESION, '{no es json');
 

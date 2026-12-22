@@ -1,7 +1,10 @@
 <section class="contacto" aria-labelledby="titulo-contacto">
   <header class="intro">
     <h1 id="titulo-contacto">Contacto</h1>
-    <p>¿Tienes alguna duda sobre tu estancia o sobre una reserva? Escríbenos y te responderemos lo antes posible.</p>
+    <p>
+      ¿Tienes alguna duda sobre tu estancia o sobre una reserva? Escríbenos y te responderemos lo
+      antes posible.
+    </p>
   </header>
 
   <div class="rejilla">
@@ -12,11 +15,19 @@
         03600 Elda (Alicante)
       </address>
       <dl>
-        <div><dt>Recepción</dt><dd>24 horas</dd></div>
-        <div><dt>Teléfono</dt><dd><a href="tel:+34965123456">965 12 34 56</a></dd></div>
+        <div>
+          <dt>Recepción</dt>
+          <dd>24 horas</dd>
+        </div>
+        <div>
+          <dt>Teléfono</dt>
+          <dd><a href="tel:+34965123456">965 12 34 56</a></dd>
+        </div>
         <div>
           <dt>Correo</dt>
-          <dd><a href="mailto:recepcion@hotelimperial.example">recepcion&#64;hotelimperial.example</a></dd>
+          <dd>
+            <a href="mailto:recepcion@hotelimperial.example">recepcion&#64;hotelimperial.example</a>
+          </dd>
         </div>
       </dl>
       <a
@@ -38,7 +49,10 @@
       @if (enviado()) {
         <div class="correcto" role="status">
           <h2>¡Mensaje enviado!</h2>
-          <p>Gracias por escribirnos. Hemos recibido tu mensaje y te responderemos a la mayor brevedad.</p>
+          <p>
+            Gracias por escribirnos. Hemos recibido tu mensaje y te responderemos a la mayor
+            brevedad.
+          </p>
           <button type="button" class="boton" (click)="otroMensaje()">Enviar otro mensaje</button>
         </div>
       } @else {
@@ -72,7 +86,9 @@
           </div>
 
           <div class="campo">
-            <label for="email">Correo electrónico <span class="obligatorio" aria-hidden="true">*</span></label>
+            <label for="email"
+              >Correo electrónico <span class="obligatorio" aria-hidden="true">*</span></label
+            >
             <input
               id="email"
               type="email"
@@ -94,7 +110,9 @@
           </div>
 
           <div class="campo">
-            <label for="mensaje">Mensaje <span class="obligatorio" aria-hidden="true">*</span></label>
+            <label for="mensaje"
+              >Mensaje <span class="obligatorio" aria-hidden="true">*</span></label
+            >
             <textarea
               id="mensaje"
               formControlName="mensaje"
@@ -119,10 +137,14 @@
           <label class="casilla">
             <input type="checkbox" formControlName="privacidad" />
             <!-- En un span: en la etiqueta flex, cada trozo de texto iría separado por el gap -->
-            <span>He leído y acepto la <a routerLink="/privacidad">política de privacidad</a>.</span>
+            <span
+              >He leído y acepto la <a routerLink="/privacidad">política de privacidad</a>.</span
+            >
           </label>
           @if (invalido('privacidad')) {
-            <p class="mensaje-campo">Debes aceptar la política de privacidad para enviar el mensaje.</p>
+            <p class="mensaje-campo">
+              Debes aceptar la política de privacidad para enviar el mensaje.
+            </p>
           }
 
           <button type="submit" class="enviar" [disabled]="enviando()">

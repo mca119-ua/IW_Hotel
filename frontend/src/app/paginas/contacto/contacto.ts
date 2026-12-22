@@ -25,7 +25,9 @@ export class Contacto {
     privacidad: [false, Validators.requiredTrue],
   });
 
-  private readonly largoMensaje = toSignal(this.formulario.controls.mensaje.valueChanges, { initialValue: '' });
+  private readonly largoMensaje = toSignal(this.formulario.controls.mensaje.valueChanges, {
+    initialValue: '',
+  });
 
   protected readonly enviando = signal(false);
   protected readonly enviado = signal(false);

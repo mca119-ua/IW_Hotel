@@ -1,5 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, ElementRef, OnInit, computed, inject, input, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  OnInit,
+  computed,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
@@ -12,7 +22,12 @@ import { Router, RouterLink } from '@angular/router';
 import { EMPTY, catchError, exhaustMap, filter, fromEvent, merge, Subscription, timer } from 'rxjs';
 import { ProblemaApi } from '../../seguridad/auth.modelos';
 import { AuthService } from '../../seguridad/auth.service';
-import { EsperaRegistro, guardarEspera, leerEspera, olvidarEspera } from '../../seguridad/espera-registro';
+import {
+  EsperaRegistro,
+  guardarEspera,
+  leerEspera,
+  olvidarEspera,
+} from '../../seguridad/espera-registro';
 import { esRutaReserva, rutaInterna } from '../../seguridad/ruta-interna';
 
 /** Cada cuánto se pregunta si la cuenta ya está activada (RF-42). */
@@ -94,7 +109,10 @@ export class Registro implements OnInit {
     fechaNacimiento: ['', [Validators.required, fechaPasada]],
     nacionalidad: ['', [Validators.required, Validators.maxLength(60)]],
     email: ['', [Validators.required, Validators.email, Validators.maxLength(160)]],
-    telefono: ['', [Validators.required, Validators.maxLength(25), Validators.pattern(PATRON_TELEFONO)]],
+    telefono: [
+      '',
+      [Validators.required, Validators.maxLength(25), Validators.pattern(PATRON_TELEFONO)],
+    ],
     paisResidencia: ['', [Validators.required, Validators.maxLength(60)]],
     codigoPostal: ['', [Validators.required, Validators.maxLength(12)]],
     ciudad: ['', [Validators.required, Validators.maxLength(80)]],
@@ -190,7 +208,9 @@ export class Registro implements OnInit {
   /** Todo relleno y correcto, salvo la casilla de privacidad. */
   protected datosCompletos(): boolean {
     return CAMPOS_VALIDABLES.every(
-      (campo) => campo === 'privacidad' || (this.formulario.controls[campo].valid && !this.erroresServidor()[campo]),
+      (campo) =>
+        campo === 'privacidad' ||
+        (this.formulario.controls[campo].valid && !this.erroresServidor()[campo]),
     );
   }
 
@@ -277,7 +297,9 @@ export class Registro implements OnInit {
       },
       error: () => {
         this.reenviando.set(false);
-        this.errorReenvio.set('No hemos podido reenviar el enlace. Inténtalo de nuevo en unos minutos.');
+        this.errorReenvio.set(
+          'No hemos podido reenviar el enlace. Inténtalo de nuevo en unos minutos.',
+        );
       },
     });
   }
@@ -300,7 +322,9 @@ export class Registro implements OnInit {
         if (e instanceof HttpErrorResponse && e.status === 410) {
           this.darPorCaducada();
         } else {
-          this.errorContinuar.set('No hemos podido iniciar tu sesión. Inténtalo de nuevo en unos segundos.');
+          this.errorContinuar.set(
+            'No hemos podido iniciar tu sesión. Inténtalo de nuevo en unos segundos.',
+          );
         }
       },
     });
@@ -314,7 +338,10 @@ export class Registro implements OnInit {
     this.caducada.set(false);
     this.errorContinuar.set(null);
     this.vigilancia?.unsubscribe();
-    this.vigilancia = merge(timer(0, INTERVALO_ACTIVACION_MS), fromEvent(document, 'visibilitychange'))
+    this.vigilancia = merge(
+      timer(0, INTERVALO_ACTIVACION_MS),
+      fromEvent(document, 'visibilitychange'),
+    )
       .pipe(
         filter(() => !document.hidden),
         exhaustMap(() =>

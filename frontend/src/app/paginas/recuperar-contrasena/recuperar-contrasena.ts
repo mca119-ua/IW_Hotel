@@ -88,7 +88,9 @@ export class RecuperarContrasena {
       },
       error: () => {
         this.reenviando.set(false);
-        this.errorReenvio.set('No hemos podido reenviar el enlace. Inténtalo de nuevo en unos minutos.');
+        this.errorReenvio.set(
+          'No hemos podido reenviar el enlace. Inténtalo de nuevo en unos minutos.',
+        );
       },
     });
   }

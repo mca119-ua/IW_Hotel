@@ -22,7 +22,11 @@ describe('ElegirContrasena', () => {
         provideRouter(
           [
             { path: 'activar', component: ElegirContrasena, data: { modo: 'activacion' } },
-            { path: 'nueva-contrasena', component: ElegirContrasena, data: { modo: 'recuperacion' } },
+            {
+              path: 'nueva-contrasena',
+              component: ElegirContrasena,
+              data: { modo: 'recuperacion' },
+            },
             { path: '**', children: [] },
           ],
           withComponentInputBinding(),
@@ -56,9 +60,12 @@ describe('ElegirContrasena', () => {
     const volver = '/reserva?tipoHabitacionId=2&entrada=2027-01-11&salida=2027-01-14';
     guardarEspera({ correo: 'carlos@example.com', identificador: 'abc', volver });
     const html = await abrir('/activar?token=tok-act');
-    http
-      .expectOne(API_ENLACE)
-      .flush({ tipo: 'ACTIVACION', nombre: 'Carlos', email: 'carlos@example.com', caducaEn: '2026-12-11T12:00:00Z' });
+    http.expectOne(API_ENLACE).flush({
+      tipo: 'ACTIVACION',
+      nombre: 'Carlos',
+      email: 'carlos@example.com',
+      caducaEn: '2026-12-11T12:00:00Z',
+    });
     harness.detectChanges();
     escribir(html, 'password', 'Imperial2027!');
     escribir(html, 'confirmarPassword', 'Imperial2027!');

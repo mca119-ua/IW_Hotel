@@ -21,16 +21,21 @@
           <p class="etiqueta-estado">Activación completada</p>
           <h1 id="titulo-contrasena">Cuenta activada</h1>
           <p class="subtitulo">
-            Tu correo ha quedado confirmado y tu contraseña se ha guardado correctamente. Ya puedes entrar en tu área
-            de cliente.
+            Tu correo ha quedado confirmado y tu contraseña se ha guardado correctamente. Ya puedes
+            entrar en tu área de cliente.
           </p>
           @if (espera; as reserva) {
-            <a routerLink="/registro" [queryParams]="{ volver: reserva.volver }" class="enviar enlace-boton">
+            <a
+              routerLink="/registro"
+              [queryParams]="{ volver: reserva.volver }"
+              class="enviar enlace-boton"
+            >
               Continuar con mi reserva
             </a>
           } @else {
             <p class="detalle">
-              Si estabas haciendo una reserva, vuelve a la página en la que te registraste: ya puedes continuar.
+              Si estabas haciendo una reserva, vuelve a la página en la que te registraste: ya
+              puedes continuar.
             </p>
             <a routerLink="/iniciar-sesion" class="enviar enlace-boton">Iniciar sesión</a>
           }
@@ -49,7 +54,9 @@
           </p>
 
           @if (esActivacion()) {
-            <p class="detalle">Escribe tu correo electrónico y te enviaremos un enlace de activación nuevo:</p>
+            <p class="detalle">
+              Escribe tu correo electrónico y te enviaremos un enlace de activación nuevo:
+            </p>
 
             @if (avisoReenvio(); as texto) {
               <p class="aviso" role="status">{{ texto }}</p>
@@ -59,9 +66,15 @@
               <div class="error" role="alert"><span aria-hidden="true">⚠</span> {{ texto }}</div>
             }
 
-            <form [formGroup]="formularioReenvio" (ngSubmit)="pedirNuevoEnlaceActivacion()" novalidate>
+            <form
+              [formGroup]="formularioReenvio"
+              (ngSubmit)="pedirNuevoEnlaceActivacion()"
+              novalidate
+            >
               <div class="campo">
-                <label for="email-reenvio">Correo electrónico <span class="obligatorio" aria-hidden="true">*</span></label>
+                <label for="email-reenvio"
+                  >Correo electrónico <span class="obligatorio" aria-hidden="true">*</span></label
+                >
                 <input
                   id="email-reenvio"
                   type="email"
@@ -88,7 +101,9 @@
               </button>
             </form>
           } @else {
-            <a routerLink="/recuperar-contrasena" class="enviar enlace-boton">Pedir un enlace nuevo</a>
+            <a routerLink="/recuperar-contrasena" class="enviar enlace-boton"
+              >Pedir un enlace nuevo</a
+            >
           }
 
           <p class="pie-enlace"><a routerLink="/iniciar-sesion">Volver a iniciar sesión</a></p>
@@ -96,11 +111,17 @@
       }
 
       @case ('formulario') {
-        <h1 id="titulo-contrasena">{{ esActivacion() ? 'Activa tu cuenta' : 'Nueva contraseña' }}</h1>
+        <h1 id="titulo-contrasena">
+          {{ esActivacion() ? 'Activa tu cuenta' : 'Nueva contraseña' }}
+        </h1>
         @if (enlace(); as info) {
           <p class="subtitulo">
             Hola, <strong>{{ info.nombre }}</strong> ({{ info.email }}).
-            {{ esActivacion() ? 'Elige la contraseña con la que entrarás en tu cuenta.' : 'Elige una contraseña nueva para tu cuenta.' }}
+            {{
+              esActivacion()
+                ? 'Elige la contraseña con la que entrarás en tu cuenta.'
+                : 'Elige una contraseña nueva para tu cuenta.'
+            }}
           </p>
         }
 
@@ -139,7 +160,9 @@
             @if (mensajePassword(); as msg) {
               <p id="password-error" class="mensaje-campo">{{ msg }}</p>
             } @else {
-              <p id="password-ayuda" class="ayuda">Entre 8 y 72 caracteres, con al menos una letra y un número.</p>
+              <p id="password-ayuda" class="ayuda">
+                Entre 8 y 72 caracteres, con al menos una letra y un número.
+              </p>
             }
           </div>
 

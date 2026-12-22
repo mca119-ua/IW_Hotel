@@ -24,7 +24,11 @@ describe('Control de acceso por rol', () => {
 
   async function ir(url: string): Promise<string> {
     TestBed.configureTestingModule({
-      providers: [provideRouter(routes, withComponentInputBinding()), provideHttpClient(), provideHttpClientTesting()],
+      providers: [
+        provideRouter(routes, withComponentInputBinding()),
+        provideHttpClient(),
+        provideHttpClientTesting(),
+      ],
     });
     harness = await RouterTestingHarness.create();
     await harness.navigateByUrl(url);
@@ -70,9 +74,9 @@ describe('Control de acceso por rol', () => {
     expect(await ir('/recepcion')).toBe('/acceso-denegado');
     TestBed.resetTestingModule();
     expect(await ir('/admin/usuarios')).toBe('/acceso-denegado');
-    expect((harness.routeNativeElement as HTMLElement).querySelector('a.boton')?.getAttribute('href')).toBe(
-      '/mi-cuenta',
-    );
+    expect(
+      (harness.routeNativeElement as HTMLElement).querySelector('a.boton')?.getAttribute('href'),
+    ).toBe('/mi-cuenta');
   });
 
   it('recepción entra en su zona y en la de cliente, pero no en administración', async () => {
@@ -98,10 +102,14 @@ describe('Control de acceso por rol', () => {
     expect((harness.routeNativeElement as HTMLElement).textContent).toContain('Resumen del hotel');
     TestBed.resetTestingModule();
     expect(await ir('/admin/mensajes')).toBe('/admin/mensajes');
-    expect((harness.routeNativeElement as HTMLElement).textContent).toContain('Mensajes de contacto');
+    expect((harness.routeNativeElement as HTMLElement).textContent).toContain(
+      'Mensajes de contacto',
+    );
     TestBed.resetTestingModule();
     expect(await ir('/admin/usuarios')).toBe('/admin/usuarios');
-    expect((harness.routeNativeElement as HTMLElement).querySelector('h1')?.textContent).toBe('Usuarios');
+    expect((harness.routeNativeElement as HTMLElement).querySelector('h1')?.textContent).toBe(
+      'Usuarios',
+    );
     TestBed.resetTestingModule();
     conSesion('RECEPCION');
     expect(await ir('/admin/mensajes')).toBe('/acceso-denegado');

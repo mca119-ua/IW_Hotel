@@ -83,7 +83,9 @@ describe('Registro', () => {
 
     http.expectNone(API_REGISTRO);
     expect(html.querySelector('#nombre-error')?.textContent).toContain('Escribe tu nombre');
-    expect(html.querySelector('#privacidad-error')?.textContent).toContain('política de privacidad');
+    expect(html.querySelector('#privacidad-error')?.textContent).toContain(
+      'política de privacidad',
+    );
     expect(html.querySelector('#email')?.getAttribute('aria-invalid')).toBe('true');
   });
 
@@ -107,7 +109,10 @@ describe('Registro', () => {
       aceptaBoletin: false,
       privacidad: true,
     });
-    req.flush({ mensaje: 'Solicitud recibida', identificador: 'abc' }, { status: 202, statusText: 'Accepted' });
+    req.flush(
+      { mensaje: 'Solicitud recibida', identificador: 'abc' },
+      { status: 202, statusText: 'Accepted' },
+    );
     harness.detectChanges();
 
     // Fuera de una reserva no se espera la activación
@@ -131,7 +136,9 @@ describe('Registro', () => {
     html.querySelector<HTMLButtonElement>('.acciones-confirmacion .secundario')!.click();
     harness.detectChanges();
     expect(html.querySelector<HTMLInputElement>('#nombre')!.value).toBe('Carlos');
-    expect(html.querySelector<HTMLInputElement>('#email')!.value).toBe('carlos.navarro@example.com');
+    expect(html.querySelector<HTMLInputElement>('#email')!.value).toBe(
+      'carlos.navarro@example.com',
+    );
     expect(html.querySelector<HTMLInputElement>('#ciudad')!.value).toBe('Alicante');
   });
 
@@ -153,11 +160,19 @@ describe('Registro', () => {
     );
     harness.detectChanges();
 
-    expect(html.querySelector('[role="alert"]')?.textContent).toContain('conservado todos tus datos');
-    expect(html.querySelector('#telefono-error')?.textContent).toContain('No es un teléfono válido.');
-    expect(html.querySelector('#fechaNacimiento-error')?.textContent).toContain('Debe ser una fecha pasada.');
+    expect(html.querySelector('[role="alert"]')?.textContent).toContain(
+      'conservado todos tus datos',
+    );
+    expect(html.querySelector('#telefono-error')?.textContent).toContain(
+      'No es un teléfono válido.',
+    );
+    expect(html.querySelector('#fechaNacimiento-error')?.textContent).toContain(
+      'Debe ser una fecha pasada.',
+    );
     expect(html.querySelector<HTMLInputElement>('#nombre')!.value).toBe('Carlos');
-    expect(html.querySelector<HTMLInputElement>('#email')!.value).toBe('carlos.navarro@example.com');
+    expect(html.querySelector<HTMLInputElement>('#email')!.value).toBe(
+      'carlos.navarro@example.com',
+    );
 
     // Al editar el campo se limpia el error del servidor
     escribir(html, 'telefono', '+34 600 111 222');
@@ -182,12 +197,15 @@ describe('Registro', () => {
     const URL_REGISTRO = `/registro?volver=${encodeURIComponent(RESERVA)}`;
 
     beforeEach(() => {
-      vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+      vi.useFakeTimers({
+        toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
+      });
     });
     afterEach(() => vi.useRealTimers());
 
     const casilla = (html: HTMLElement) => html.querySelector<HTMLInputElement>('#privacidad')!;
-    const continuar = (html: HTMLElement) => html.querySelector<HTMLButtonElement>('.continuar .enviar')!;
+    const continuar = (html: HTMLElement) =>
+      html.querySelector<HTMLButtonElement>('.continuar .enviar')!;
 
     function pasar(ms: number): void {
       vi.advanceTimersByTime(ms);

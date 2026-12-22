@@ -25,7 +25,9 @@ export class Cabecera {
   /** Menú de la cuenta (nombre del usuario) desplegado. */
   protected readonly cuentaAbierta = signal(false);
 
-  protected readonly inicial = computed(() => this.auth.usuario()?.nombre.charAt(0).toUpperCase() ?? '');
+  protected readonly inicial = computed(
+    () => this.auth.usuario()?.nombre.charAt(0).toUpperCase() ?? '',
+  );
 
   /** Zonas privadas a las que puede entrar el usuario según su rol (RNF-02), de la más alta a la suya. */
   protected readonly zonas = computed(() => {

@@ -44,10 +44,14 @@ describe('authInterceptor', () => {
     iniciarSesion();
 
     cliente.get('/api/v1/auth/yo').subscribe();
-    expect(http.expectOne('/api/v1/auth/yo').request.headers.get('Authorization')).toBe('Bearer token-de-prueba');
+    expect(http.expectOne('/api/v1/auth/yo').request.headers.get('Authorization')).toBe(
+      'Bearer token-de-prueba',
+    );
 
     cliente.get('https://otro-sitio.example/datos').subscribe();
-    expect(http.expectOne('https://otro-sitio.example/datos').request.headers.has('Authorization')).toBe(false);
+    expect(
+      http.expectOne('https://otro-sitio.example/datos').request.headers.has('Authorization'),
+    ).toBe(false);
   });
 
   it('ante un 401 olvida la sesión y repite la petición sin token (las páginas públicas siguen funcionando)', () => {
@@ -55,12 +59,16 @@ describe('authInterceptor', () => {
     let datos: unknown;
     cliente.get('/api/v1/salas').subscribe((d) => (datos = d));
 
-    http.expectOne((r) => r.url === '/api/v1/salas' && r.headers.has('Authorization')).flush(null, {
-      status: 401,
-      statusText: 'Unauthorized',
-    });
+    http
+      .expectOne((r) => r.url === '/api/v1/salas' && r.headers.has('Authorization'))
+      .flush(null, {
+        status: 401,
+        statusText: 'Unauthorized',
+      });
     expect(auth.autenticado()).toBe(false);
-    http.expectOne((r) => r.url === '/api/v1/salas' && !r.headers.has('Authorization')).flush([{ id: 1 }]);
+    http
+      .expectOne((r) => r.url === '/api/v1/salas' && !r.headers.has('Authorization'))
+      .flush([{ id: 1 }]);
 
     expect(datos).toEqual([{ id: 1 }]);
   });
@@ -71,8 +79,12 @@ describe('authInterceptor', () => {
     let estado = 0;
     cliente.get('/api/v1/auth/yo').subscribe({ error: (e) => (estado = e.status) });
 
-    http.expectOne((r) => r.headers.has('Authorization')).flush(null, { status: 401, statusText: '' });
-    http.expectOne((r) => !r.headers.has('Authorization')).flush(null, { status: 401, statusText: '' });
+    http
+      .expectOne((r) => r.headers.has('Authorization'))
+      .flush(null, { status: 401, statusText: '' });
+    http
+      .expectOne((r) => !r.headers.has('Authorization'))
+      .flush(null, { status: 401, statusText: '' });
 
     expect(estado).toBe(401);
     expect(navegar).toHaveBeenCalledWith(['/iniciar-sesion'], {

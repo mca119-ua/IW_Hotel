@@ -1,5 +1,15 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, ElementRef, OnInit, computed, inject, input, signal, viewChild } from '@angular/core';
+import {
+  Component,
+  DestroyRef,
+  ElementRef,
+  OnInit,
+  computed,
+  inject,
+  input,
+  signal,
+  viewChild,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import {
   AbstractControl,
@@ -108,7 +118,9 @@ export class ElegirContrasena implements OnInit {
           this.estado.set('invalido');
         } else {
           this.estado.set('invalido');
-          this.error.set('No hemos podido comprobar el enlace en este momento. Inténtalo de nuevo o pide uno nuevo.');
+          this.error.set(
+            'No hemos podido comprobar el enlace en este momento. Inténtalo de nuevo o pide uno nuevo.',
+          );
         }
       },
     });
@@ -199,7 +211,9 @@ export class ElegirContrasena implements OnInit {
           }
           this.error.set(cuerpo?.detail ?? 'Revisa la contraseña e inténtalo de nuevo.');
         } else {
-          this.error.set('No hemos podido guardar la contraseña. Inténtalo de nuevo en unos minutos.');
+          this.error.set(
+            'No hemos podido guardar la contraseña. Inténtalo de nuevo en unos minutos.',
+          );
         }
         setTimeout(() => this.cajaError()?.nativeElement.focus());
       },
@@ -230,7 +244,9 @@ export class ElegirContrasena implements OnInit {
       },
       error: () => {
         this.reenviando.set(false);
-        this.errorReenvio.set('No hemos podido enviar el enlace. Inténtalo de nuevo en unos minutos.');
+        this.errorReenvio.set(
+          'No hemos podido enviar el enlace. Inténtalo de nuevo en unos minutos.',
+        );
       },
     });
   }

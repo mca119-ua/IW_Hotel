@@ -81,7 +81,9 @@ describe('RecuperarContrasena', () => {
 
     botonReenviar.click();
     harness.detectChanges();
-    http.expectOne(API_RECUPERAR).flush({ mensaje: 'Neutro' }, { status: 202, statusText: 'Accepted' });
+    http
+      .expectOne(API_RECUPERAR)
+      .flush({ mensaje: 'Neutro' }, { status: 202, statusText: 'Accepted' });
     harness.detectChanges();
     expect(html.querySelector('.aviso')?.textContent).toContain('noexiste@example.com');
   });
@@ -90,12 +92,16 @@ describe('RecuperarContrasena', () => {
     const html = await abrir();
     escribir(html, 'lucia.martinez@example.com');
     enviar(html);
-    http.expectOne(API_RECUPERAR).flush({ mensaje: 'Neutro' }, { status: 202, statusText: 'Accepted' });
+    http
+      .expectOne(API_RECUPERAR)
+      .flush({ mensaje: 'Neutro' }, { status: 202, statusText: 'Accepted' });
     harness.detectChanges();
 
     html.querySelector<HTMLButtonElement>('.acciones .secundario')!.click();
     harness.detectChanges();
 
-    expect(html.querySelector<HTMLInputElement>('#email')!.value).toBe('lucia.martinez@example.com');
+    expect(html.querySelector<HTMLInputElement>('#email')!.value).toBe(
+      'lucia.martinez@example.com',
+    );
   });
 });
