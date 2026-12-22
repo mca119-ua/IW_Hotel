@@ -86,7 +86,8 @@
 
 .rejilla {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(16rem, 100%), 1fr));
+  // auto-fill (no auto-fit): al filtrar, las tarjetas conservan su tamaño en lugar de estirarse
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
   gap: 1.25rem;
 }
 
