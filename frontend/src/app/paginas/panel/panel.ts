@@ -93,7 +93,7 @@ export const AREAS: Record<Area, ConfigArea> = {
         titulo: 'Usuarios',
         descripcion: 'Cuentas de clientes y del personal.',
         ruta: '/admin/usuarios',
-        disponible: false,
+        disponible: true,
       },
       {
         titulo: 'Informes',

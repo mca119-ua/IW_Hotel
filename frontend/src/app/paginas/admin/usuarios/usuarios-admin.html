@@ -1,0 +1,468 @@
+<div class="contenedor pagina">
+  <p class="volver"><a routerLink="/admin">← Volver a administración</a></p>
+
+  <header class="cabecera">
+    <div>
+      <h1>Usuarios</h1>
+      <p>Cuentas de clientes y del personal. La contraseña la elige cada persona con un enlace.</p>
+    </div>
+    <button type="button" class="boton" (click)="nuevo()" [disabled]="editando() !== null">
+      Nuevo usuario
+    </button>
+  </header>
+
+  @if (aviso(); as texto) {
+    <p class="mensaje ok" role="status">{{ texto }}</p>
+  }
+
+  @if (editando() !== null) {
+    <form class="tarjeta formulario" (ngSubmit)="guardar()" novalidate>
+      <h2>
+        {{
+          original()
+            ? 'Editar a ' + original()!.nombre + ' ' + original()!.apellidos
+            : 'Nuevo usuario'
+        }}
+      </h2>
+      @if (errorForm(); as texto) {
+        <p class="mensaje mal" role="alert">{{ texto }}</p>
+      }
+
+      <fieldset>
+        <legend>Cuenta</legend>
+        <div class="rejilla">
+          <div class="campo">
+            <label for="u-nombre">Nombre *</label>
+            <input
+              id="u-nombre"
+              name="nombre"
+              type="text"
+              maxlength="80"
+              autocomplete="off"
+              [(ngModel)]="form.nombre"
+              [attr.aria-invalid]="errores()['nombre'] ? 'true' : null"
+              [attr.aria-describedby]="errores()['nombre'] ? 'u-nombre-error' : null"
+            />
+            @if (errores()['nombre']; as t) {
+              <p id="u-nombre-error" class="mensaje-campo">{{ t }}</p>
+            }
+          </div>
+          <div class="campo">
+            <label for="u-apellidos">Apellidos *</label>
+            <input
+              id="u-apellidos"
+              name="apellidos"
+              type="text"
+              maxlength="120"
+              autocomplete="off"
+              [(ngModel)]="form.apellidos"
+              [attr.aria-invalid]="errores()['apellidos'] ? 'true' : null"
+              [attr.aria-describedby]="errores()['apellidos'] ? 'u-apellidos-error' : null"
+            />
+            @if (errores()['apellidos']; as t) {
+              <p id="u-apellidos-error" class="mensaje-campo">{{ t }}</p>
+            }
+          </div>
+          <div class="campo">
+            <label for="u-email">Correo *</label>
+            <input
+              id="u-email"
+              name="email"
+              type="email"
+              maxlength="160"
+              autocomplete="off"
+              [(ngModel)]="form.email"
+              [attr.aria-invalid]="errores()['email'] ? 'true' : null"
+              [attr.aria-describedby]="errores()['email'] ? 'u-email-error' : null"
+            />
+            @if (errores()['email']; as t) {
+              <p id="u-email-error" class="mensaje-campo">{{ t }}</p>
+            }
+          </div>
+          <div class="campo">
+            <label for="u-rol">Rol *</label>
+            <select
+              id="u-rol"
+              name="rol"
+              [(ngModel)]="form.rol"
+              [disabled]="rolBloqueado()"
+              [attr.aria-describedby]="'u-rol-permisos'"
+            >
+              @for (r of roles; track r.valor) {
+                <option [ngValue]="r.valor">{{ r.texto }}</option>
+              }
+            </select>
+          </div>
+        </div>
+        <p id="u-rol-permisos" class="nota">
+          ⓘ {{ permisos(form.rol) }}
+          @if (rolBloqueado()) {
+            No puedes cambiar tu propio rol: pídeselo a otro webmaster.
+          }
+        </p>
+      </fieldset>
+
+      <fieldset>
+        <legend>Datos personales (opcionales)</legend>
+        <div class="rejilla">
+          <div class="campo">
+            <label for="u-telefono">Teléfono</label>
+            <input
+              id="u-telefono"
+              name="telefono"
+              type="tel"
+              maxlength="25"
+              autocomplete="off"
+              [(ngModel)]="form.telefono"
+              [attr.aria-invalid]="errores()['telefono'] ? 'true' : null"
+              [attr.aria-describedby]="errores()['telefono'] ? 'u-telefono-error' : null"
+            />
+            @if (errores()['telefono']; as t) {
+              <p id="u-telefono-error" class="mensaje-campo">{{ t }}</p>
+            }
+          </div>
+          <div class="campo">
+            <label for="u-nacimiento">Fecha de nacimiento</label>
+            <input
+              id="u-nacimiento"
+              name="fechaNacimiento"
+              type="date"
+              [max]="hoy"
+              [(ngModel)]="form.fechaNacimiento"
+              [attr.aria-invalid]="errores()['fechaNacimiento'] ? 'true' : null"
+              [attr.aria-describedby]="errores()['fechaNacimiento'] ? 'u-nacimiento-error' : null"
+            />
+            @if (errores()['fechaNacimiento']; as t) {
+              <p id="u-nacimiento-error" class="mensaje-campo">{{ t }}</p>
+            }
+          </div>
+          <div class="campo">
+            <label for="u-nacionalidad">Nacionalidad</label>
+            <input
+              id="u-nacionalidad"
+              name="nacionalidad"
+              type="text"
+              maxlength="60"
+              [(ngModel)]="form.nacionalidad"
+            />
+          </div>
+          <div class="campo">
+            <label for="u-pais">País de residencia</label>
+            <input
+              id="u-pais"
+              name="paisResidencia"
+              type="text"
+              maxlength="60"
+              [(ngModel)]="form.paisResidencia"
+            />
+          </div>
+          <div class="campo">
+            <label for="u-cp">Código postal</label>
+            <input
+              id="u-cp"
+              name="codigoPostal"
+              type="text"
+              maxlength="12"
+              [(ngModel)]="form.codigoPostal"
+            />
+          </div>
+          <div class="campo">
+            <label for="u-ciudad">Ciudad</label>
+            <input
+              id="u-ciudad"
+              name="ciudad"
+              type="text"
+              maxlength="80"
+              [(ngModel)]="form.ciudad"
+            />
+          </div>
+        </div>
+      </fieldset>
+
+      @if (cambiaRol()) {
+        <p class="aviso-tarifas" role="status">
+          Al cambiar el rol se cerrarán las sesiones de esta persona: tendrá que volver a iniciar
+          sesión.
+        </p>
+      }
+      @if (cambiaCorreo()) {
+        <p class="aviso-tarifas" role="status">
+          El correo nuevo quedará sin confirmar y los enlaces enviados al anterior dejarán de valer.
+          @if (original()?.estado === 'PENDIENTE_ACTIVACION') {
+            Le enviaremos el enlace de activación al correo nuevo.
+          }
+        </p>
+      }
+
+      <div class="acciones">
+        <button type="submit" class="boton" [disabled]="enviando()">
+          @if (enviando()) {
+            Guardando…
+          } @else if (original()) {
+            Guardar cambios
+          } @else {
+            Crear y enviar enlace de activación
+          }
+        </button>
+        <button type="button" class="secundario" (click)="cancelar()">Cancelar</button>
+      </div>
+    </form>
+  }
+
+  <div class="tarjeta filtros" role="search" aria-label="Filtros de usuarios">
+    <form class="buscador" (ngSubmit)="cargar()" novalidate>
+      <div class="campo">
+        <label for="fu-buscar">Buscar por nombre o correo</label>
+        <input id="fu-buscar" name="buscar" type="search" [(ngModel)]="buscar" />
+      </div>
+      <button type="submit" class="secundario">Buscar</button>
+    </form>
+    <div class="campo">
+      <label for="fu-estado">Estado</label>
+      <select id="fu-estado" name="fu-estado" [(ngModel)]="filtroEstado" (ngModelChange)="cargar()">
+        <option [ngValue]="null">Todos</option>
+        <option ngValue="ACTIVO">Activa</option>
+        <option ngValue="PENDIENTE_ACTIVACION">Pendiente de activar</option>
+        <option ngValue="DESACTIVADO">Desactivada</option>
+      </select>
+    </div>
+  </div>
+
+  <div class="pestanas" role="group" aria-label="Rol">
+    <button
+      type="button"
+      class="pestana"
+      [attr.aria-pressed]="filtroRol === null"
+      (click)="filtrarRol(null)"
+    >
+      Todos
+    </button>
+    @for (r of roles; track r.valor) {
+      <button
+        type="button"
+        class="pestana"
+        [attr.aria-pressed]="filtroRol === r.valor"
+        (click)="filtrarRol(r.valor)"
+      >
+        {{ r.plural }}
+      </button>
+    }
+  </div>
+
+  @if (errorAccion(); as texto) {
+    <div class="mensaje mal" role="alert">
+      <p>{{ texto }}</p>
+      @for (u of usuarios(); track u.id) {
+        @if (ofrecerDesactivar() === u.id) {
+          <button
+            type="button"
+            class="boton"
+            [disabled]="enviando()"
+            (click)="cambiarEstado(u, 'DESACTIVADO')"
+          >
+            Desactivar la cuenta de {{ nombre(u) }}
+          </button>
+        }
+      }
+    </div>
+  }
+
+  @if (cargando()) {
+    <app-estado-carga texto="Cargando los usuarios…" />
+  } @else if (error()) {
+    <app-estado-error
+      mensaje="No se han podido cargar los usuarios. Comprueba tu conexión e inténtalo de nuevo."
+      (reintentar)="cargar()"
+    />
+  } @else if (usuarios().length === 0) {
+    <div class="tarjeta">
+      <p class="vacio">
+        @if (buscado()) {
+          Ningún usuario coincide con «{{ buscado() }}» con esos filtros.
+        } @else {
+          No hay usuarios con esos filtros.
+        }
+      </p>
+    </div>
+  } @else {
+    <p class="total" aria-live="polite">
+      @if (paginas() > 1) {
+        {{ visibles().length }} de {{ usuarios().length }} usuarios
+      } @else {
+        {{ usuarios().length }} {{ usuarios().length === 1 ? 'usuario' : 'usuarios' }}
+      }
+    </p>
+    <div class="tarjeta tabla-envoltorio">
+      <table class="tabla-tarjetas">
+        <caption class="visualmente-oculto">
+          Usuarios
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Nombre y correo</th>
+            <th scope="col">Rol</th>
+            <th scope="col">Estado</th>
+            <th scope="col"><span class="visualmente-oculto">Acciones</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (u of visibles(); track u.id) {
+            <tr [class.inactiva]="u.eliminado || u.estado === 'DESACTIVADO'">
+              <th scope="row" class="sin-etiqueta">
+                <div class="usuario">
+                  {{ nombre(u) }}
+                  @if (esYo(u)) {
+                    <span class="nota-fila">(tú)</span>
+                  }
+                  <span class="correo">{{ u.email }}</span>
+                </div>
+              </th>
+              <td data-etiqueta="Rol">{{ textoRol(u.rol) }}</td>
+              <td data-etiqueta="Estado">
+                <span class="insignia" [class]="claseEstado(u)">
+                  <span aria-hidden="true">{{
+                    claseEstado(u) === 'ok' ? '✓ ' : claseEstado(u) === 'mal' ? '⛔ ' : '⏳ '
+                  }}</span>{{ textoEstado(u) }}
+                </span>
+              </td>
+              <td class="acciones-celda sin-etiqueta">
+                <div>
+                  @if (!u.eliminado) {
+                    <div class="acciones">
+                      <button
+                        type="button"
+                        class="secundario"
+                        (click)="editar(u)"
+                        [disabled]="editando() !== null"
+                        [attr.aria-label]="'Editar a ' + nombre(u)"
+                      >
+                        Editar
+                      </button>
+                      @if (textoEnlace(u); as texto) {
+                        <button
+                          type="button"
+                          class="secundario"
+                          [disabled]="enviando()"
+                          (click)="enviarEnlace(u)"
+                          [attr.aria-label]="texto + ' a ' + nombre(u)"
+                        >
+                          {{ texto }}
+                        </button>
+                      }
+                      @if (puedeActivar(u)) {
+                        <button
+                          type="button"
+                          class="secundario"
+                          [disabled]="enviando()"
+                          (click)="cambiarEstado(u, 'ACTIVO')"
+                          [attr.aria-label]="'Activar la cuenta de ' + nombre(u)"
+                        >
+                          Activar
+                        </button>
+                      }
+                      @if (puedeDesactivar(u)) {
+                        <button
+                          type="button"
+                          class="secundario peligro"
+                          (click)="pedir(u, 'desactivar')"
+                          [attr.aria-label]="'Desactivar la cuenta de ' + nombre(u)"
+                        >
+                          Desactivar
+                        </button>
+                      }
+                      @if (puedeBorrar(u)) {
+                        <button
+                          type="button"
+                          class="secundario peligro"
+                          (click)="pedir(u, 'borrar')"
+                          [attr.aria-label]="'Borrar la cuenta de ' + nombre(u)"
+                        >
+                          Borrar
+                        </button>
+                      }
+                    </div>
+                  } @else {
+                    <p class="nota-fila">Su titular la eliminó: no quedan datos que mantener.</p>
+                  }
+                  @if (confirmandoEn(u, 'desactivar')) {
+                    <div
+                      class="confirmar"
+                      role="alertdialog"
+                      [attr.aria-label]="'Confirmar la desactivación de ' + nombre(u)"
+                    >
+                      <p>
+                        ¿Desactivar la cuenta de {{ nombre(u) }}? Se cerrarán sus sesiones y no
+                        podrá iniciar sesión. Sus datos y reservas se conservan y podrás activarla
+                        de nuevo.
+                      </p>
+                      <div class="acciones">
+                        <button
+                          type="button"
+                          class="boton"
+                          [disabled]="enviando()"
+                          (click)="cambiarEstado(u, 'DESACTIVADO')"
+                        >
+                          Confirmar desactivación
+                        </button>
+                        <button type="button" class="secundario" (click)="cancelarConfirmacion()">
+                          Cancelar
+                        </button>
+                      </div>
+                    </div>
+                  }
+                  @if (confirmandoEn(u, 'borrar')) {
+                    <div
+                      class="confirmar"
+                      role="alertdialog"
+                      [attr.aria-label]="'Confirmar el borrado de ' + nombre(u)"
+                    >
+                      <p>
+                        ¿Borrar la cuenta de {{ nombre(u) }}? Solo se puede si nunca ha tenido
+                        reservas ni bloqueos; si los tiene, podrás desactivarla.
+                      </p>
+                      <div class="acciones">
+                        <button
+                          type="button"
+                          class="boton"
+                          [disabled]="enviando()"
+                          (click)="borrar(u)"
+                        >
+                          Confirmar borrado
+                        </button>
+                        <button type="button" class="secundario" (click)="cancelarConfirmacion()">
+                          Cancelar
+                        </button>
+                      </div>
+                    </div>
+                  }
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (paginas() > 1) {
+      <nav class="paginacion" aria-label="Páginas de usuarios">
+        <button
+          type="button"
+          class="secundario"
+          [disabled]="pagina() === 1"
+          (click)="irA(pagina() - 1)"
+        >
+          ‹ Anterior
+        </button>
+        <span>Página {{ pagina() }} de {{ paginas() }}</span>
+        <button
+          type="button"
+          class="secundario"
+          [disabled]="pagina() === paginas()"
+          (click)="irA(pagina() + 1)"
+        >
+          Siguiente ›
+        </button>
+      </nav>
+    }
+  }
+</div>

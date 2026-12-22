@@ -97,7 +97,7 @@ describe('PanelAdmin', () => {
       '/admin/mensajes',
       '/recepcion',
     ]);
-    expect(texto()).toContain('Próximamente');
+    expect(texto()).not.toContain('Próximamente');
   });
 
   it('sin datos el mes anterior no da porcentajes', () => {

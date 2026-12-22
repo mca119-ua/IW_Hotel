@@ -54,6 +54,8 @@ const SECCIONES_DIFERIDAS: Record<string, Cargador> = {
     import('./paginas/admin/informes/informes-admin').then((m) => m.InformesAdmin),
   '/admin/catalogo': () =>
     import('./paginas/admin/catalogo/catalogo-admin').then((m) => m.CatalogoAdmin),
+  '/admin/usuarios': () =>
+    import('./paginas/admin/usuarios/usuarios-admin').then((m) => m.UsuariosAdmin),
 };
 
 /** Página principal del webmaster, en lugar del panel común. */
