@@ -1,0 +1,186 @@
+<section aria-labelledby="titulo-instalaciones">
+  <div class="barra-seccion">
+    <h2 id="titulo-instalaciones">Instalaciones</h2>
+    <button type="button" class="boton" (click)="nueva()" [disabled]="editando() !== null">
+      Nueva instalación
+    </button>
+  </div>
+
+  <p class="aviso-tarifas">
+    Ocultar una instalación no la borra de la base de datos: deja de mostrarse en la web pública y
+    conserva sus fotos.
+  </p>
+
+  @if (aviso(); as texto) {
+    <p class="mensaje ok" role="status">{{ texto }}</p>
+  }
+  @if (errorAccion(); as texto) {
+    <p class="mensaje mal" role="alert">{{ texto }}</p>
+  }
+
+  @if (editando() !== null) {
+    <form class="tarjeta formulario" (ngSubmit)="guardar()" novalidate>
+      <h3>{{ editando() === 'nueva' ? 'Nueva instalación' : 'Editar instalación' }}</h3>
+      @if (errorForm(); as texto) {
+        <p class="mensaje mal" role="alert">{{ texto }}</p>
+      }
+      <div class="rejilla">
+        <div class="campo">
+          <label for="inst-nombre">Nombre</label>
+          <input
+            id="inst-nombre"
+            name="nombre"
+            type="text"
+            maxlength="80"
+            [(ngModel)]="nombre"
+            [attr.aria-invalid]="errores()['nombre'] ? 'true' : null"
+            [attr.aria-describedby]="errores()['nombre'] ? 'inst-nombre-error' : null"
+          />
+          @if (errores()['nombre']; as t) {
+            <p id="inst-nombre-error" class="mensaje-campo">{{ t }}</p>
+          }
+        </div>
+        <div class="campo">
+          <label for="inst-horario">Horario</label>
+          <input
+            id="inst-horario"
+            name="horario"
+            type="text"
+            maxlength="120"
+            placeholder="Todos los días 7:30 – 23:00"
+            [(ngModel)]="horario"
+            [attr.aria-invalid]="errores()['horario'] ? 'true' : null"
+            [attr.aria-describedby]="errores()['horario'] ? 'inst-horario-error' : null"
+          />
+          @if (errores()['horario']; as t) {
+            <p id="inst-horario-error" class="mensaje-campo">{{ t }}</p>
+          }
+        </div>
+        <div class="campo">
+          <label for="inst-acceso">Acceso</label>
+          <select
+            id="inst-acceso"
+            name="acceso"
+            [(ngModel)]="acceso"
+            [attr.aria-invalid]="errores()['acceso'] ? 'true' : null"
+            [attr.aria-describedby]="errores()['acceso'] ? 'inst-acceso-error' : null"
+          >
+            <option value="PUBLICO">Abierto al público</option>
+            <option value="SOLO_ALOJADOS">Solo clientes alojados</option>
+          </select>
+          @if (errores()['acceso']; as t) {
+            <p id="inst-acceso-error" class="mensaje-campo">{{ t }}</p>
+          }
+        </div>
+        <div class="campo">
+          <label for="inst-orden">Orden en el escaparate</label>
+          <input
+            id="inst-orden"
+            name="orden"
+            type="number"
+            min="0"
+            [(ngModel)]="orden"
+            [attr.aria-invalid]="errores()['orden'] ? 'true' : null"
+            [attr.aria-describedby]="errores()['orden'] ? 'inst-orden-error' : null"
+          />
+          @if (errores()['orden']; as t) {
+            <p id="inst-orden-error" class="mensaje-campo">{{ t }}</p>
+          }
+        </div>
+        <div class="campo ancho">
+          <label for="inst-descripcion">Descripción</label>
+          <textarea
+            id="inst-descripcion"
+            name="descripcion"
+            maxlength="1000"
+            [(ngModel)]="descripcion"
+            [attr.aria-invalid]="errores()['descripcion'] ? 'true' : null"
+            [attr.aria-describedby]="errores()['descripcion'] ? 'inst-descripcion-error' : null"
+          ></textarea>
+          @if (errores()['descripcion']; as t) {
+            <p id="inst-descripcion-error" class="mensaje-campo">{{ t }}</p>
+          }
+        </div>
+        <label class="casilla ancho">
+          <input type="checkbox" name="activa" [(ngModel)]="activa" />
+          Activa (visible en la web pública)
+        </label>
+      </div>
+      <div class="acciones">
+        <button type="submit" class="boton" [disabled]="enviando()">
+          {{ enviando() ? 'Guardando…' : 'Guardar' }}
+        </button>
+        <button type="button" class="secundario" (click)="cancelar()">Cancelar</button>
+      </div>
+    </form>
+  }
+
+  @if (cargando()) {
+    <app-estado-carga texto="Cargando las instalaciones…" />
+  } @else if (error()) {
+    <app-estado-error
+      mensaje="No se han podido cargar las instalaciones. Comprueba tu conexión e inténtalo de nuevo."
+      (reintentar)="cargar()"
+    />
+  } @else if (instalaciones().length === 0) {
+    <div class="tarjeta"><p class="vacio">No hay instalaciones.</p></div>
+  } @else {
+    <div class="tarjeta tabla-envoltorio">
+      <table class="tabla-tarjetas">
+        <caption class="visualmente-oculto">
+          Instalaciones del hotel, incluidas las ocultas
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col" class="num">Orden</th>
+            <th scope="col">Nombre</th>
+            <th scope="col">Horario</th>
+            <th scope="col">Acceso</th>
+            <th scope="col">Estado</th>
+            <th scope="col"><span class="visualmente-oculto">Acciones</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (i of instalaciones(); track i.id) {
+            <tr [class.inactiva]="!i.activa">
+              <td class="num" data-etiqueta="Orden">{{ i.orden }}</td>
+              <th scope="row" data-etiqueta="Nombre">{{ i.nombre }}</th>
+              <td data-etiqueta="Horario">{{ i.horario || '—' }}</td>
+              <td data-etiqueta="Acceso">{{ accesoTexto(i.acceso) }}</td>
+              <td data-etiqueta="Estado">
+                <span class="insignia" [class.ok]="i.activa">{{
+                  i.activa ? 'Visible' : 'Oculta'
+                }}</span>
+              </td>
+              <td class="acciones-celda sin-etiqueta">
+                <div class="acciones">
+                  <button
+                    type="button"
+                    class="secundario"
+                    (click)="editar(i)"
+                    [disabled]="editando() !== null"
+                    [attr.aria-label]="'Editar la instalación ' + i.nombre"
+                  >
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    class="secundario"
+                    [class.peligro]="i.activa"
+                    [disabled]="enviando()"
+                    (click)="alternarVisibilidad(i)"
+                    [attr.aria-label]="
+                      (i.activa ? 'Ocultar' : 'Mostrar') + ' la instalación ' + i.nombre
+                    "
+                  >
+                    {{ i.activa ? 'Ocultar' : 'Mostrar' }}
+                  </button>
+                </div>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

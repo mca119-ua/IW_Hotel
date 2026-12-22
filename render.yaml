@@ -1,0 +1,38 @@
+# Despliegue de la API del Hotel Imperial en Render (Blueprint).
+# En Render: New → Blueprint → elegir este repositorio. Crea el servicio web.
+# La base de datos esta en Neon (https://neon.com), no en Render: la gratuita de Render caduca a los 30 dias.
+# Pasos completos en la seccion «Despliegue» del README.
+
+services:
+  - type: web
+    name: hotel-imperial-api
+    runtime: docker
+    plan: free                 # se duerme tras 15 min sin peticiones; la primera tarda ~1 min en responder
+    region: frankfurt
+    branch: develop
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: ./backend
+    healthCheckPath: /actuator/health
+    autoDeployTrigger: commit  # se vuelve a desplegar con cada cambio en develop
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: HOTEL_JWT_SECRETO
+        generateValue: true
+      # Se piden en el panel de Render al crear el Blueprint (no se guardan en el repositorio).
+      # Si el servicio ya existe, Render las ignora aqui: se cambian en su pestana Environment.
+      - key: DB_URL              # jdbc:postgresql://HOST/BASE?sslmode=require (conexion directa, sin pooler)
+        sync: false
+      - key: DB_USER
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: HOTEL_WEBMASTER_EMAIL
+        sync: false
+      - key: HOTEL_WEBMASTER_PASSWORD
+        sync: false
+      - key: HOTEL_TPVV_USUARIO   # comercio en el TPVV; sin credenciales no se ofrece el pago con tarjeta
+        sync: false
+      - key: HOTEL_TPVV_PASSWORD
+        sync: false
+      # La URL publica (para Swagger) la da Render en RENDER_EXTERNAL_URL: no hace falta definirla

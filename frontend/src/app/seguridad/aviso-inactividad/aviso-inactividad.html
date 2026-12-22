@@ -1,0 +1,25 @@
+@if (inactividad.avisoVisible()) {
+  <div class="fondo">
+    <div
+      #dialogo
+      class="dialogo"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="inactividad-titulo"
+      aria-describedby="inactividad-texto"
+    >
+      <h2 id="inactividad-titulo">¿Sigues ahí?</h2>
+      <p id="inactividad-texto">
+        Por seguridad, cerraremos tu sesión en
+        <strong class="cuenta">{{ inactividad.segundosRestantes() }}</strong>
+        {{ inactividad.segundosRestantes() === 1 ? 'segundo' : 'segundos' }} si no hay actividad.
+      </p>
+      <div class="acciones">
+        <button #seguir type="button" class="boton" (click)="seguirConectado()">
+          Seguir conectado
+        </button>
+        <button type="button" class="secundario" (click)="cerrarSesion()">Cerrar sesión</button>
+      </div>
+    </div>
+  </div>
+}

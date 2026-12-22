@@ -1,0 +1,28 @@
+<nav class="pasos" aria-label="Pasos de la reserva">
+  <ol>
+    <li
+      [class.activo]="paso() === 1"
+      [class.completado]="paso() > 1"
+      [attr.aria-current]="paso() === 1 ? 'step' : null"
+    >
+      <span aria-hidden="true">1</span> Buscar
+    </li>
+    <li
+      [class.activo]="paso() === 2"
+      [class.completado]="paso() > 2"
+      [attr.aria-current]="paso() === 2 ? 'step' : null"
+    >
+      <span aria-hidden="true">2</span> Identificarse
+    </li>
+    <li
+      [class.activo]="paso() === 3"
+      [class.completado]="paso() > 3"
+      [attr.aria-current]="paso() === 3 ? 'step' : null"
+    >
+      <span aria-hidden="true">3</span> Confirmar y pagar
+    </li>
+    <li [class.activo]="paso() === 4" [attr.aria-current]="paso() === 4 ? 'step' : null">
+      <span aria-hidden="true">4</span> Listo
+    </li>
+  </ol>
+</nav>

@@ -1,0 +1,189 @@
+<div class="contenedor pagina">
+  <app-nav-recepcion />
+
+  <header class="cabecera">
+    <div>
+      <h1>Bloqueos</h1>
+      <p>Habitaciones y salas que no se pueden reservar.</p>
+    </div>
+  </header>
+
+  @if (exito(); as texto) {
+    <p class="exito" role="status">{{ texto }}</p>
+  }
+
+  <div class="disposicion">
+    <section class="tarjeta" aria-labelledby="titulo-activos">
+      <div class="titulo-lista">
+        <h2 id="titulo-activos">Bloqueos activos {{ fechaTitulo() }}</h2>
+        <div class="campo">
+          <label for="fecha-bloqueos">Día</label>
+          <input id="fecha-bloqueos" type="date" [value]="fecha()" (change)="elegirFecha($event)" />
+        </div>
+      </div>
+
+      @if (cargando()) {
+        <app-estado-carga texto="Cargando bloqueos…" />
+      } @else if (error()) {
+        <app-estado-error
+          mensaje="No se han podido cargar los bloqueos. Comprueba tu conexión e inténtalo de nuevo."
+          (reintentar)="cargar()"
+        />
+      } @else if (bloqueos().length === 0) {
+        <p class="vacio">No hay espacios bloqueados ese día.</p>
+      } @else {
+        <div class="tabla-envoltorio">
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Espacio</th>
+                <th scope="col">Desde</th>
+                <th scope="col">Hasta</th>
+                <th scope="col">Motivo</th>
+                <th scope="col"><span class="visualmente-oculto">Acciones</span></th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (b of bloqueos(); track b.id) {
+                <tr>
+                  <td>
+                    {{ b.nombreEspacio }}
+                    @if (b.creadoPorNombre) {
+                      <br /><small>por {{ b.creadoPorNombre }}</small>
+                    }
+                  </td>
+                  <td>{{ momento(b.desde) }}</td>
+                  <td>{{ momento(b.hasta) }}</td>
+                  <td>{{ b.motivo }}</td>
+                  <td>
+                    @if (liberando() === b.id) {
+                      <div class="confirmar">
+                        <span>¿Desbloquear?</span>
+                        <button type="button" class="boton" (click)="desbloquear(b)">
+                          Sí, desbloquear
+                        </button>
+                        <button type="button" class="secundario" (click)="liberando.set(null)">
+                          No
+                        </button>
+                        @if (errorLiberar(); as texto) {
+                          <p class="mensaje-campo" role="alert">{{ texto }}</p>
+                        }
+                      </div>
+                    } @else {
+                      <button type="button" class="secundario" (click)="pedirDesbloqueo(b.id)">
+                        Desbloquear
+                      </button>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+      <p class="nota">
+        Mientras un espacio está bloqueado no aparece en la búsqueda ni se puede reservar.
+      </p>
+    </section>
+
+    <section class="tarjeta" aria-labelledby="titulo-bloquear">
+      <h2 id="titulo-bloquear">Bloquear espacio</h2>
+      <form (submit)="bloquear($event)" novalidate>
+        <div class="campo">
+          <label for="espacio">Espacio *</label>
+          <select
+            id="espacio"
+            [value]="espacioId()"
+            [attr.aria-invalid]="errores().espacio ? true : null"
+            (change)="cambiar('espacioId', valor($event))"
+          >
+            <option value="">Elige un espacio</option>
+            <optgroup label="Habitaciones">
+              @for (e of habitaciones(); track e.id) {
+                <option [value]="e.id">{{ e.nombre }}</option>
+              }
+            </optgroup>
+            <optgroup label="Salas">
+              @for (e of salas(); track e.id) {
+                <option [value]="e.id">{{ e.nombre }}</option>
+              }
+            </optgroup>
+          </select>
+          @if (errores().espacio; as t) {
+            <p class="mensaje-campo">{{ t }}</p>
+          }
+        </div>
+
+        <div class="fechas">
+          <div class="campo">
+            <label for="desde">Desde *</label>
+            <input
+              id="desde"
+              type="date"
+              [value]="desde()"
+              [attr.aria-invalid]="errores().fechas ? true : null"
+              (change)="cambiar('desde', valor($event))"
+            />
+          </div>
+          <div class="campo">
+            <label for="hasta">Hasta *</label>
+            <input
+              id="hasta"
+              type="date"
+              [min]="desde()"
+              [value]="hasta()"
+              [attr.aria-invalid]="errores().fechas ? true : null"
+              (change)="cambiar('hasta', valor($event))"
+            />
+          </div>
+        </div>
+        @if (errores().fechas; as t) {
+          <p class="mensaje-campo">{{ t }}</p>
+        }
+        <p class="ayuda">
+          @if (espacioElegido()?.tipo === 'SALA') {
+            Las salas se bloquean los días completos, ambos incluidos.
+          } @else {
+            Las habitaciones se bloquean como una estancia: desde las 15:00 del primer día hasta las
+            12:00 del último.
+          }
+        </p>
+
+        <div class="campo">
+          <label for="motivo">Motivo *</label>
+          <input
+            id="motivo"
+            maxlength="200"
+            [value]="motivo()"
+            [attr.aria-invalid]="errores().motivo ? true : null"
+            (input)="cambiar('motivo', valor($event))"
+          />
+          @if (errores().motivo; as t) {
+            <p class="mensaje-campo">{{ t }}</p>
+          }
+        </div>
+
+        @if (errorEnvio(); as texto) {
+          <div class="conflicto" role="alert">
+            <p>{{ texto }}</p>
+            @if (afectadas().length > 0) {
+              <ul>
+                @for (r of afectadas(); track r.localizador) {
+                  <li>
+                    <a [routerLink]="['/recepcion/reservas', r.localizador]">{{ r.localizador }}</a>
+                    ({{ r.cliente }}), {{ momento(r.inicio) }} → {{ momento(r.fin) }}
+                  </li>
+                }
+              </ul>
+              <p>Cancela o mueve la reserva, o elige otras fechas.</p>
+            }
+          </div>
+        }
+
+        <button type="submit" class="boton" [disabled]="enviando()">
+          {{ enviando() ? 'Bloqueando…' : 'Bloquear espacio' }}
+        </button>
+      </form>
+    </section>
+  </div>
+</div>

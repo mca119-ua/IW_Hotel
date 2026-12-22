@@ -1,0 +1,29 @@
+<article class="tarjeta">
+  <img [src]="imagen()" [alt]="titulo()" loading="lazy" />
+
+  <div class="cuerpo">
+    <h3>{{ titulo() }}</h3>
+
+    @if (subtitulo(); as texto) {
+      <p class="subtitulo">{{ texto }}</p>
+    }
+
+    @if (descripcion(); as texto) {
+      <p class="descripcion">{{ texto }}</p>
+    }
+
+    @if (etiquetas().length > 0) {
+      <ul class="etiquetas" aria-label="Características">
+        @for (etiqueta of etiquetas(); track etiqueta) {
+          <li>{{ etiqueta }}</li>
+        }
+      </ul>
+    }
+
+    @if (precio(); as texto) {
+      <p class="precio">{{ texto }}</p>
+    }
+
+    <ng-content />
+  </div>
+</article>

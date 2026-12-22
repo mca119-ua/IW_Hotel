@@ -1,0 +1,107 @@
+<div class="contenedor pagina">
+  <nav class="migas" aria-label="Migas de pan">
+    <a routerLink="/mi-cuenta">Mi cuenta</a>
+    <span aria-hidden="true">/</span>
+    <span>Privacidad y datos</span>
+  </nav>
+
+  <header class="intro">
+    <p class="etiqueta">Mi cuenta</p>
+    <h1>Privacidad y datos</h1>
+    <p>Descarga una copia de tu información o elimina tu cuenta y los datos asociados.</p>
+  </header>
+
+  @if (aviso(); as texto) {
+    <p class="aviso" role="status">{{ texto }}</p>
+  }
+
+  @if (error(); as texto) {
+    <div class="error" role="alert"><span aria-hidden="true">⚠</span> {{ texto }}</div>
+  }
+
+  @if (cargando()) {
+    <app-estado-carga texto="Cargando tus datos…" />
+  } @else if (perfil(); as datos) {
+    <div class="columnas">
+      <section class="tarjeta" aria-labelledby="titulo-descarga">
+        <h2 id="titulo-descarga">Descargar mis datos</h2>
+        <p>
+          Obtén un fichero JSON con los datos de tu perfil (<strong>{{ datos.email }}</strong
+          >) y el histórico completo de tus reservas.
+        </p>
+        <ul class="lista">
+          <li>Datos personales y preferencias.</li>
+          <li>Todas tus reservas, pasadas y canceladas incluidas.</li>
+        </ul>
+        <button type="button" class="boton" [disabled]="descargando()" (click)="descargarDatos()">
+          {{ descargando() ? 'Preparando la descarga…' : 'Descargar mis datos' }}
+        </button>
+      </section>
+
+      <section class="tarjeta peligro" aria-labelledby="titulo-eliminar">
+        <h2 id="titulo-eliminar">Eliminar mi cuenta</h2>
+
+        @if (futuras().length > 0) {
+          <div class="bloqueo" role="alert">
+            <p>
+              No puedes eliminar la cuenta mientras tengas reservas pendientes. Cancélalas o espera
+              a que terminen:
+            </p>
+            <ul class="lista-reservas">
+              @for (reserva of futuras(); track reserva.localizador) {
+                <li>
+                  <span class="localizador">{{ reserva.localizador }}</span>
+                  <span>{{ reserva.espacio.nombre }} · {{ fechaReserva(reserva) }}</span>
+                </li>
+              }
+            </ul>
+            <a class="boton-secundario" routerLink="/mi-cuenta/reservas">Ir a mis reservas</a>
+          </div>
+        } @else if (!confirmando()) {
+          <p>Al eliminar la cuenta:</p>
+          <ul class="lista">
+            <li>Se borran tus datos personales y tu contraseña.</li>
+            <li>La cuenta queda desactivada y se cierran todas tus sesiones.</li>
+            <li>Las reservas pasadas se conservan, pero sin tu nombre.</li>
+          </ul>
+          <p class="irreversible">Esta acción no se puede deshacer.</p>
+          <button type="button" class="boton-peligro" (click)="abrirConfirmacion()">
+            Eliminar mi cuenta
+          </button>
+        } @else {
+          <div class="confirmacion">
+            <p>
+              Para confirmar, escribe <strong>ELIMINAR</strong> en el campo. Se borrarán tus datos
+              personales y se cerrará tu sesión.
+            </p>
+            <div class="campo">
+              <label for="confirmacion">Escribe ELIMINAR</label>
+              <input
+                id="confirmacion"
+                type="text"
+                autocomplete="off"
+                [value]="confirmacion()"
+                (input)="actualizarConfirmacion($event)"
+              />
+            </div>
+            <div class="acciones">
+              <button
+                type="button"
+                class="boton-peligro"
+                [disabled]="!puedeEliminar()"
+                (click)="eliminarCuenta()"
+              >
+                {{ eliminando() ? 'Eliminando…' : 'Sí, eliminar mi cuenta' }}
+              </button>
+              <button type="button" class="boton-secundario" (click)="cerrarConfirmacion()">
+                Cancelar
+              </button>
+            </div>
+          </div>
+        }
+      </section>
+    </div>
+  } @else if (!error()) {
+    <app-estado-error mensaje="No se han podido cargar tus datos." (reintentar)="cargar()" />
+  }
+</div>

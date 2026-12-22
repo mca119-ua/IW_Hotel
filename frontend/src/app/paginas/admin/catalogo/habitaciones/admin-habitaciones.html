@@ -1,0 +1,253 @@
+<section aria-labelledby="titulo-habitaciones">
+  <div class="barra-seccion">
+    <h2 id="titulo-habitaciones">Habitaciones</h2>
+    <button type="button" class="boton" (click)="nueva()" [disabled]="editando() !== null">
+      Nueva habitación
+    </button>
+  </div>
+
+  @if (aviso(); as texto) {
+    <p class="mensaje ok" role="status">{{ texto }}</p>
+  }
+
+  @if (editando() !== null) {
+    <form class="tarjeta formulario" (ngSubmit)="guardar()" novalidate>
+      <h3>{{ editando() === 'nueva' ? 'Nueva habitación' : 'Editar habitación' }}</h3>
+      @if (errorForm(); as texto) {
+        <p class="mensaje mal" role="alert">{{ texto }}</p>
+      }
+      <div class="rejilla">
+        <div class="campo">
+          <label for="hab-numero">Número</label>
+          <input
+            id="hab-numero"
+            name="numero"
+            type="number"
+            min="1"
+            [(ngModel)]="form.numero"
+            [attr.aria-invalid]="errores()['numero'] ? 'true' : null"
+            [attr.aria-describedby]="errores()['numero'] ? 'hab-numero-error' : null"
+          />
+          @if (errores()['numero']; as t) {
+            <p id="hab-numero-error" class="mensaje-campo">{{ t }}</p>
+          }
+        </div>
+        <div class="campo">
+          <label for="hab-planta">Planta</label>
+          <input
+            id="hab-planta"
+            name="planta"
+            type="number"
+            min="0"
+            max="50"
+            [(ngModel)]="form.planta"
+            [attr.aria-invalid]="errores()['planta'] ? 'true' : null"
+            [attr.aria-describedby]="errores()['planta'] ? 'hab-planta-error' : null"
+          />
+          @if (errores()['planta']; as t) {
+            <p id="hab-planta-error" class="mensaje-campo">{{ t }}</p>
+          }
+        </div>
+        <div class="campo">
+          <label for="hab-tipo">Tipo</label>
+          <select
+            id="hab-tipo"
+            name="tipoId"
+            [(ngModel)]="form.tipoId"
+            [attr.aria-invalid]="errores()['tipoId'] ? 'true' : null"
+            [attr.aria-describedby]="errores()['tipoId'] ? 'hab-tipo-error' : null"
+          >
+            <option [ngValue]="null">Elige un tipo</option>
+            @for (t of tipos(); track t.id) {
+              <option [ngValue]="t.id">{{ t.nombre }}</option>
+            }
+          </select>
+          @if (errores()['tipoId']; as t) {
+            <p id="hab-tipo-error" class="mensaje-campo">{{ t }}</p>
+          }
+        </div>
+        <div class="campo">
+          <label for="hab-plazas">Plazas</label>
+          <input
+            id="hab-plazas"
+            name="plazas"
+            type="number"
+            min="1"
+            max="20"
+            [(ngModel)]="form.plazas"
+            [attr.aria-invalid]="errores()['plazas'] ? 'true' : null"
+            [attr.aria-describedby]="errores()['plazas'] ? 'hab-plazas-error' : null"
+          />
+          @if (errores()['plazas']; as t) {
+            <p id="hab-plazas-error" class="mensaje-campo">{{ t }}</p>
+          }
+        </div>
+        <div class="campo">
+          <label for="hab-vistas">Vistas</label>
+          <input
+            id="hab-vistas"
+            name="vistas"
+            type="text"
+            maxlength="40"
+            [(ngModel)]="form.vistas"
+          />
+        </div>
+        <div class="campo">
+          <label for="hab-superficie">Superficie (m²)</label>
+          <input
+            id="hab-superficie"
+            name="superficieM2"
+            type="number"
+            min="1"
+            [(ngModel)]="form.superficieM2"
+            [attr.aria-invalid]="errores()['superficieM2'] ? 'true' : null"
+            [attr.aria-describedby]="errores()['superficieM2'] ? 'hab-superficie-error' : null"
+          />
+          @if (errores()['superficieM2']; as t) {
+            <p id="hab-superficie-error" class="mensaje-campo">{{ t }}</p>
+          }
+        </div>
+        <label class="casilla ancho">
+          <input type="checkbox" name="activa" [(ngModel)]="form.activa" />
+          Activa (visible en la web y reservable)
+        </label>
+      </div>
+      <p class="nota">El precio es el de su tipo de habitación.</p>
+      <div class="acciones">
+        <button type="submit" class="boton" [disabled]="enviando()">
+          {{ enviando() ? 'Guardando…' : 'Guardar' }}
+        </button>
+        <button type="button" class="secundario" (click)="cancelar()">Cancelar</button>
+      </div>
+    </form>
+  }
+
+  <div class="tarjeta filtros" role="group" aria-label="Filtros de habitaciones">
+    <div class="campo">
+      <label for="fh-tipo">Tipo</label>
+      <select id="fh-tipo" name="fh-tipo" [(ngModel)]="filtroTipo" (ngModelChange)="cargar()">
+        <option [ngValue]="null">Todos</option>
+        @for (t of tipos(); track t.id) {
+          <option [ngValue]="t.id">{{ t.nombre }}</option>
+        }
+      </select>
+    </div>
+    <div class="campo">
+      <label for="fh-planta">Planta</label>
+      <input
+        id="fh-planta"
+        name="fh-planta"
+        type="number"
+        min="0"
+        [(ngModel)]="filtroPlanta"
+        (change)="cargar()"
+      />
+    </div>
+    <label class="casilla">
+      <input
+        type="checkbox"
+        name="fh-inactivas"
+        [(ngModel)]="incluirInactivas"
+        (ngModelChange)="cargar()"
+      />
+      Incluir inactivas
+    </label>
+  </div>
+
+  @if (errorBaja(); as texto) {
+    <p class="mensaje mal" role="alert">{{ texto }}</p>
+  }
+
+  @if (cargando()) {
+    <app-estado-carga texto="Cargando las habitaciones…" />
+  } @else if (error()) {
+    <app-estado-error
+      mensaje="No se han podido cargar las habitaciones. Comprueba tu conexión e inténtalo de nuevo."
+      (reintentar)="cargar()"
+    />
+  } @else if (habitaciones().length === 0) {
+    <div class="tarjeta"><p class="vacio">No hay habitaciones con esos filtros.</p></div>
+  } @else {
+    <div class="tarjeta tabla-envoltorio">
+      <table class="tabla-tarjetas">
+        <caption class="visualmente-oculto">
+          Habitaciones
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col">Número</th>
+            <th scope="col">Planta</th>
+            <th scope="col">Tipo</th>
+            <th scope="col">Plazas</th>
+            <th scope="col">Vistas</th>
+            <th scope="col" class="num">Superficie</th>
+            <th scope="col">Estado</th>
+            <th scope="col"><span class="visualmente-oculto">Acciones</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (h of habitaciones(); track h.id) {
+            <tr [class.inactiva]="!h.activa">
+              <th scope="row" data-etiqueta="Número">{{ h.numero }}</th>
+              <td data-etiqueta="Planta">{{ h.planta }}</td>
+              <td data-etiqueta="Tipo">{{ h.tipo.nombre }}</td>
+              <td data-etiqueta="Plazas">{{ h.plazas }}</td>
+              <td data-etiqueta="Vistas">{{ h.vistas || '—' }}</td>
+              <td class="num" data-etiqueta="Superficie">{{ h.superficieM2 }} m²</td>
+              <td data-etiqueta="Estado">
+                <span class="insignia" [class.ok]="h.activa">{{
+                  h.activa ? 'Activa' : 'Inactiva'
+                }}</span>
+              </td>
+              <td class="acciones-celda sin-etiqueta">
+                <div class="acciones">
+                  <button
+                    type="button"
+                    class="secundario"
+                    (click)="editar(h)"
+                    [attr.aria-label]="'Editar la habitación ' + h.numero"
+                  >
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    class="secundario peligro"
+                    (click)="pedirBaja(h)"
+                    [attr.aria-label]="'Dar de baja la habitación ' + h.numero"
+                  >
+                    Dar de baja
+                  </button>
+                </div>
+                @if (confirmando() === h.id) {
+                  <div
+                    class="confirmar"
+                    role="alertdialog"
+                    [attr.aria-label]="'Confirmar la baja de la habitación ' + h.numero"
+                  >
+                    <p>
+                      ¿Dar de baja la habitación {{ h.numero }}? Si ha tenido reservas o bloqueos se
+                      desactivará en vez de borrarse y dejará de verse en la web.
+                    </p>
+                    <div class="acciones">
+                      <button
+                        type="button"
+                        class="boton"
+                        [disabled]="enviando()"
+                        (click)="darDeBaja(h)"
+                      >
+                        Confirmar baja
+                      </button>
+                      <button type="button" class="secundario" (click)="cancelarBaja()">
+                        Cancelar
+                      </button>
+                    </div>
+                  </div>
+                }
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

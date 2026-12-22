@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Icono de la pestaña: la corona de img/logo-corona.svg sobre fondo azul marino. -->
+  <rect width="64" height="64" rx="12" fill="#1f2a3a"/>
+  <g fill="#b8923b" transform="translate(0 8)">
+    <path d="M11 35 7 15l14 10L32 9l11 16 14-10-4 20z"/>
+    <circle cx="7" cy="12" r="4"/>
+    <circle cx="32" cy="5.5" r="4.5"/>
+    <circle cx="57" cy="12" r="4"/>
+    <rect x="11" y="39" width="42" height="6" rx="1.5"/>
+  </g>
+</svg>

@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 500" role="img" aria-label="Foto no disponible">
+  <rect width="800" height="500" fill="#eef0f3"/>
+  <path d="M250 340l100-120 70 80 50-55 80 95z" fill="#d6d0c2"/>
+  <circle cx="500" cy="180" r="28" fill="#d6d0c2"/>
+  <text x="400" y="400" text-anchor="middle" font-family="sans-serif" font-size="28" fill="#5e6877">Foto no disponible</text>
+</svg>

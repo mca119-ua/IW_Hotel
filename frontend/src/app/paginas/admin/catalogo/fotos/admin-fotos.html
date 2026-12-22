@@ -1,0 +1,240 @@
+<section aria-labelledby="titulo-fotos">
+  <div class="barra-seccion">
+    <h2 id="titulo-fotos">Fotos</h2>
+  </div>
+
+  <p class="aviso-tarifas">
+    Fotos de instalaciones, habitaciones y salas. Se admiten imágenes JPEG, PNG o WebP de hasta 5
+    MB; la API comprueba el tipo por el contenido del fichero.
+  </p>
+
+  @if (aviso(); as texto) {
+    <p class="mensaje ok" role="status">{{ texto }}</p>
+  }
+  @if (errorAccion(); as texto) {
+    <p class="mensaje mal" role="alert">{{ texto }}</p>
+  }
+
+  @if (cargandoDestinos()) {
+    <app-estado-carga texto="Cargando instalaciones y espacios…" />
+  } @else if (errorDestinos()) {
+    <app-estado-error
+      mensaje="No se han podido cargar las instalaciones y espacios. Comprueba tu conexión e inténtalo de nuevo."
+      (reintentar)="cargarDestinos()"
+    />
+  } @else {
+    <div class="tarjeta filtros" role="group" aria-label="Elemento de las fotos">
+      <div class="campo">
+        <label for="foto-tipo">Tipo</label>
+        <select
+          id="foto-tipo"
+          name="tipo"
+          [ngModel]="tipoDestino()"
+          (ngModelChange)="cambiarTipo($event)"
+        >
+          <option value="instalacion">Instalación</option>
+          <option value="habitacion">Habitación</option>
+          <option value="sala">Sala</option>
+        </select>
+      </div>
+      <div class="campo destino">
+        <label for="foto-destino">{{ etiquetaDestino() }}</label>
+        <select
+          id="foto-destino"
+          name="destino"
+          [ngModel]="destinoId()"
+          (ngModelChange)="cambiarDestino($event)"
+          [disabled]="opciones().length === 0"
+        >
+          <option [ngValue]="null">Elige…</option>
+          @for (o of opciones(); track o.id) {
+            <option [ngValue]="o.id">{{ o.nombre }}</option>
+          }
+        </select>
+      </div>
+    </div>
+
+    @if (opciones().length === 0) {
+      <div class="tarjeta">
+        <p class="vacio">No hay {{ pluralDestino() }} disponibles.</p>
+      </div>
+    } @else if (destinoId() !== null) {
+      <form class="tarjeta formulario" (ngSubmit)="subir()" novalidate>
+        <h3>Subir foto a {{ nombreDestino() }}</h3>
+        @if (errorSubida(); as texto) {
+          <p class="mensaje mal" role="alert">{{ texto }}</p>
+        }
+        <div class="rejilla">
+          <div class="campo ancho">
+            <label for="foto-fichero">Imagen (JPEG, PNG o WebP, máximo 5 MB)</label>
+            <input
+              #archivo
+              id="foto-fichero"
+              name="fichero"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              (change)="elegirArchivo($event)"
+              [attr.aria-invalid]="erroresSubida()['fichero'] ? 'true' : null"
+              [attr.aria-describedby]="erroresSubida()['fichero'] ? 'foto-fichero-error' : null"
+            />
+            @if (erroresSubida()['fichero']; as t) {
+              <p id="foto-fichero-error" class="mensaje-campo">{{ t }}</p>
+            }
+          </div>
+          <div class="campo">
+            <label for="foto-orden">Orden en la galería</label>
+            <input
+              id="foto-orden"
+              name="orden"
+              type="number"
+              min="0"
+              [(ngModel)]="ordenSubida"
+              [attr.aria-invalid]="erroresSubida()['orden'] ? 'true' : null"
+              [attr.aria-describedby]="erroresSubida()['orden'] ? 'foto-orden-error' : null"
+            />
+            @if (erroresSubida()['orden']; as t) {
+              <p id="foto-orden-error" class="mensaje-campo">{{ t }}</p>
+            }
+          </div>
+          <label class="casilla">
+            <input type="checkbox" name="principal" [(ngModel)]="principalSubida" />
+            Marcar como principal
+          </label>
+          @if (vistaPrevia(); as url) {
+            <figure class="vista-previa ancho">
+              <img [src]="url" alt="Previsualización de la imagen elegida" />
+              <figcaption>Previsualización de la imagen elegida</figcaption>
+            </figure>
+          }
+        </div>
+        <div class="acciones">
+          <button type="submit" class="boton" [disabled]="enviandoSubida()">
+            {{ enviandoSubida() ? 'Subiendo…' : 'Subir foto' }}
+          </button>
+        </div>
+      </form>
+
+      @if (cargandoFotos()) {
+        <app-estado-carga texto="Cargando las fotos…" />
+      } @else if (errorFotos()) {
+        <app-estado-error
+          mensaje="No se han podido cargar las fotos. Comprueba tu conexión e inténtalo de nuevo."
+          (reintentar)="cargarFotos()"
+        />
+      } @else if (fotos().length === 0) {
+        <div class="tarjeta">
+          <p class="vacio">Este elemento todavía no tiene fotos.</p>
+        </div>
+      } @else {
+        <ul class="galeria" aria-label="Fotos de {{ nombreDestino() }}">
+          @for (f of fotos(); track f.id) {
+            <li class="foto-tarjeta">
+              <div class="foto-marco">
+                <img
+                  [src]="f.url"
+                  [alt]="'Foto ' + f.orden + ' de ' + nombreDestino()"
+                  loading="lazy"
+                />
+                @if (f.principal) {
+                  <span class="insignia ok principal">Principal</span>
+                }
+              </div>
+              <dl class="foto-datos">
+                <div>
+                  <dt>Orden</dt>
+                  <dd>{{ f.orden }}</dd>
+                </div>
+                <div>
+                  <dt>Tipo</dt>
+                  <dd>{{ f.tipo || '—' }}</dd>
+                </div>
+                <div>
+                  <dt>Tamaño</dt>
+                  <dd>{{ tamano(f) }}</dd>
+                </div>
+              </dl>
+
+              @if (editandoFoto() === f.id) {
+                <form class="edicion" (ngSubmit)="guardarEdicion(f)" novalidate>
+                  @if (errorEdicion(); as texto) {
+                    <p class="mensaje mal" role="alert">{{ texto }}</p>
+                  }
+                  <div class="campo">
+                    <label [for]="'foto-orden-' + f.id">Orden</label>
+                    <input
+                      [id]="'foto-orden-' + f.id"
+                      [name]="'orden-' + f.id"
+                      type="number"
+                      min="0"
+                      [(ngModel)]="ordenEdicion"
+                    />
+                  </div>
+                  <label class="casilla">
+                    <input
+                      type="checkbox"
+                      [name]="'principal-' + f.id"
+                      [(ngModel)]="principalEdicion"
+                    />
+                    Foto principal
+                  </label>
+                  <div class="acciones">
+                    <button type="submit" class="boton" [disabled]="trabajando()">
+                      {{ trabajando() ? 'Guardando…' : 'Guardar' }}
+                    </button>
+                    <button type="button" class="secundario" (click)="cancelarEdicion()">
+                      Cancelar
+                    </button>
+                  </div>
+                </form>
+              } @else {
+                <div class="acciones">
+                  <button
+                    type="button"
+                    class="secundario"
+                    (click)="iniciarEdicion(f)"
+                    [disabled]="confirmandoFoto() !== null"
+                    [attr.aria-label]="'Editar la foto con orden ' + f.orden"
+                  >
+                    Editar
+                  </button>
+                  <button
+                    type="button"
+                    class="secundario peligro"
+                    (click)="pedirBorrar(f)"
+                    [disabled]="trabajando()"
+                    [attr.aria-label]="'Borrar la foto con orden ' + f.orden"
+                  >
+                    Borrar
+                  </button>
+                </div>
+              }
+
+              @if (confirmandoFoto() === f.id) {
+                <div
+                  class="confirmar"
+                  role="alertdialog"
+                  aria-label="Confirmar el borrado de la foto"
+                >
+                  <p>¿Borrar esta foto? La imagen se elimina definitivamente.</p>
+                  <div class="acciones">
+                    <button
+                      type="button"
+                      class="boton"
+                      [disabled]="trabajando()"
+                      (click)="borrar(f)"
+                    >
+                      Confirmar borrado
+                    </button>
+                    <button type="button" class="secundario" (click)="cancelarBorrar()">
+                      Cancelar
+                    </button>
+                  </div>
+                </div>
+              }
+            </li>
+          }
+        </ul>
+      }
+    }
+  }
+</section>

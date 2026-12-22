@@ -1,0 +1,174 @@
+header {
+  background: var(--color-marino);
+  border-bottom: 3px solid var(--color-dorado);
+  color: #fff;
+}
+
+.barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 2rem;
+  // Mismo alto con y sin sesión: el botón «Registrarse» la hacía 4 px más alta que el menú de usuario
+  min-height: 4.375rem;
+  padding-block: 0.75rem;
+}
+
+a {
+  color: #fff;
+  text-decoration: none;
+}
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  text-transform: uppercase;
+  letter-spacing: 0.15em;
+
+  strong {
+    display: block;
+    font-family: var(--fuente-titulos);
+    font-weight: 400;
+    line-height: 1.1;
+  }
+
+  small {
+    color: var(--color-dorado-claro);
+  }
+}
+
+nav {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 2rem;
+}
+
+ul {
+  display: flex;
+  align-items: center;
+  gap: 1.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* La página activa se marca con subrayado, no solo con color (RNF-09) */
+a:hover:not(.boton),
+a.activo {
+  color: var(--color-dorado-claro);
+  text-decoration: underline;
+  text-underline-offset: 0.4em;
+}
+
+.boton {
+  color: var(--color-marino-oscuro);
+}
+
+/* Menú de la cuenta del usuario con la sesión iniciada */
+.cuenta-usuario {
+  position: relative;
+}
+
+.usuario {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.3rem 0.5rem;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover,
+  &[aria-expanded='true'] {
+    background: rgb(255 255 255 / 0.1);
+  }
+}
+
+.inicial {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  background: var(--color-dorado-claro);
+  color: var(--color-marino-oscuro);
+}
+
+.menu-cuenta {
+  position: absolute;
+  z-index: 10;
+  top: calc(100% + 0.4rem);
+  right: 0;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
+  min-width: 12rem;
+  padding: 0.35rem 0;
+  border: 1px solid var(--color-borde);
+  border-radius: 8px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.15);
+
+  a,
+  button {
+    display: block;
+    width: 100%;
+    padding: 0.6rem 1rem;
+    border: 0;
+    background: none;
+    color: var(--color-marino);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+
+    &:hover {
+      background: var(--color-gris-claro);
+      color: var(--color-marino);
+      text-decoration: underline;
+    }
+  }
+}
+
+.menu-boton {
+  display: none;
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--color-dorado);
+  border-radius: 4px;
+  background: transparent;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+@media (max-width: 52rem) {
+  .menu-boton {
+    display: block;
+  }
+
+  nav {
+    display: none;
+    flex-basis: 100%;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1rem;
+    padding-block: 0.5rem;
+
+    &.abierto {
+      display: flex;
+    }
+  }
+
+  ul {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.75rem;
+  }
+}

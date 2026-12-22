@@ -10,16 +10,25 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import es.ua.iw.hotel.seguridad.SeguridadConfig;
+import es.ua.iw.hotel.seguridad.SesionService;
+
 /** Prueba del controlador sin necesidad de base de datos (JdbcTemplate simulado). */
 @WebMvcTest(HolaController.class)
+@Import(SeguridadConfig.class)
 class HolaControllerTest {
 
     @Autowired
     private MockMvc mvc;
+
+    /** La configuracion de seguridad valida la sesion de cada token (#9). */
+    @MockitoBean
+    private SesionService sesiones;
 
     @MockitoBean
     private JdbcTemplate jdbc;

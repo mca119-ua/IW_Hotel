@@ -1,0 +1,66 @@
+<header>
+  <div class="contenedor barra">
+    <a class="marca" routerLink="/" (click)="cerrarMenu()">
+      <!-- alt vacío: el nombre del hotel ya está escrito al lado -->
+      <img src="img/logo-corona.svg" alt="" width="48" height="36" />
+      <span><strong>Imperial</strong> <small>Hotel</small></span>
+    </a>
+
+    <button
+      type="button"
+      class="menu-boton"
+      aria-controls="menu-principal"
+      [attr.aria-expanded]="menuAbierto()"
+      (click)="alternarMenu()"
+    >
+      <span aria-hidden="true">{{ menuAbierto() ? '✕' : '☰' }}</span> Menú
+    </button>
+
+    <nav id="menu-principal" aria-label="Principal" [class.abierto]="menuAbierto()">
+      <ul>
+        @for (seccion of secciones; track seccion.ruta) {
+          <li>
+            <a
+              [routerLink]="seccion.ruta"
+              routerLinkActive="activo"
+              ariaCurrentWhenActive="page"
+              (click)="cerrarMenu()"
+              >{{ seccion.texto }}</a
+            >
+          </li>
+        }
+      </ul>
+      @if (auth.usuario(); as usuario) {
+        <div class="cuenta-usuario">
+          <button
+            type="button"
+            class="usuario"
+            aria-haspopup="true"
+            aria-controls="menu-cuenta"
+            [attr.aria-expanded]="cuentaAbierta()"
+            (click)="alternarCuenta()"
+          >
+            <span class="inicial" aria-hidden="true">{{ inicial() }}</span>
+            {{ usuario.nombre }}
+            <span aria-hidden="true">▾</span>
+          </button>
+          @if (cuentaAbierta()) {
+            <ul id="menu-cuenta" class="menu-cuenta">
+              @for (zona of zonas(); track zona.ruta) {
+                <li>
+                  <a [routerLink]="zona.ruta" (click)="cerrarMenu()">{{ zona.texto }}</a>
+                </li>
+              }
+              <li><button type="button" (click)="cerrarSesion()">Cerrar sesión</button></li>
+            </ul>
+          }
+        </div>
+      } @else {
+        <ul class="cuenta">
+          <li><a routerLink="/iniciar-sesion" (click)="cerrarMenu()">Iniciar sesión</a></li>
+          <li><a class="boton" routerLink="/registro" (click)="cerrarMenu()">Registrarse</a></li>
+        </ul>
+      }
+    </nav>
+  </div>
+</header>

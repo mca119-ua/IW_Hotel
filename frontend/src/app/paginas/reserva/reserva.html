@@ -1,0 +1,256 @@
+<div class="contenedor pagina">
+  <app-pasos-reserva [paso]="paso()" />
+
+  @if (creada(); as reserva) {
+    <app-reserva-confirmada [reserva]="reserva" />
+  } @else if (seleccion(); as elegida) {
+    <header class="cabecera">
+      <div>
+        <p class="etiqueta">{{ elegida.modo === 'habitacion' ? 'Habitación' : 'Sala' }}</p>
+        <h1>Confirma tu reserva</h1>
+        <p class="resumen">{{ resumen() }}</p>
+      </div>
+      <a class="boton-secundario" [routerLink]="enlaceBusqueda()">Cambiar búsqueda</a>
+    </header>
+
+    @if (!autenticado()) {
+      <section class="tarjeta" aria-labelledby="titulo-identificarse">
+        <h2 id="titulo-identificarse">2 · Identifícate</h2>
+        <p>
+          Para reservar necesitas una cuenta. Al iniciar sesión o registrarte volverás aquí con la
+          misma selección.
+        </p>
+        <div class="acciones">
+          <a class="boton" routerLink="/iniciar-sesion" [queryParams]="{ volver: volver() }">
+            Iniciar sesión
+          </a>
+          <a class="boton-secundario" routerLink="/registro" [queryParams]="{ volver: volver() }">
+            Crear una cuenta
+          </a>
+        </div>
+      </section>
+    } @else if (!activo()) {
+      <section class="tarjeta aviso-bloqueo" aria-labelledby="titulo-activacion">
+        <h2 id="titulo-activacion">Tu cuenta todavía no está activa</h2>
+        @if (usuario()?.estado === 'PENDIENTE_ACTIVACION') {
+          <p role="alert">
+            Hemos enviado un correo de activación a <strong>{{ usuario()?.email }}</strong>. Abre el
+            enlace del correo para activar la cuenta y poder confirmar la reserva.
+          </p>
+        } @else {
+          <p role="alert">
+            Tu cuenta está desactivada. Para reservar, contacta con recepción o con el hotel.
+          </p>
+        }
+        <p class="nota">
+          Conservamos tu selección mientras tanto. Cuando la cuenta esté activa, vuelve a esta
+          página para terminar la reserva.
+        </p>
+        <div class="acciones">
+          <a class="boton-secundario" routerLink="/contacto">Contactar con el hotel</a>
+          <a class="boton-secundario" [routerLink]="enlaceBusqueda()">Volver a la búsqueda</a>
+        </div>
+      </section>
+    } @else {
+      <p class="sesion" role="status">
+        Sesión iniciada como <strong>{{ usuario()?.nombre }} {{ usuario()?.apellidos }}</strong
+        >.
+        <a routerLink="/mi-cuenta/perfil">Ver mi perfil</a>
+      </p>
+
+      <section class="tarjeta" aria-labelledby="titulo-confirmar">
+        <h2 id="titulo-confirmar">3 · Confirma y paga</h2>
+
+        @if (cargando()) {
+          <app-estado-carga texto="Comprobando la disponibilidad y el precio…" />
+        } @else if (errorCarga(); as texto) {
+          <app-estado-error [mensaje]="texto" (reintentar)="recargar()" />
+        } @else {
+          <div class="columnas">
+            <div class="principal">
+              <section class="bloque" aria-labelledby="titulo-detalle">
+                <h3 id="titulo-detalle">Tu reserva</h3>
+                <p class="espacio">{{ nombreEspacio() }}</p>
+                <p class="fechas">{{ resumen() }}</p>
+
+                @if (suplementos().length > 0) {
+                  <fieldset class="suplementos">
+                    <legend>
+                      {{ elegida.modo === 'habitacion' ? 'Régimen' : 'Servicios de la sala' }}
+                    </legend>
+                    @if (elegida.modo === 'habitacion') {
+                      <label class="casilla">
+                        <input
+                          type="radio"
+                          name="regimen"
+                          [checked]="seleccionados().length === 0"
+                          (change)="elegirRegimen(null)"
+                        />
+                        <span>Sin suplemento</span>
+                      </label>
+                      @for (suplemento of suplementos(); track suplemento.id) {
+                        <label class="casilla">
+                          <input
+                            type="radio"
+                            name="regimen"
+                            [checked]="estaElegido(suplemento.id)"
+                            (change)="elegirRegimen(suplemento.id)"
+                          />
+                          <span>
+                            {{ suplemento.nombre }}
+                            <span class="precio-suplemento">
+                              + {{ euros(suplemento.precio) }} /
+                              {{ unidadTexto(suplemento.unidad) }}
+                            </span>
+                          </span>
+                        </label>
+                      }
+                    } @else {
+                      <p class="nota">Solo se ofrecen los servicios que tiene esta sala.</p>
+                      @for (suplemento of suplementos(); track suplemento.id) {
+                        <label class="casilla">
+                          <input
+                            type="checkbox"
+                            [checked]="estaElegido(suplemento.id)"
+                            (change)="alternarServicio(suplemento.id, $any($event.target).checked)"
+                          />
+                          <span>
+                            {{ suplemento.nombre }}
+                            <span class="precio-suplemento">
+                              + {{ euros(suplemento.precio) }} /
+                              {{ unidadTexto(suplemento.unidad) }}
+                            </span>
+                          </span>
+                        </label>
+                      }
+                    }
+                  </fieldset>
+                } @else {
+                  <p class="nota">
+                    {{
+                      elegida.modo === 'habitacion'
+                        ? 'Este tipo no tiene suplementos.'
+                        : 'Esta sala no tiene servicios adicionales.'
+                    }}
+                  </p>
+                }
+              </section>
+
+              <section class="bloque" aria-labelledby="titulo-pago">
+                <h3 id="titulo-pago">Pago</h3>
+                <label class="casilla pago">
+                  <input
+                    type="radio"
+                    name="pago"
+                    [checked]="metodoPago() === 'EN_HOTEL'"
+                    (change)="metodoPago.set('EN_HOTEL')"
+                  />
+                  <span>
+                    <strong>Pago en el hotel</strong>
+                    <span class="nota">Pagas al llegar. No se cobra nada ahora.</span>
+                  </span>
+                </label>
+                <label class="casilla pago" [class.inactiva]="!tarjetaDisponible()">
+                  <input
+                    type="radio"
+                    name="pago"
+                    [checked]="metodoPago() === 'TARJETA_TPVV'"
+                    [disabled]="!tarjetaDisponible()"
+                    (change)="metodoPago.set('TARJETA_TPVV')"
+                  />
+                  <span>
+                    <strong>Pago con tarjeta</strong>
+                    <span class="nota">
+                      @if (tarjetaDisponible()) {
+                        Pagas ahora. Te guardamos el espacio {{ minutosParaPagar() }} minutos para
+                        completar el pago.
+                      } @else {
+                        No está disponible en este momento. Puedes elegir el pago en el hotel.
+                      }
+                    </span>
+                  </span>
+                </label>
+              </section>
+            </div>
+
+            <aside class="lateral" aria-labelledby="titulo-desglose">
+              <h3 id="titulo-desglose">Desglose del precio</h3>
+              <dl class="desglose">
+                <div>
+                  <dt>{{ lineaEspacio().concepto }}</dt>
+                  <dd>{{ euros(lineaEspacio().importe) }}</dd>
+                </div>
+                @for (linea of lineas(); track linea.id) {
+                  <div>
+                    <dt>
+                      {{ linea.nombre }}
+                      <span class="cantidad">
+                        {{ linea.cantidad }} {{ unidadTexto(linea.unidad)
+                        }}{{ linea.cantidad === 1 ? '' : 's' }} ×
+                        {{ euros(linea.precioUnitario) }}
+                      </span>
+                    </dt>
+                    <dd>{{ euros(linea.importe) }}</dd>
+                  </div>
+                }
+                <div class="suma">
+                  <dt>Total con IVA incluido</dt>
+                  <dd>{{ euros(total()) }}</dd>
+                </div>
+              </dl>
+
+              @if (limite()) {
+                <p class="plazo">
+                  Puedes cancelar por la web hasta el <strong>{{ limite() }}</strong>. Después,
+                  contacta con recepción.
+                </p>
+              }
+
+              @if (errorConfirmacion(); as texto) {
+                <div class="error" role="alert">
+                  <span aria-hidden="true">⚠</span> {{ texto }}
+                  @if (sesionCaducada()) {
+                    <a
+                      class="boton-secundario"
+                      routerLink="/iniciar-sesion"
+                      [queryParams]="{ volver: volver() }"
+                    >
+                      Volver a iniciar sesión
+                    </a>
+                  }
+                </div>
+              }
+
+              <button
+                type="button"
+                class="boton confirmar"
+                [disabled]="!puedeConfirmar()"
+                (click)="confirmar()"
+              >
+                {{ textoConfirmar() }}
+              </button>
+              <p class="nota centro">
+                Al confirmar aceptas las condiciones de la reserva y la política de privacidad.
+              </p>
+            </aside>
+          </div>
+        }
+      </section>
+    }
+  } @else {
+    <header class="intro">
+      <p class="etiqueta">Reserva</p>
+      <h1>Busca tu estancia</h1>
+      <p>
+        Elige fechas y huéspedes, o una sala y su franja. Después podrás confirmar la reserva y
+        pagarla con tarjeta o en el hotel.
+      </p>
+    </header>
+
+    @if (errorCarga(); as texto) {
+      <div class="error" role="alert"><span aria-hidden="true">⚠</span> {{ texto }}</div>
+    }
+
+    <app-buscador-disponibilidad (buscar)="buscar($event)" />
+  }
+</div>

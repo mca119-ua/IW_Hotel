@@ -1,0 +1,50 @@
+<div class="contenedor pagina">
+  <p class="volver"><a routerLink="/admin">← Volver a administración</a></p>
+
+  <header class="cabecera">
+    <div>
+      <h1>Mensajes de contacto</h1>
+      <p>
+        @if (mensajes().length > 0) {
+          {{ mensajes().length }} {{ mensajes().length === 1 ? 'mensaje' : 'mensajes' }}, los más
+          recientes primero.
+        } @else {
+          Lo que se envía desde el formulario de contacto de la web.
+        }
+      </p>
+    </div>
+  </header>
+
+  @if (cargando()) {
+    <app-estado-carga texto="Cargando los mensajes…" />
+  } @else if (error()) {
+    <app-estado-error
+      mensaje="No se han podido cargar los mensajes. Comprueba tu conexión e inténtalo de nuevo."
+      (reintentar)="cargar()"
+    />
+  } @else if (mensajes().length > 0) {
+    <ul class="mensajes">
+      @for (m of mensajes(); track m.id) {
+        <li class="tarjeta">
+          <div class="datos">
+            <h2>{{ m.nombre }}</h2>
+            <time [attr.datetime]="m.enviadoEn">{{ enviado(m.enviadoEn) }}</time>
+          </div>
+          <p class="correo">{{ m.email }}</p>
+          <p class="texto">{{ m.mensaje }}</p>
+          <a
+            class="secundario"
+            [href]="responder(m)"
+            [attr.aria-label]="'Responder por correo a ' + m.nombre"
+          >
+            Responder por correo
+          </a>
+        </li>
+      }
+    </ul>
+  } @else {
+    <div class="tarjeta">
+      <p class="vacio">Todavía no hay ningún mensaje.</p>
+    </div>
+  }
+</div>

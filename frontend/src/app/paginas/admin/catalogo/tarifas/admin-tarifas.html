@@ -1,0 +1,127 @@
+<section aria-labelledby="titulo-tarifas">
+  <div class="barra-seccion">
+    <h2 id="titulo-tarifas">Tarifas por temporada</h2>
+  </div>
+  <p class="aviso-tarifas">{{ avisoTarifas }} Precios con IVA incluido.</p>
+
+  @if (aviso(); as texto) {
+    <p class="mensaje ok" role="status">{{ texto }}</p>
+  }
+
+  @if (seleccion(); as s) {
+    <form class="tarjeta formulario" (submit)="$event.preventDefault(); guardar()" novalidate>
+      <h3>Tarifas de «{{ s.nombre }}»</h3>
+      @if (errorForm(); as texto) {
+        <p class="mensaje mal" role="alert">{{ texto }}</p>
+      }
+      <app-campos-tarifas
+        [(valor)]="tarifas"
+        [errores]="errores()"
+        prefijo="matriz"
+        [unidad]="s.tipo === 'tipo' ? 'noche' : 'hora'"
+        [leyenda]="s.tipo === 'tipo' ? 'Precio por noche' : 'Precio por hora'"
+      />
+      <p class="aviso-tarifas">{{ avisoTarifas }}</p>
+      <div class="acciones">
+        <button type="submit" class="boton" [disabled]="enviando()">
+          {{ enviando() ? 'Guardando…' : 'Guardar tarifas' }}
+        </button>
+        <button type="button" class="secundario" (click)="cancelar()">Cancelar</button>
+      </div>
+    </form>
+  }
+
+  @if (cargando()) {
+    <app-estado-carga texto="Cargando las tarifas…" />
+  } @else if (error()) {
+    <app-estado-error
+      mensaje="No se han podido cargar las tarifas. Comprueba tu conexión e inténtalo de nuevo."
+      (reintentar)="cargar()"
+    />
+  } @else {
+    <section class="tarjeta bloque" aria-labelledby="tarifas-tipos">
+      <h3 id="tarifas-tipos">Tipos de habitación (por noche)</h3>
+      <div class="tabla-envoltorio">
+        <table class="tabla-tarjetas">
+          <caption class="visualmente-oculto">
+            Tarifas por noche de cada tipo de habitación
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Tipo</th>
+              <th scope="col" class="num">Baja</th>
+              <th scope="col" class="num">Media</th>
+              <th scope="col" class="num">Alta</th>
+              <th scope="col"><span class="visualmente-oculto">Acciones</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (t of tipos(); track t.id) {
+              <tr>
+                <th scope="row" data-etiqueta="Tipo">{{ t.nombre }}</th>
+                <td class="num" data-etiqueta="Baja">{{ euros(t.tarifas.baja) }}</td>
+                <td class="num" data-etiqueta="Media">{{ euros(t.tarifas.media) }}</td>
+                <td class="num" data-etiqueta="Alta">{{ euros(t.tarifas.alta) }}</td>
+                <td class="acciones-celda sin-etiqueta">
+                  <button
+                    type="button"
+                    class="secundario"
+                    (click)="editarTipo(t)"
+                    [attr.aria-label]="'Editar las tarifas del tipo ' + t.nombre"
+                  >
+                    Editar
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="tarjeta bloque" aria-labelledby="tarifas-salas">
+      <h3 id="tarifas-salas">Salas (por hora)</h3>
+      <div class="tabla-envoltorio">
+        <table class="tabla-tarjetas">
+          <caption class="visualmente-oculto">
+            Tarifas por hora de cada sala
+          </caption>
+          <thead>
+            <tr>
+              <th scope="col">Sala</th>
+              <th scope="col" class="num">Baja</th>
+              <th scope="col" class="num">Media</th>
+              <th scope="col" class="num">Alta</th>
+              <th scope="col"><span class="visualmente-oculto">Acciones</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (s of salas(); track s.id) {
+              <tr [class.inactiva]="!s.activa">
+                <th scope="row" data-etiqueta="Sala">
+                  {{ s.nombre }}
+                  @if (!s.activa) {
+                    <span class="insignia">Inactiva</span>
+                  }
+                </th>
+                <td class="num" data-etiqueta="Baja">{{ euros(s.tarifas.baja) }}</td>
+                <td class="num" data-etiqueta="Media">{{ euros(s.tarifas.media) }}</td>
+                <td class="num" data-etiqueta="Alta">{{ euros(s.tarifas.alta) }}</td>
+                <td class="acciones-celda sin-etiqueta">
+                  <button
+                    type="button"
+                    class="secundario"
+                    (click)="editarSala(s)"
+                    [attr.aria-label]="'Editar las tarifas de la sala ' + s.nombre"
+                  >
+                    Editar
+                  </button>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+</section>

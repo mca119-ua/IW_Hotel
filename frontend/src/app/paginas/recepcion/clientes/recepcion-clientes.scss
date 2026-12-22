@@ -1,0 +1,67 @@
+@use '../recepcion';
+
+.pestanas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+  margin-bottom: 1rem;
+
+  button {
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--color-borde);
+    border-radius: 999px;
+    background: #fff;
+    color: var(--color-gris);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+
+    &.activa {
+      border-color: var(--color-marino);
+      background: var(--color-marino);
+      color: #fff;
+    }
+  }
+}
+
+.buscar {
+  display: flex;
+  gap: 0.5rem;
+  max-width: 32rem;
+  margin-bottom: 1rem;
+
+  input {
+    flex: 1;
+    min-width: 0;
+    padding: 0.5rem 0.65rem;
+    border: 1px solid #a9b0bc;
+    border-radius: 6px;
+    font: inherit;
+  }
+}
+
+.cuenta {
+  margin: 0 0 0.5rem;
+  color: var(--color-gris);
+  font-size: 0.9rem;
+}
+
+small {
+  color: var(--color-gris);
+}
+
+td .insignia + .insignia,
+td .secundario + .secundario {
+  margin-top: 0.3rem;
+}
+
+td .secundario {
+  display: inline-block;
+}
+
+.cobro {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+}

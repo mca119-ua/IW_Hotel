@@ -1,0 +1,430 @@
+<div class="contenedor pagina">
+  <p class="volver"><a routerLink="/admin">← Volver a administración</a></p>
+
+  <header class="cabecera">
+    <div>
+      <h1>Informes</h1>
+      <p>Totales por rango de fechas, sin datos personales de clientes.</p>
+    </div>
+  </header>
+
+  <form class="filtros tarjeta" (ngSubmit)="aplicar()" novalidate>
+    <div class="campo">
+      <label for="inf-desde">Desde</label>
+      <input
+        id="inf-desde"
+        name="desde"
+        type="date"
+        [(ngModel)]="desde"
+        [attr.aria-invalid]="errorFiltros() ? 'true' : null"
+        [attr.aria-describedby]="errorFiltros() ? 'inf-error' : null"
+      />
+    </div>
+    <div class="campo">
+      <label for="inf-hasta">Hasta</label>
+      <input
+        id="inf-hasta"
+        name="hasta"
+        type="date"
+        [(ngModel)]="hasta"
+        [attr.aria-invalid]="errorFiltros() ? 'true' : null"
+        [attr.aria-describedby]="errorFiltros() ? 'inf-error' : null"
+      />
+    </div>
+    @if (admiteAgrupacion()) {
+      <div class="campo">
+        <label for="inf-agrupacion">Detalle por</label>
+        <select id="inf-agrupacion" name="agrupacion" [(ngModel)]="agrupacion">
+          <option value="DIA">Día</option>
+          <option value="MES">Mes</option>
+        </select>
+      </div>
+    }
+    <button type="submit" class="boton aplicar" [disabled]="cargando()">Consultar</button>
+    @if (errorFiltros(); as problema) {
+      <p id="inf-error" class="mensaje-campo error-filtros" role="alert">{{ problema }}</p>
+    }
+  </form>
+
+  <div class="pestanas" role="group" aria-label="Informe">
+    @for (p of pestanas; track p.tipo) {
+      <button
+        type="button"
+        class="pestana"
+        [attr.aria-pressed]="activa() === p.tipo"
+        (click)="elegir(p.tipo)"
+      >
+        {{ p.titulo }}
+      </button>
+    }
+  </div>
+
+  <section class="informe" [attr.aria-label]="'Informe de ' + activa()" aria-live="polite">
+    @if (cargando()) {
+      <app-estado-carga texto="Cargando el informe…" />
+    } @else if (error()) {
+      <app-estado-error [mensaje]="error()!" (reintentar)="cargar()" />
+    } @else if (informeActual(); as informe) {
+      <div class="exportar">
+        <p class="rango">Del {{ fecha(informe.desde) }} al {{ fecha(informe.hasta) }}</p>
+        <div class="botones">
+          <button
+            type="button"
+            class="secundario"
+            [disabled]="exportando() !== null"
+            (click)="exportar('csv')"
+          >
+            {{ exportando() === activa() + '-csv' ? 'Generando CSV…' : 'Descargar CSV' }}
+          </button>
+          <button
+            type="button"
+            class="secundario"
+            [disabled]="exportando() !== null"
+            (click)="exportar('pdf')"
+          >
+            {{ exportando() === activa() + '-pdf' ? 'Generando PDF…' : 'Descargar PDF' }}
+          </button>
+        </div>
+      </div>
+      @if (errorExportacion(); as problema) {
+        <p class="mensaje-campo" role="alert">{{ problema }}</p>
+      }
+      <p class="nota">{{ informe.explicacion }}</p>
+
+      @if (vacio()) {
+        <div class="tarjeta">
+          <p class="vacio">No hay datos en el rango elegido.</p>
+        </div>
+      } @else {
+        @switch (activa()) {
+          @case ('reservas') {
+            @if (reservas(); as r) {
+              <p class="total-grande">
+                <strong>{{ numero(r.total) }}</strong> reservas hechas
+              </p>
+              <div class="desgloses">
+                @for (
+                  bloque of [
+                    { titulo: 'Por estado', filas: r.porEstado },
+                    { titulo: 'Por origen', filas: r.porOrigen },
+                    { titulo: 'Por tipo de espacio', filas: r.porTipoEspacio },
+                  ];
+                  track bloque.titulo
+                ) {
+                  <section class="tarjeta">
+                    <h2>{{ bloque.titulo }}</h2>
+                    <ul class="lista-barras">
+                      @for (f of bloque.filas; track f.nombre) {
+                        <li>
+                          <span class="nombre">{{ rotulo(f.nombre) }}</span>
+                          <span class="valor"
+                            >{{ numero(f.total) }} · {{ porcentaje(f.porcentaje) }}</span
+                          >
+                          <span class="barra" aria-hidden="true"
+                            ><span [style.width.%]="f.porcentaje"></span
+                          ></span>
+                        </li>
+                      }
+                    </ul>
+                  </section>
+                }
+              </div>
+              <section class="tarjeta">
+                <h2>Evolución por {{ agrupacionAplicada() === 'MES' ? 'mes' : 'día' }}</h2>
+                <div class="tabla-envoltorio">
+                  <table>
+                    <caption class="visualmente-oculto">
+                      Reservas por periodo
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Periodo</th>
+                        <th scope="col" class="num">Total</th>
+                        <th scope="col" class="num">Web</th>
+                        <th scope="col" class="num">Recepción</th>
+                        <th scope="col" class="num">Habitaciones</th>
+                        <th scope="col" class="num">Salas</th>
+                        <th scope="col" class="num">Canceladas</th>
+                        <th scope="col" class="grafico">
+                          <span class="visualmente-oculto">Gráfico</span>
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (p of r.porPeriodo; track p.periodo) {
+                        <tr>
+                          <th scope="row">{{ periodo(p.periodo) }}</th>
+                          <td class="num">{{ p.total }}</td>
+                          <td class="num">{{ p.web }}</td>
+                          <td class="num">{{ p.recepcion }}</td>
+                          <td class="num">{{ p.habitaciones }}</td>
+                          <td class="num">{{ p.salas }}</td>
+                          <td class="num">{{ p.canceladas }}</td>
+                          <td class="grafico" aria-hidden="true">
+                            <span class="barra"
+                              ><span [style.width.%]="barra(p.total, maxReservasPeriodo())"></span
+                            ></span>
+                          </td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            }
+          }
+
+          @case ('ocupacion') {
+            @if (ocupacion(); as o) {
+              <ul class="indicadores">
+                <li class="tarjeta">
+                  <span class="etiqueta">Ocupación</span>
+                  <strong>{{ porcentaje(o.total.ocupacion) }}</strong>
+                  <span class="contexto"
+                    >{{ numero(o.total.nochesOcupadas) }} de
+                    {{ numero(o.total.nochesDisponibles) }} noches disponibles</span
+                  >
+                </li>
+                <li class="tarjeta">
+                  <span class="etiqueta">Noches bloqueadas</span>
+                  <strong>{{ numero(o.total.nochesBloqueadas) }}</strong>
+                  <span class="contexto"
+                    >descontadas de las {{ numero(o.total.nochesTotales) }} noches totales</span
+                  >
+                </li>
+                <li class="tarjeta">
+                  <span class="etiqueta">Día de más ocupación</span>
+                  @if (o.diaMaximo; as d) {
+                    <strong>{{ periodo(d.nombre) }}</strong>
+                    <span class="contexto"
+                      >{{ porcentaje(d.ocupacion) }} · {{ d.nochesOcupadas }} habitaciones</span
+                    >
+                  } @else {
+                    <strong>—</strong>
+                    <span class="contexto">Ninguna habitación ocupada</span>
+                  }
+                </li>
+              </ul>
+
+              @for (
+                bloque of [
+                  { titulo: 'Por tipo de habitación', filas: o.porTipo, fecha: false },
+                  { titulo: 'Por planta', filas: o.porPlanta, fecha: false },
+                  {
+                    titulo: 'Por ' + (agrupacionAplicada() === 'MES' ? 'mes' : 'día'),
+                    filas: o.porPeriodo,
+                    fecha: true,
+                  },
+                ];
+                track bloque.titulo
+              ) {
+                <section class="tarjeta">
+                  <h2>{{ bloque.titulo }}</h2>
+                  <div class="tabla-envoltorio">
+                    <table>
+                      <caption class="visualmente-oculto">
+                        Ocupación
+                        {{
+                          bloque.titulo.toLowerCase()
+                        }}
+                      </caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">{{ bloque.fecha ? 'Periodo' : 'Nombre' }}</th>
+                          <th scope="col" class="num">Totales</th>
+                          <th scope="col" class="num">Bloqueadas</th>
+                          <th scope="col" class="num">Disponibles</th>
+                          <th scope="col" class="num">Ocupadas</th>
+                          <th scope="col" class="num">Ocupación</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (f of bloque.filas; track f.nombre) {
+                          <tr>
+                            <th scope="row">{{ bloque.fecha ? periodo(f.nombre) : f.nombre }}</th>
+                            <td class="num">{{ f.nochesTotales }}</td>
+                            <td class="num">{{ f.nochesBloqueadas }}</td>
+                            <td class="num">{{ f.nochesDisponibles }}</td>
+                            <td class="num">{{ f.nochesOcupadas }}</td>
+                            <td class="num">{{ porcentaje(f.ocupacion) }}</td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              }
+            }
+          }
+
+          @case ('ingresos') {
+            @if (ingresos(); as i) {
+              <ul class="indicadores">
+                <li class="tarjeta">
+                  <span class="etiqueta">Ingresos netos</span>
+                  <strong>{{ euros(i.neto) }}</strong>
+                  <span class="contexto"
+                    >{{ euros(i.cobrado) }} cobrados − {{ euros(i.devuelto) }} devueltos</span
+                  >
+                </li>
+                <li class="tarjeta">
+                  <span class="etiqueta">Año anterior</span>
+                  <strong>{{ euros(i.netoAnioAnterior) }}</strong>
+                  <span class="contexto">Mismas fechas, un año antes</span>
+                  @if (cambioIngresos(); as c) {
+                    <span class="variacion" [class]="c.sentido">
+                      @if (c.sentido !== 'igual') {
+                        <span aria-hidden="true">{{ c.sentido === 'sube' ? '▲' : '▼' }}</span>
+                      }
+                      {{ c.sentido === 'sube' ? 'Sube' : c.sentido === 'baja' ? 'Baja' : 'Igual' }}
+                      {{ c.texto }} respecto al año anterior
+                    </span>
+                  } @else {
+                    <span class="variacion igual">Sin año anterior con el que comparar</span>
+                  }
+                </li>
+              </ul>
+
+              <section class="tarjeta">
+                <h2>Por mes</h2>
+                <div class="tabla-envoltorio">
+                  <table>
+                    <caption class="visualmente-oculto">
+                      Ingresos por mes
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Mes</th>
+                        <th scope="col" class="num">Cobrado</th>
+                        <th scope="col" class="num">Devuelto</th>
+                        <th scope="col" class="num">Neto</th>
+                        <th scope="col" class="num">En el hotel</th>
+                        <th scope="col" class="num">Tarjeta</th>
+                        <th scope="col" class="num">Año anterior</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (m of i.porMes; track m.mes) {
+                        <tr>
+                          <th scope="row">{{ periodo(m.mes) }}</th>
+                          <td class="num">{{ euros(m.cobrado) }}</td>
+                          <td class="num">{{ euros(m.devuelto) }}</td>
+                          <td class="num">{{ euros(m.neto) }}</td>
+                          <td class="num">{{ euros(m.netoEnHotel) }}</td>
+                          <td class="num">{{ euros(m.netoTarjeta) }}</td>
+                          <td class="num">{{ euros(m.netoAnioAnterior) }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+
+              <section class="tarjeta">
+                <h2>Por método de pago</h2>
+                <div class="tabla-envoltorio">
+                  <table>
+                    <caption class="visualmente-oculto">
+                      Ingresos por método de pago
+                    </caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Método</th>
+                        <th scope="col" class="num">Cobrado</th>
+                        <th scope="col" class="num">Devuelto</th>
+                        <th scope="col" class="num">Neto</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      @for (m of i.porMetodo; track m.metodo) {
+                        <tr>
+                          <th scope="row">{{ rotulo(m.metodo) }}</th>
+                          <td class="num">{{ euros(m.cobrado) }}</td>
+                          <td class="num">{{ euros(m.devuelto) }}</td>
+                          <td class="num">{{ euros(m.neto) }}</td>
+                        </tr>
+                      }
+                    </tbody>
+                  </table>
+                </div>
+              </section>
+            }
+          }
+
+          @case ('salas') {
+            @if (salas(); as s) {
+              <ul class="indicadores">
+                <li class="tarjeta">
+                  <span class="etiqueta">Uso de salas</span>
+                  <strong>{{ porcentaje(s.total.ocupacion) }}</strong>
+                  <span class="contexto"
+                    >{{ numero(s.total.horasReservadas) }} de
+                    {{ numero(s.total.horasDisponibles) }} horas disponibles</span
+                  >
+                </li>
+                <li class="tarjeta">
+                  <span class="etiqueta">Reservas de sala</span>
+                  <strong>{{ numero(s.total.reservas) }}</strong>
+                  <span class="contexto">en el rango</span>
+                </li>
+                <li class="tarjeta">
+                  <span class="etiqueta">Ingresos de salas</span>
+                  <strong>{{ euros(s.total.ingresos) }}</strong>
+                  <span class="contexto">lo ya pagado de esas reservas</span>
+                </li>
+              </ul>
+
+              @for (
+                bloque of [
+                  { titulo: 'Por sala', filas: s.porSala, fecha: false },
+                  {
+                    titulo: 'Por ' + (agrupacionAplicada() === 'MES' ? 'mes' : 'día'),
+                    filas: s.porPeriodo,
+                    fecha: true,
+                  },
+                ];
+                track bloque.titulo
+              ) {
+                <section class="tarjeta">
+                  <h2>{{ bloque.titulo }}</h2>
+                  <div class="tabla-envoltorio">
+                    <table>
+                      <caption class="visualmente-oculto">
+                        Uso de salas
+                        {{
+                          bloque.titulo.toLowerCase()
+                        }}
+                      </caption>
+                      <thead>
+                        <tr>
+                          <th scope="col">{{ bloque.fecha ? 'Periodo' : 'Sala' }}</th>
+                          <th scope="col" class="num">Reservas</th>
+                          <th scope="col" class="num">Horas reservadas</th>
+                          <th scope="col" class="num">Horas disponibles</th>
+                          <th scope="col" class="num">Ocupación</th>
+                          <th scope="col" class="num">Ingresos</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        @for (f of bloque.filas; track f.nombre) {
+                          <tr>
+                            <th scope="row">{{ bloque.fecha ? periodo(f.nombre) : f.nombre }}</th>
+                            <td class="num">{{ f.reservas }}</td>
+                            <td class="num">{{ numero(f.horasReservadas) }}</td>
+                            <td class="num">{{ numero(f.horasDisponibles) }}</td>
+                            <td class="num">{{ porcentaje(f.ocupacion) }}</td>
+                            <td class="num">{{ euros(f.ingresos) }}</td>
+                          </tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                </section>
+              }
+            }
+          }
+        }
+      }
+    }
+  </section>
+</div>

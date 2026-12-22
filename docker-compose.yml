@@ -31,5 +31,15 @@ services:
     depends_on:
       - db
 
+  # Bandeja de correo de desarrollo: recibe los correos del backend sin enviarlos de verdad.
+  # SMTP en el puerto 1025 y bandeja web en http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:latest
+    container_name: hotel-mailpit
+    restart: unless-stopped
+    ports:
+      - "1025:1025"   # SMTP
+      - "8025:8025"   # bandeja web
+
 volumes:
   hotel-db-data:

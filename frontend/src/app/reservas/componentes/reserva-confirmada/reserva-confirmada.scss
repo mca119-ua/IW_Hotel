@@ -1,0 +1,102 @@
+.etiqueta {
+  margin: 0 0 0.3rem;
+  color: var(--color-dorado);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.tarjeta {
+  margin-bottom: 1.5rem;
+  padding: 1.35rem 1.5rem;
+  border: 1px solid var(--color-borde);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.plazo {
+  margin: 0 0 1rem;
+  padding: 0.65rem 0.8rem;
+  border-left: 4px solid var(--color-dorado);
+  border-radius: 4px;
+  background: #fdf6e3;
+  color: #6a5316;
+  font-size: 0.9rem;
+}
+
+.acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.boton-secundario {
+  display: inline-block;
+  padding: 0.55rem 1rem;
+  border: 1px solid var(--color-marino);
+  border-radius: 4px;
+  background: transparent;
+  color: var(--color-marino);
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover {
+    background: var(--color-gris-claro);
+  }
+}
+
+.exito {
+  border-color: var(--color-exito);
+  background: #f4fbf7;
+
+  h1 {
+    font-size: clamp(1.9rem, 4vw, 2.6rem);
+    outline: none; // recibe el foco por código, no es un control
+  }
+
+  .localizador {
+    font-size: 1.1rem;
+  }
+
+  .localizador strong {
+    padding: 0.1rem 0.55rem;
+    border-radius: 4px;
+    background: var(--color-marino);
+    color: #fff;
+    font-family: var(--fuente-titulos);
+    letter-spacing: 0.04em;
+  }
+}
+
+.resumen-final {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(11rem, 100%), 1fr));
+  gap: 0.85rem 1.5rem;
+  margin: 1.25rem 0;
+
+  dt {
+    color: var(--color-gris);
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+
+  dd {
+    margin: 0.2rem 0 0;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  .total {
+    color: var(--color-marino);
+    font-size: 1.1rem;
+  }
+}
+
+@media (max-width: 36rem) {
+  .acciones > * {
+    flex: 1 1 100%;
+    text-align: center;
+  }
+}

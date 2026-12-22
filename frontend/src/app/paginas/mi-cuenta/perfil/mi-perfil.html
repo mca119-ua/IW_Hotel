@@ -1,0 +1,232 @@
+<div class="contenedor pagina">
+  <nav class="migas" aria-label="Migas de pan">
+    <a routerLink="/mi-cuenta">Mi cuenta</a>
+    <span aria-hidden="true">/</span>
+    <span>Mi perfil</span>
+  </nav>
+
+  <header class="intro">
+    <p class="etiqueta">Mi cuenta</p>
+    <h1>Mi perfil</h1>
+    <p>Revisa y actualiza tus datos, tus preferencias y la seguridad de tu cuenta.</p>
+  </header>
+
+  @if (aviso(); as texto) {
+    <p class="aviso" role="status">{{ texto }}</p>
+  }
+
+  @if (error(); as texto) {
+    <div class="error" role="alert"><span aria-hidden="true">⚠</span> {{ texto }}</div>
+  }
+
+  @if (cargando()) {
+    <app-estado-carga texto="Cargando tus datos…" />
+  } @else if (perfil(); as datos) {
+    <div class="columnas">
+      <section class="tarjeta" aria-labelledby="titulo-datos">
+        <h2 id="titulo-datos">Datos personales</h2>
+        <p class="nota">El correo electrónico no se puede cambiar desde aquí.</p>
+
+        <form [formGroup]="formulario" (ngSubmit)="guardar()" novalidate>
+          <div class="campos">
+            <div class="campo">
+              <label for="nombre"
+                >Nombre <span class="obligatorio" aria-hidden="true">*</span></label
+              >
+              <input
+                id="nombre"
+                type="text"
+                formControlName="nombre"
+                autocomplete="given-name"
+                required
+              />
+              @if (formulario.controls.nombre.touched && formulario.controls.nombre.invalid) {
+                <p class="campo-error">Indica tu nombre (máximo 80 caracteres).</p>
+              }
+            </div>
+
+            <div class="campo">
+              <label for="apellidos"
+                >Apellidos <span class="obligatorio" aria-hidden="true">*</span></label
+              >
+              <input
+                id="apellidos"
+                type="text"
+                formControlName="apellidos"
+                autocomplete="family-name"
+                required
+              />
+              @if (formulario.controls.apellidos.touched && formulario.controls.apellidos.invalid) {
+                <p class="campo-error">Indica tus apellidos (máximo 120 caracteres).</p>
+              }
+            </div>
+
+            <div class="campo">
+              <label for="email">Correo electrónico</label>
+              <input id="email" type="email" [value]="datos.email" autocomplete="email" readonly />
+            </div>
+
+            <div class="campo">
+              <label for="telefono">Teléfono</label>
+              <input id="telefono" type="tel" formControlName="telefono" autocomplete="tel" />
+              @if (formulario.controls.telefono.touched && formulario.controls.telefono.invalid) {
+                <p class="campo-error">El teléfono no tiene un formato válido.</p>
+              }
+            </div>
+
+            <div class="campo">
+              <label for="fechaNacimiento">Fecha de nacimiento</label>
+              <input
+                id="fechaNacimiento"
+                type="date"
+                formControlName="fechaNacimiento"
+                [max]="hoy"
+                autocomplete="bday"
+              />
+            </div>
+
+            <div class="campo">
+              <label for="nacionalidad">Nacionalidad</label>
+              <input
+                id="nacionalidad"
+                type="text"
+                formControlName="nacionalidad"
+                autocomplete="country-name"
+              />
+            </div>
+
+            <div class="campo">
+              <label for="paisResidencia">País de residencia</label>
+              <input
+                id="paisResidencia"
+                type="text"
+                formControlName="paisResidencia"
+                autocomplete="country-name"
+              />
+            </div>
+
+            <div class="campo">
+              <label for="codigoPostal">Código postal</label>
+              <input
+                id="codigoPostal"
+                type="text"
+                formControlName="codigoPostal"
+                autocomplete="postal-code"
+              />
+            </div>
+
+            <div class="campo">
+              <label for="ciudad">Ciudad</label>
+              <input
+                id="ciudad"
+                type="text"
+                formControlName="ciudad"
+                autocomplete="address-level2"
+              />
+            </div>
+          </div>
+
+          <div class="acciones">
+            <button type="submit" class="boton" [disabled]="guardando()">
+              {{ guardando() ? 'Guardando…' : 'Guardar cambios' }}
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <div class="lateral">
+        <section class="tarjeta" aria-labelledby="titulo-ofertas">
+          <h2 id="titulo-ofertas">Ofertas y novedades</h2>
+          <p class="nota">Puedes cambiar esta preferencia cuando quieras.</p>
+          <label class="interruptor">
+            <input
+              type="checkbox"
+              [formControl]="ofertas"
+              [disabled]="guardandoOfertas()"
+              (change)="cambiarOfertas()"
+            />
+            <span>Quiero recibir ofertas y novedades del hotel.</span>
+          </label>
+        </section>
+
+        <section class="tarjeta" aria-labelledby="titulo-contrasena">
+          <h2 id="titulo-contrasena">Contraseña</h2>
+          <p class="nota">
+            Por seguridad, no mostramos tu contraseña. Te enviaremos al correo un enlace de un solo
+            uso para elegir una nueva.
+          </p>
+          <button
+            type="button"
+            class="boton-secundario"
+            [disabled]="enviandoEnlace()"
+            (click)="pedirCambioContrasena()"
+          >
+            {{ enviandoEnlace() ? 'Enviando…' : 'Cambiar contraseña por enlace' }}
+          </button>
+        </section>
+
+        <section class="tarjeta" aria-labelledby="titulo-privacidad">
+          <h2 id="titulo-privacidad">Privacidad y datos</h2>
+          <p class="nota">Descarga una copia de tus datos o elimina tu cuenta.</p>
+          <a class="boton-secundario" routerLink="/mi-cuenta/privacidad">Gestionar mis datos</a>
+        </section>
+      </div>
+    </div>
+
+    <section class="tarjeta sesiones" aria-labelledby="titulo-sesiones">
+      <div class="cabecera-sesiones">
+        <div>
+          <h2 id="titulo-sesiones">Sesiones abiertas</h2>
+          <p class="nota">
+            Revisa desde dónde está abierta tu cuenta y cierra lo que no reconozcas.
+          </p>
+        </div>
+        @if (otrasSesiones().length > 0) {
+          <button
+            type="button"
+            class="boton-secundario"
+            [disabled]="cerrandoTodas()"
+            (click)="cerrarOtrasSesiones()"
+          >
+            {{ cerrandoTodas() ? 'Cerrando…' : 'Cerrar todas las demás' }}
+          </button>
+        }
+      </div>
+
+      <ul class="lista-sesiones">
+        @for (sesion of sesiones(); track sesion.id) {
+          <li>
+            <div>
+              <p class="dispositivo">
+                {{ sesion.dispositivo }}
+                @if (sesion.actual) {
+                  <span class="actual">Sesión actual</span>
+                }
+              </p>
+              <p class="detalle-sesion">
+                {{ sesion.recordar ? 'Recordarme 30 días' : 'Sesión del navegador' }} · Última
+                actividad {{ fecha(fechaDe(sesion.ultimaActividad)) }} a las
+                {{ horaDe(sesion.ultimaActividad) }} · Caduca
+                {{ fecha(fechaDe(sesion.caducaEn)) }}
+              </p>
+            </div>
+            @if (!sesion.actual) {
+              <button
+                type="button"
+                class="boton-peligro"
+                [disabled]="cerrandoSesion() === sesion.id"
+                (click)="cerrarSesion(sesion)"
+              >
+                {{ cerrandoSesion() === sesion.id ? 'Cerrando…' : 'Cerrar sesión' }}
+              </button>
+            }
+          </li>
+        } @empty {
+          <li class="sin-sesiones">No hay otras sesiones abiertas.</li>
+        }
+      </ul>
+    </section>
+  } @else if (!error()) {
+    <app-estado-error mensaje="No se han podido cargar tus datos." (reintentar)="cargar()" />
+  }
+</div>
